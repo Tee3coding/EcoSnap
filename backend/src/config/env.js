@@ -1,0 +1,1 @@
+#loads and validas env variables
