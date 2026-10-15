@@ -4,9 +4,9 @@
 -- Run:  mysql -u root -p < schema.sql
 -- =====================================================================
 
-CREATE DATABASE IF NOT EXISTS smart_recycling
+CREATE DATABASE IF NOT EXISTS ecosnap
   CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE smart_recycling;
+USE ecosnap;
 
 -- Drop in reverse dependency order so the script can be re-run in development.
 SET FOREIGN_KEY_CHECKS = 0;
