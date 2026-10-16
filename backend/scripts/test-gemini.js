@@ -13,14 +13,15 @@ if (!apiKey) {
 const ai = new GoogleGenAI({ apiKey });
 const imagePath = process.argv[2];
 
-const prompt = `Reject the image as "unclear" if:
+const prompt = `Reject the image as "unclear" and make the cofidient matk as 0.0 if:
 - It is a cartoon, anime, illustration, drawing, icon, logo, meme, screenshot, game image, or other non-photographic content.
 - It appears to be AI-generated or digitally created rather than a real-world photograph.
 - It does not show an identifiable physical waste item.
 - The image shows a person, animal, scenery, food being eaten, furniture, building, vehicle, or other unrelated subject without clearly identifiable household waste.
 - The object is too blurry, obstructed, distant, dark, or ambiguous to classify reliably.
 - Multiple different waste items are shown and there is no clearly identifiable main item.
-
+- The image contains too many(consider if quantity >10 as too much) waste items, making it difficult to identify and classify each item reliably.
+- The image has a resolution that is too low to identify the waste item reliably, such as a heavily pixelated, compressed, or low-quality image where important details are missing. 
 If the image is valid, choose exactly ONE category:
 plastic, paper, glass, metal, organic, ewaste, unclear.
 
