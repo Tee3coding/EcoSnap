@@ -1,8 +1,13 @@
-//Firebase init , runApp
 import 'package:flutter/material.dart';
-import 'app.dart';
+import 'package:provider/provider.dart';
+import 'package:ecosnap/app.dart';
+import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 
 void main() {
-  // Firebase init goes here in Week 7
-  runApp(const EcoSnapApp());
+  runApp(
+    ChangeNotifierProvider(
+      create: (_) => AuthProvider()..init(),
+      child: const EcoSnapApp(),
+    ),
+  );
 }

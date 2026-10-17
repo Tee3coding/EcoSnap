@@ -1,10 +1,9 @@
-import 'dart:convert';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
-
-// Chrome uses localhost; the Android emulator reaches your PC at 10.0.2.2
-final String apiBase = kIsWeb ? 'http://localhost:3000/api' : 'http://10.0.2.2:3000/api';
+import 'package:provider/provider.dart';
+import 'package:ecosnap/features/admin/dashboard/admin_dashboard_screen.dart';
+import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
+import 'package:ecosnap/features/auth/presentation/login_screen.dart';
+import 'package:ecosnap/features/home/home_screen.dart';
 
 class EcoSnapApp extends StatelessWidget {
   const EcoSnapApp({super.key});
@@ -15,41 +14,25 @@ class EcoSnapApp extends StatelessWidget {
       title: 'EcoSnap',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(colorSchemeSeed: Colors.green, useMaterial3: true),
-      home: const HealthScreen(),
+      home: const AuthGate(),
     );
   }
 }
 
-class HealthScreen extends StatefulWidget {
-  const HealthScreen({super.key});
-
-  @override
-  State<HealthScreen> createState() => _HealthScreenState();
-}
-
-class _HealthScreenState extends State<HealthScreen> {
-  String result = 'Checking...';
-
-  @override
-  void initState() {
-    super.initState();
-    check();
-  }
-
-  Future<void> check() async {
-    try {
-      final res = await http.get(Uri.parse('$apiBase/health'));
-      setState(() => result = jsonDecode(res.body).toString());
-    } catch (e) {
-      setState(() => result = 'Error: $e');
-    }
-  }
+// Shows the right screen depending on login state and role
+class AuthGate extends StatelessWidget {
+  const AuthGate({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('EcoSnap')),
-      body: Center(child: Text(result)),
-    );
+    final auth = context.watch<AuthProvider>();
+    switch (auth.status) {
+      case AuthStatus.checking:
+        return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      case AuthStatus.signedOut:
+        return const LoginScreen();
+      case AuthStatus.signedIn:
+        return auth.user!.isAdmin ? const AdminDashboardScreen() : const HomeScreen();
+    }
   }
 }

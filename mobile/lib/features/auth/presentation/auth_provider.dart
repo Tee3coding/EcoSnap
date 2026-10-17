@@ -1,0 +1,63 @@
+import 'package:flutter/foundation.dart';
+import 'package:ecosnap/core/network/api_client.dart';
+import 'package:ecosnap/core/storage/token_storage.dart';
+import 'package:ecosnap/shared/models/app_user.dart';
+
+enum AuthStatus { checking, signedOut, signedIn }
+
+class AuthProvider extends ChangeNotifier {
+  final ApiClient api = ApiClient();
+  final TokenStorage _storage = TokenStorage();
+
+  AuthStatus status = AuthStatus.checking;
+  AppUser? user;
+
+  // Runs at app start: restores the saved session if the token is still valid
+  Future<void> init() async {
+    final saved = await _storage.read();
+    if (saved == null) {
+      status = AuthStatus.signedOut;
+    } else {
+      api.token = saved;
+      try {
+        final data = await api.get('/auth/me');
+        user = AppUser.fromJson(data['user']);
+        status = AuthStatus.signedIn;
+      } on ApiException {
+        await _clear();
+      }
+    }
+    notifyListeners();
+  }
+
+  Future<void> login(String email, String password) async {
+    final data = await api.post('/auth/login', {'email': email, 'password': password});
+    await _startSession(data);
+  }
+
+  Future<void> register(String name, String email, String password) async {
+    final data = await api.post(
+        '/auth/register', {'name': name, 'email': email, 'password': password});
+    await _startSession(data);
+  }
+
+  Future<void> logout() async {
+    await _clear();
+    notifyListeners();
+  }
+
+  Future<void> _startSession(Map<String, dynamic> data) async {
+    api.token = data['token'] as String;
+    await _storage.save(api.token!);
+    user = AppUser.fromJson(data['user']);
+    status = AuthStatus.signedIn;
+    notifyListeners();
+  }
+
+  Future<void> _clear() async {
+    api.token = null;
+    await _storage.clear();
+    user = null;
+    status = AuthStatus.signedOut;
+  }
+}
