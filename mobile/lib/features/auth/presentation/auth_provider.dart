@@ -30,15 +30,16 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> login(String email, String password) async {
-    final data = await api.post('/auth/login', {'email': email, 'password': password});
-    await _startSession(data);
+Future<void> login(String email, String password, {bool adminOnly = false}) async {
+  final data = await api.post('/auth/login', {'email': email, 'password': password});
+  if (adminOnly && data['user']['role'] != 'admin') {
+    throw ApiException('This account is not an administrator', 403);
   }
+  await _startSession(data);
+}
 
   Future<void> register(String name, String email, String password) async {
-    final data = await api.post(
-        '/auth/register', {'name': name, 'email': email, 'password': password});
-    await _startSession(data);
+      await api.post('/auth/register', {'name': name, 'email': email, 'password': password});
   }
 
   Future<void> logout() async {

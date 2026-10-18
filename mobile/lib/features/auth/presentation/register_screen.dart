@@ -35,12 +35,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
       _error = null;
     });
     final navigator = Navigator.of(context);
-    try {
+   try {
       await context
           .read<AuthProvider>()
           .register(_name.text.trim(), _email.text.trim(), _password.text);
-      // Signed in: go back to the root so the app shows the home screen
-      navigator.popUntil((route) => route.isFirst);
+      // Go back to the login page and hand it the email
+      navigator.pop(_email.text.trim());
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {

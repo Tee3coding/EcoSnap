@@ -5,7 +5,9 @@ import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/features/auth/presentation/register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  // true = administrator-only login (used on the website)
+  final bool adminOnly;
+  const LoginScreen({super.key, this.adminOnly = false});
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -32,7 +34,11 @@ class _LoginScreenState extends State<LoginScreen> {
       _error = null;
     });
     try {
-      await context.read<AuthProvider>().login(_email.text.trim(), _password.text);
+      await context.read<AuthProvider>().login(
+            _email.text.trim(),
+            _password.text,
+            adminOnly: widget.adminOnly,
+          );
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -54,11 +60,17 @@ class _LoginScreenState extends State<LoginScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Icon(Icons.recycling, size: 64, color: Colors.green),
+                  Icon(
+                    widget.adminOnly ? Icons.admin_panel_settings : Icons.recycling,
+                    size: 64,
+                    color: Colors.green,
+                  ),
                   const SizedBox(height: 8),
-                  Text('EcoSnap',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.headlineMedium),
+                  Text(
+                    widget.adminOnly ? 'EcoSnap Admin' : 'EcoSnap',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.headlineMedium,
+                  ),
                   const SizedBox(height: 32),
                   TextFormField(
                     controller: _email,
@@ -92,9 +104,20 @@ class _LoginScreenState extends State<LoginScreen> {
                             child: CircularProgressIndicator(strokeWidth: 2))
                         : const Text('Log in'),
                   ),
+                  // Registration is only for residents, so hide it on the admin site
+                if (!widget.adminOnly)
                   TextButton(
-                    onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => const RegisterScreen())),
+                    onPressed: () async {
+                      final email = await Navigator.of(context).push<String>(
+                        MaterialPageRoute(builder: (_) => const RegisterScreen()));
+                        if (email != null && mounted) {
+                        _email.text = email;
+                        _password.clear();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Account created. Please log in.')),
+                        );
+                      }
+                    },
                     child: const Text('Create an account'),
                   ),
                 ],

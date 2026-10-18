@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/features/admin/dashboard/admin_dashboard_screen.dart';
@@ -30,9 +31,35 @@ class AuthGate extends StatelessWidget {
       case AuthStatus.checking:
         return const Scaffold(body: Center(child: CircularProgressIndicator()));
       case AuthStatus.signedOut:
-        return const LoginScreen();
+        // On the website only administrators can log in
+        return LoginScreen(adminOnly: kIsWeb);
       case AuthStatus.signedIn:
-        return auth.user!.isAdmin ? const AdminDashboardScreen() : const HomeScreen();
+        if (auth.user!.isAdmin) return const AdminDashboardScreen();
+        if (kIsWeb) return const NotAdminScreen();
+        return const HomeScreen();
     }
+  }
+}
+
+class NotAdminScreen extends StatelessWidget {
+  const NotAdminScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('This website is for administrators only.'),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: context.read<AuthProvider>().logout,
+              child: const Text('Log out'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
