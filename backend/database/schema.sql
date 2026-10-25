@@ -1,7 +1,11 @@
 -- =====================================================================
--- Smart Recycling Reward and Waste Classification System
--- MySQL 8.x schema + seed data
+-- EcoSnap: Smart Recycling Reward and Waste Classification System
+-- MySQL 8.x schema, structure only (13 tables)
 -- Run:  mysql -u root -p < schema.sql
+-- WARNING: this DROPS and recreates every table. Use it on a development
+-- database only. It creates the structure only. Afterwards, run:
+--   mysql -u root -p < seed.sql          (categories, settings, rewards, tips)
+--   node scripts/seed-admin.js admin@ecosnap.com "Admin@12345"   (admin account)
 -- =====================================================================
 
 CREATE DATABASE IF NOT EXISTS ecosnap
@@ -56,8 +60,9 @@ CREATE TABLE submissions (
   user_id           INT UNSIGNED NOT NULL,
   category_id       INT UNSIGNED NULL,                -- final category (after admin correction if any)
   ai_category_id    INT UNSIGNED NULL,                -- what Gemini predicted
-  image_path        VARCHAR(500) NOT NULL,            -- local path or cloud URL
-  image_hash        CHAR(64)     NULL,                -- SHA-256, duplicate detection
+  image_path        VARCHAR(500) NOT NULL,            -- ImageKit path, e.g. /ecosnap/submissions/plastic_57.jpg
+  image_file_id     VARCHAR(64)  NULL,                -- ImageKit file ID (needed to rename/delete)
+  image_hash        CHAR(64)     NULL,                -- SHA-256 of the JPEG, duplicate detection
   confidence_score  DECIMAL(4,3) NULL,
   item_description  VARCHAR(255) NULL,
   ai_reason         VARCHAR(500) NULL,
