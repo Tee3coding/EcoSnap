@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart' show MediaType;
 import 'package:ecosnap/core/config/api_config.dart';
 
 class ApiException implements Exception {
@@ -26,9 +28,31 @@ class ApiClient {
       () => http.post(Uri.parse('${ApiConfig.baseUrl}$path'),
           headers: _headers, body: jsonEncode(body)));
 
-  Future<Map<String, dynamic>> _send(Future<http.Response> Function() request) async {
+  // Sends one file as multipart/form-data (used for waste photos)
+  Future<Map<String, dynamic>> uploadFile(
+    String path, {
+    required String field,
+    required List<int> bytes,
+    required String filename,
+    required MediaType contentType,
+    Map<String, String> fields = const {},
+  }) {
+    return _send(() async {
+      final request = http.MultipartRequest('POST', Uri.parse('${ApiConfig.baseUrl}$path'));
+      if (token != null) request.headers['Authorization'] = 'Bearer $token';
+      request.fields.addAll(fields);
+      request.files.add(http.MultipartFile.fromBytes(field, bytes,
+          filename: filename, contentType: contentType));
+      return http.Response.fromStream(await request.send());
+    }, timeout: const Duration(seconds: 90));
+  }
+
+  Future<Map<String, dynamic>> _send(
+    Future<http.Response> Function() request, {
+    Duration timeout = const Duration(seconds: 15),
+  }) async {
     try {
-      final res = await request().timeout(const Duration(seconds: 15));
+      final res = await request().timeout(timeout);
       final data = res.body.isEmpty
           ? <String, dynamic>{}
           : jsonDecode(res.body) as Map<String, dynamic>;
@@ -36,6 +60,8 @@ class ApiClient {
       throw ApiException(_errorMessage(data), res.statusCode);
     } on ApiException {
       rethrow;
+    } on TimeoutException {
+      throw ApiException('The server took too long to respond. Please try again.');
     } catch (_) {
       throw ApiException('Cannot reach the server. Check your connection.');
     }

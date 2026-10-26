@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
+import 'package:ecosnap/features/submission/presentation/submit_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -21,9 +22,24 @@ class HomeScreen extends StatelessWidget {
         ],
       ),
       body: Center(
-        child: Text('Hello, ${user.name}\nPoints: ${user.pointsBalance}',
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.headlineSmall),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Hello, ${user.name}', style: Theme.of(context).textTheme.headlineSmall),
+              const SizedBox(height: 8),
+              Text('Points: ${user.pointsBalance}'),
+              const SizedBox(height: 32),
+              FilledButton.icon(
+                onPressed: () => Navigator.of(context)
+                    .push(MaterialPageRoute(builder: (_) => const SubmitScreen())),
+                icon: const Icon(Icons.photo_camera),
+                label: const Text('Scan waste'),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
