@@ -1,1 +1,3 @@
-#image hash for duplicate check
+import crypto from 'node:crypto';
+
+export const sha256 = (buffer) => crypto.createHash('sha256').update(buffer).digest('hex');
