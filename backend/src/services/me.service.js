@@ -70,3 +70,25 @@ export async function getImpact(userId) {
     byCategory: cats.map((c) => ({ category: c.category, items: Number(c.items) })),
   };
 }
+
+export async function listRedemptions(userId) {
+  const [rows] = await pool.query(
+    `SELECT r.redemption_id AS id, w.reward_name, r.points_spent, r.voucher_code, r.status,
+            r.redeemed_at, r.expires_at,
+            (r.status = 'issued' AND r.expires_at IS NOT NULL AND r.expires_at < NOW()) AS is_expired
+     FROM redemptions r JOIN rewards w ON w.reward_id = r.reward_id
+     WHERE r.user_id = ? ORDER BY r.redemption_id DESC LIMIT 100`,
+    [userId]
+  );
+  return {
+    items: rows.map((r) => ({
+      id: r.id,
+      rewardName: r.reward_name,
+      pointsSpent: r.points_spent,
+      voucherCode: r.voucher_code,
+      status: r.is_expired ? 'expired' : r.status,
+      redeemedAt: r.redeemed_at,
+      expiresAt: r.expires_at,
+    })),
+  };
+}

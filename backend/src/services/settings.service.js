@@ -8,5 +8,6 @@ export async function getSettings() {
     confidenceThreshold: Number(s.confidence_threshold ?? 0.8),
     dailySubmissionCap: Number(s.daily_submission_cap ?? 10),
     maxQuantity: Number(s.max_quantity ?? 10),
+    voucherExpiryDays: Number(s.voucher_expiry_days ?? 30),
   };
 }
