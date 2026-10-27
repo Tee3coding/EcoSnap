@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'dart:async';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
@@ -20,6 +21,24 @@ class ApiClient {
         'Content-Type': 'application/json',
         if (token != null) 'Authorization': 'Bearer $token',
       };
+
+        // Downloads raw bytes (used for private photos)
+  Future<Uint8List> getBytes(String path) async {
+    try {
+      final res = await http
+          .get(Uri.parse('${ApiConfig.baseUrl}$path'),
+              headers: {if (token != null) 'Authorization': 'Bearer $token'})
+          .timeout(const Duration(seconds: 30));
+      if (res.statusCode == 200) return res.bodyBytes;
+      throw ApiException('Could not load the photo', res.statusCode);
+    } on ApiException {
+      rethrow;
+    } on TimeoutException {
+      throw ApiException('The photo took too long to load.');
+    } catch (_) {
+      throw ApiException('Cannot reach the server. Check your connection.');
+    }
+  }
 
   Future<Map<String, dynamic>> get(String path) => _send(
       () => http.get(Uri.parse('${ApiConfig.baseUrl}$path'), headers: _headers));

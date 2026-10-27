@@ -3,7 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/features/admin/dashboard/dashboard_page.dart';
 import 'package:ecosnap/features/admin/dashboard/coming_soon_page.dart';
-
+import 'package:ecosnap/features/admin/review/review_page.dart';
 class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key});
 
@@ -23,8 +23,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     Icons.bar_chart_outlined,
   ];
 
-  Widget _page() {
+   Widget _page() {
     if (_index == 0) return const DashboardPage();
+    if (_index == 1) return const ReviewPage();
     return ComingSoonPage(title: _titles[_index]);
   }
 

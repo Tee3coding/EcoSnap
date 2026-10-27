@@ -27,3 +27,20 @@ export async function renameSubmissionImage(filePath, newFileName) {
 export async function deleteImage(fileId) {
   await client.files.delete(fileId);
 }
+
+// Private files need a signed link; this one is valid for 5 minutes
+export function getSignedUrl(filePath, expiresIn = 300) {
+  return client.helper.buildSrc({
+    urlEndpoint: env.imagekit.urlEndpoint,
+    src: filePath,
+    signed: true,
+    expiresIn,
+  });
+}
+
+// Downloads a private image so the backend can pass it to an admin
+export async function fetchImage(filePath) {
+  const res = await fetch(getSignedUrl(filePath));
+  if (!res.ok) throw new Error(`ImageKit returned ${res.status}`);
+  return Buffer.from(await res.arrayBuffer());
+}

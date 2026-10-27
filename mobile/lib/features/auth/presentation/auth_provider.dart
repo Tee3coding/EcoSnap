@@ -30,6 +30,17 @@ class AuthProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+    // Reloads the user so the points balance is current
+  Future<void> refreshUser() async {
+    try {
+      final data = await api.get('/auth/me');
+      user = AppUser.fromJson(data['user']);
+      notifyListeners();
+    } on ApiException catch (e) {
+      if (e.status == 401) await logout();
+    }
+  }
+
 Future<void> login(String email, String password, {bool adminOnly = false}) async {
   final data = await api.post('/auth/login', {'email': email, 'password': password});
   if (adminOnly && data['user']['role'] != 'admin') {

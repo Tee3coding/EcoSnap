@@ -27,7 +27,7 @@ class SubmissionResultScreen extends StatelessWidget {
             Icon(approved ? Icons.check_circle : Icons.hourglass_top, size: 72, color: color),
             const SizedBox(height: 12),
             Text(
-              approved ? 'Photo classified' : 'Under review',
+              'Waiting for confirmation',
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.headlineSmall,
             ),
@@ -42,7 +42,7 @@ class SubmissionResultScreen extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        const Text('Category'),
+                        const Text('AI suggestion'),
                         const Spacer(),
                         Chip(label: Text(prettyCategory(result.category))),
                       ],

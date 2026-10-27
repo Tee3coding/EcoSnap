@@ -3,6 +3,7 @@ import 'dotenv/config';
 const required = [
   'DB_HOST', 'DB_USER', 'DB_NAME', 'JWT_SECRET',
   'GEMINI_API_KEY', 'GEMINI_MODEL', 'IMAGEKIT_PRIVATE_KEY',
+  'IMAGEKIT_URL_ENDPOINT'
 ];
 for (const key of required) {
   if (!process.env[key]) throw new Error(`Missing env variable: ${key}`);

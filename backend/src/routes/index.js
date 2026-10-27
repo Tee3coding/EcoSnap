@@ -1,3 +1,4 @@
+import meRoutes from './me.routes.js';
 import submissionRoutes from './submission.routes.js';
 import { Router } from 'express';
 import { pool } from '../config/db.js';
@@ -6,6 +7,7 @@ import adminRoutes from './admin.routes.js';
 
 const router = Router();
 router.use('/submissions', submissionRoutes);
+router .use('/me',meRoutes);
 router.get('/health', async (req, res) => {
   try {
     await pool.query('SELECT 1');
