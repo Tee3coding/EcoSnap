@@ -40,3 +40,33 @@ export async function listSubmissions(userId, { page = 1, limit = 20 }) {
     limit: l,
   };
 }
+
+export async function getImpact(userId) {
+  const [[counts]] = await pool.query(
+    `SELECT COUNT(*) AS total,
+            COALESCE(SUM(status = 'pending_review'), 0) AS waiting,
+            COALESCE(SUM(status = 'approved'), 0) AS approved,
+            COALESCE(SUM(status = 'rejected'), 0) AS rejected,
+            COALESCE(SUM(CASE WHEN status = 'approved' THEN quantity ELSE 0 END), 0) AS items,
+            COALESCE(SUM(points_awarded), 0) AS points
+     FROM submissions WHERE user_id = ?`,
+    [userId]
+  );
+  const [cats] = await pool.query(
+    `SELECT c.category_name AS category, SUM(s.quantity) AS items
+     FROM submissions s
+     JOIN waste_categories c ON c.category_id = s.category_id
+     WHERE s.user_id = ? AND s.status = 'approved'
+     GROUP BY c.category_name ORDER BY items DESC`,
+    [userId]
+  );
+  return {
+    totalSubmissions: Number(counts.total),
+    waiting: Number(counts.waiting),
+    approved: Number(counts.approved),
+    rejected: Number(counts.rejected),
+    itemsRecycled: Number(counts.items),
+    pointsEarned: Number(counts.points),
+    byCategory: cats.map((c) => ({ category: c.category, items: Number(c.items) })),
+  };
+}

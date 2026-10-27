@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
+import 'package:ecosnap/features/history/history_tab.dart';
+import 'package:ecosnap/features/home/dashboard_tab.dart';
+import 'package:ecosnap/features/profile/profile_tab.dart';
 import 'package:ecosnap/features/submission/presentation/submit_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -11,6 +14,10 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  static const _titles = ['EcoSnap', 'History', 'Profile'];
+  int _index = 0;
+  int _reload = 0; // changing this makes the tabs reload their data
+
   @override
   void initState() {
     super.initState();
@@ -23,46 +30,47 @@ class _HomeScreenState extends State<HomeScreen> {
     final auth = context.read<AuthProvider>();
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SubmitScreen()));
     await auth.refreshUser();
+    if (mounted) {
+      setState(() {
+        _reload++;
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final auth = context.watch<AuthProvider>();
-    final user = auth.user;
-    if (user == null) return const SizedBox.shrink();
-
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('EcoSnap'),
-        actions: [
-          IconButton(icon: const Icon(Icons.logout), tooltip: 'Log out', onPressed: auth.logout),
+      appBar: AppBar(title: Text(_titles[_index])),
+      body: IndexedStack(
+        index: _index,
+        children: [
+          DashboardTab(
+            reloadToken: _reload,
+            onSeeAll: () => setState(() {
+              _index = 1;
+            }),
+          ),
+          HistoryTab(reloadToken: _reload),
+          const ProfileTab(),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: auth.refreshUser,
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(24),
-          children: [
-            const SizedBox(height: 32),
-            Text('Hello, ${user.name}',
-                textAlign: TextAlign.center, style: Theme.of(context).textTheme.headlineSmall),
-            const SizedBox(height: 8),
-            Text('Points: ${user.pointsBalance}',
-                textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 8),
-            const Text(
-              'Points are added after an administrator confirms your recycling.',
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 32),
-            FilledButton.icon(
+      floatingActionButton: _index == 2
+          ? null
+          : FloatingActionButton.extended(
               onPressed: _scan,
               icon: const Icon(Icons.photo_camera),
               label: const Text('Scan waste'),
             ),
-          ],
-        ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _index,
+        onDestinationSelected: (i) => setState(() {
+          _index = i;
+        }),
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
+          NavigationDestination(icon: Icon(Icons.history), label: 'History'),
+          NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profile'),
+        ],
       ),
     );
   }
