@@ -2,7 +2,7 @@ import { GoogleGenAI } from '@google/genai';
 import { z } from 'zod';
 import { env } from '../config/env.js';
 import { pool } from '../config/db.js';
-import { CATEGORIES, IMAGE_QUALITIES } from '../config/constants.js';
+import { CATEGORIES, IMAGE_QUALITIES, UNCLEAR_REASONS } from '../config/constants.js';
 import { CLASSIFICATION_PROMPT, PROMPT_VERSION } from '../prompts/classification.v1.js';
 import { classificationQueue } from '../queue/classification.queue.js';
 
@@ -16,11 +16,19 @@ const resultSchema = z.object({
   contaminated: z.boolean().optional().default(false),
   image_quality: z.string().optional().default('good'),
   reason: z.string().optional().default(''),
+    unclear_reason: z.string().optional().default('none'),
 });
 
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const RETRY_DELAYS = [2000, 6000]; // up to 3 attempts in total
+
+function unclearReasonOf(p) {
+  const category = CATEGORIES.includes(p.category) ? p.category : 'unclear';
+  if (category !== 'unclear') return 'none';
+  const r = String(p.unclear_reason).trim().toLowerCase();
+  return UNCLEAR_REASONS.includes(r) ? r : 'other';
+}
 
 function normalise(p) {
   let confidence = p.confidence;

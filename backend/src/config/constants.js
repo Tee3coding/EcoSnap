@@ -15,3 +15,16 @@ export const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 
 // Keep below the Gemini free-tier limit (check your own limit in AI Studio)
 export const GEMINI_REQUESTS_PER_MINUTE = 8;
+
+export const UNCLEAR_REASONS = [
+  'not_waste', 'not_a_real_photo', 'poor_quality', 'multiple_items', 'too_many_items', 'other',
+];
+
+// Messages shown to the resident when a photo is rejected automatically
+export const AUTO_REJECT_MESSAGES = {
+  not_waste: 'This photo does not show a recyclable waste item.',
+  not_a_real_photo: 'Please take a real photo of the item. Drawings, screenshots and AI images are not accepted.',
+  poor_quality: 'The photo is too blurry, dark or unclear. Please retake it in good light.',
+  multiple_items: 'Please photograph one type of item at a time.',
+  other: 'We could not identify a recyclable item in this photo.',
+};

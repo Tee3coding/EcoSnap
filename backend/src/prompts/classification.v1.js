@@ -23,6 +23,16 @@ Category guidance:
 
 Do not classify an object based only on what it could be. Use only visible evidence in the image.
 
+UNCLEAR REASON:
+- If the category is "unclear", set "unclear_reason" to exactly one of:
+  "not_waste" (a person, animal, scenery, furniture, vehicle, building or other unrelated subject),
+  "not_a_real_photo" (cartoon, illustration, drawing, screenshot, logo, meme, game image, or AI-generated/digital image),
+  "poor_quality" (too blurry, dark, distant, obstructed, or low resolution),
+  "multiple_items" (several different waste items with no clear main item),
+  "too_many_items" (more than 10 waste items, too many to identify reliably),
+  "other".
+- If the category is not "unclear", set "unclear_reason" to "none".
+
 CONFIDENCE RULES:
 - Use confidence from 0.0 to 1.0.
 - If the category is uncertain or there is not enough visual evidence, category MUST be "unclear" and confidence MUST be below 0.7.
@@ -31,4 +41,4 @@ CONFIDENCE RULES:
 - Confidence represents how certain you are that the selected category is correct, not how clearly the image is visible.
 
 Reply with JSON only, with exactly this structure:
-{"category":"...","confidence":0.0,"item_description":"...","estimated_quantity":1,"reason":"one short sentence"}`;
+{"category":"...","confidence":0.0,"item_description":"...","estimated_quantity":1,"unclear_reason":"none","reason":"one short sentence"}`;

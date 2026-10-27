@@ -280,7 +280,7 @@ class _ReviewDetailScreenState extends State<ReviewDetailScreen> {
                 Text('$_quantity', style: Theme.of(context).textTheme.titleMedium),
                 IconButton(
                   icon: const Icon(Icons.add_circle_outline),
-                  onPressed: (_busy || _quantity >= 10) ? null : () => setState(() => _quantity++),
+                  onPressed: (_busy || _quantity >= 100) ? null : () => setState(() => _quantity++),
                 ),
               ],
             ),

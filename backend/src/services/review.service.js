@@ -125,8 +125,8 @@ export async function approveSubmission(adminId, submissionId, { category, quant
     }
 
     const qty = quantity ?? sub.quantity;
-    if (qty < 1 || qty > settings.maxQuantity) {
-      throw new AppError(`Quantity must be between 1 and ${settings.maxQuantity}`, 400);
+    if (qty < 1 || qty > 100) {
+      throw new AppError('Quantity must be between 1 and 100', 400);
     }
 
     const points = calculatePoints(cat.points_per_unit, qty);
