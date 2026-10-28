@@ -47,6 +47,10 @@ class ApiClient {
       () => http.post(Uri.parse('${ApiConfig.baseUrl}$path'),
           headers: _headers, body: jsonEncode(body)));
 
+  Future<Map<String, dynamic>> patch(String path, Map<String, dynamic> body) => _send(
+      () => http.patch(Uri.parse('${ApiConfig.baseUrl}$path'),
+          headers: _headers, body: jsonEncode(body)));       
+
   // Sends one file as multipart/form-data (used for waste photos)
   Future<Map<String, dynamic>> uploadFile(
     String path, {

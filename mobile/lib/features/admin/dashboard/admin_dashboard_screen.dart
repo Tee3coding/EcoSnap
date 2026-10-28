@@ -4,6 +4,9 @@ import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/features/admin/dashboard/dashboard_page.dart';
 import 'package:ecosnap/features/admin/dashboard/coming_soon_page.dart';
 import 'package:ecosnap/features/admin/review/review_page.dart';
+import 'package:ecosnap/features/admin/rewards_management/admin_rewards_page.dart';
+import 'package:ecosnap/features/admin/users/admin_users_page.dart';
+
 class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key});
 
@@ -26,6 +29,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
    Widget _page() {
     if (_index == 0) return const DashboardPage();
     if (_index == 1) return const ReviewPage();
+    if (_index == 2) return const AdminRewardsPage();
+    if (_index == 3) return const AdminUsersPage();
     return ComingSoonPage(title: _titles[_index]);
   }
 
