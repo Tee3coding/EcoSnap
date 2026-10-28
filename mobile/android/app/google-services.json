@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "920705193751",
+    "project_id": "ecosnap-53ecd",
+    "storage_bucket": "ecosnap-53ecd.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:920705193751:android:ab0d8e5fa379d944fa8952",
+        "android_client_info": {
+          "package_name": "com.ecosnap.ecosnap"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDITkfozoPPKjtXpaVO9c-XRHb8k5NftJA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

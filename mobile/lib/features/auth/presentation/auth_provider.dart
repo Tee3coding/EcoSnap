@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/core/storage/token_storage.dart';
 import 'package:ecosnap/shared/models/app_user.dart';
+import 'package:ecosnap/features/notifications/push_service.dart';
 
 enum AuthStatus { checking, signedOut, signedIn }
 
@@ -23,6 +24,7 @@ class AuthProvider extends ChangeNotifier {
         final data = await api.get('/auth/me');
         user = AppUser.fromJson(data['user']);
         status = AuthStatus.signedIn;
+        PushService.instance.start(api);
       } on ApiException {
         await _clear();
       }
@@ -54,6 +56,7 @@ Future<void> login(String email, String password, {bool adminOnly = false}) asyn
   }
 
   Future<void> logout() async {
+    await PushService.instance.stop(api);
     await _clear();
     notifyListeners();
   }
@@ -64,6 +67,7 @@ Future<void> login(String email, String password, {bool adminOnly = false}) asyn
     user = AppUser.fromJson(data['user']);
     status = AuthStatus.signedIn;
     notifyListeners();
+    PushService.instance.start(api);
   }
 
   Future<void> _clear() async {
