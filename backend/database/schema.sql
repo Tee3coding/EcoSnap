@@ -1,6 +1,7 @@
 -- =====================================================================
 -- EcoSnap: Smart Recycling Reward and Waste Classification System
 -- MySQL 8.x schema, structure only (13 tables)
+-- Last reviewed: 2026-10-28 (comments only; the structure is unchanged)
 -- Run:  mysql -u root -p < schema.sql
 -- WARNING: this DROPS and recreates every table. Use it on a development
 -- database only. It creates the structure only. Afterwards, run:
@@ -45,7 +46,7 @@ CREATE TABLE waste_categories (
   category_name   VARCHAR(50)  NOT NULL,
   points_per_unit INT UNSIGNED NOT NULL DEFAULT 0,
   description     VARCHAR(255) NULL,
-  requires_review TINYINT(1)   NOT NULL DEFAULT 0,   -- 1 = always send to admin (e.g. e-waste)
+  requires_review TINYINT(1)   NOT NULL DEFAULT 0,   -- legacy flag: not used for routing now, every submission waits for an admin
   is_active       TINYINT(1)   NOT NULL DEFAULT 1,
   created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (category_id),
@@ -58,7 +59,7 @@ CREATE TABLE waste_categories (
 CREATE TABLE submissions (
   submission_id     INT UNSIGNED NOT NULL AUTO_INCREMENT,
   user_id           INT UNSIGNED NOT NULL,
-  category_id       INT UNSIGNED NULL,                -- final category (after admin correction if any)
+  category_id       INT UNSIGNED NULL,                -- final category: NULL until an admin approves, then the confirmed one
   ai_category_id    INT UNSIGNED NULL,                -- what Gemini predicted
   image_path        VARCHAR(500) NOT NULL,            -- ImageKit path, e.g. /ecosnap/submissions/plastic_57.jpg
   image_file_id     VARCHAR(64)  NULL,                -- ImageKit file ID (needed to rename/delete)
@@ -72,6 +73,8 @@ CREATE TABLE submissions (
   image_quality     ENUM('good','blurry','dark','multiple_items') NULL,
   status            ENUM('processing','auto_approved','pending_review',
                          'approved','rejected','failed') NOT NULL DEFAULT 'processing',
+                                                    -- in use: processing, pending_review, approved, rejected
+                                                    -- reserved (not set by the code): auto_approved, failed
   rejection_reason  VARCHAR(255) NULL,
   points_awarded    INT UNSIGNED NOT NULL DEFAULT 0,
   prompt_version    VARCHAR(20)  NULL,
@@ -117,7 +120,7 @@ CREATE TABLE redemptions (
   reward_id     INT UNSIGNED NOT NULL,
   points_spent  INT UNSIGNED NOT NULL,
   voucher_code  VARCHAR(32)  NOT NULL,                -- simulated voucher
-  status        ENUM('issued','used','expired','cancelled') NOT NULL DEFAULT 'issued',
+  status        ENUM('issued','used','expired','cancelled') NOT NULL DEFAULT 'issued',  -- used = set by an admin; expired is computed from expires_at; cancelled is reserved
   redeemed_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   expires_at    DATETIME     NULL,
   PRIMARY KEY (redemption_id),
@@ -135,7 +138,7 @@ CREATE TABLE point_transactions (
   user_id        INT UNSIGNED NOT NULL,
   submission_id  INT UNSIGNED NULL,
   redemption_id  INT UNSIGNED NULL,
-  type           ENUM('earn','redeem','adjustment','reversal') NOT NULL,
+  type           ENUM('earn','redeem','adjustment','reversal') NOT NULL,  -- earn = admin-approved photo, redeem = reward, adjustment = admin correction, reversal is reserved
   amount         INT NOT NULL,                        -- +earn, -redeem
   balance_after  INT UNSIGNED NOT NULL,
   note           VARCHAR(255) NULL,
@@ -153,7 +156,7 @@ CREATE TABLE point_transactions (
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
--- 7. device_tokens  (FCM push tokens)
+-- 7. device_tokens  (FCM push tokens; not used yet)
 -- ---------------------------------------------------------------------
 CREATE TABLE device_tokens (
   token_id   INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -168,7 +171,7 @@ CREATE TABLE device_tokens (
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
--- 8. notifications  (in-app notification centre)
+-- 8. notifications  (in-app notification centre; not used yet)
 -- ---------------------------------------------------------------------
 CREATE TABLE notifications (
   notification_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -220,7 +223,7 @@ CREATE TABLE classification_logs (
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
--- 11. tips  (recycling tips for notifications)
+-- 11. tips  (recycling tips for notifications; not used yet)
 -- ---------------------------------------------------------------------
 CREATE TABLE tips (
   tip_id      INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -243,7 +246,7 @@ CREATE TABLE app_settings (
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
--- 13. refresh_tokens  (optional: session renewal)
+-- 13. refresh_tokens  (optional: session renewal; not used yet)
 -- ---------------------------------------------------------------------
 CREATE TABLE refresh_tokens (
   token_id   INT UNSIGNED NOT NULL AUTO_INCREMENT,

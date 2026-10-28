@@ -1,8 +1,9 @@
 -- =====================================================================
 -- EcoSnap: seed data
 -- Run AFTER schema.sql:   mysql -u root -p < seed.sql
--- Safe to run more than once: categories and settings are updated in place,
--- and rewards and tips are only inserted while their tables are empty.
+-- Safe to run more than once, even on a live database: categories and settings are
+-- updated in place, and rewards and tips are only inserted while their tables are empty,
+-- so rewards you edit in the admin screens are never overwritten.
 -- The admin account is NOT here, because its password must be hashed with bcrypt:
 --   node scripts/seed-admin.js admin@ecosnap.com "Admin@12345"
 -- =====================================================================
@@ -29,12 +30,12 @@ ON DUPLICATE KEY UPDATE
 -- App settings (tunable rules)
 -- ---------------------------------------------------------------------
 INSERT INTO app_settings (setting_key, setting_value, description) VALUES
- ('confidence_threshold',   '0.80', 'At or above this, auto-approve; below it, send to admin'),
+ ('confidence_threshold',   '0.80', 'Below this, the admin list marks a submission as low confidence (nothing is approved automatically)'),
  ('daily_submission_cap',   '10',   'Max submissions per user per day'),
- ('daily_points_cap',       '100',  'Max points a user can earn per day'),
- ('max_quantity',           '10',   'Max quantity a user can enter per submission'),
+ ('daily_points_cap',       '100',  'Reserved: not used yet'),
+ ('max_quantity',           '10',   'Max quantity per photo at upload (admins can approve up to 100)'),
  ('voucher_expiry_days',    '30',   'Days until a simulated voucher expires'),
- ('prompt_version',         'v1',   'Active Gemini prompt version')
+ ('prompt_version',         'v3',   'Informational: the active prompt version is PROMPT_VERSION in src/prompts/classification.v1.js')
 ON DUPLICATE KEY UPDATE
   setting_value = VALUES(setting_value),
   description   = VALUES(description);
@@ -65,4 +66,4 @@ FROM (
   UNION ALL SELECT NULL,     'Take photos in good light with one item against a plain background.'
 ) AS t
 LEFT JOIN waste_categories c ON c.category_name = t.category_name
-WHERE NOT EXISTS (SELECT 1 FROM tips);
+WHERE NOT EXISTS (SELECT 1 FROM tips);
