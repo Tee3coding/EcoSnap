@@ -1,5 +1,6 @@
 import { pool } from '../config/db.js';
 import { AppError } from '../utils/error.js';
+import { notifyUser } from './notification.service.js';
 
 const USER_SQL = `
   SELECT u.user_id, u.name, u.email, u.role, u.points_balance, u.is_active, u.created_at, u.last_login_at,
@@ -88,6 +89,14 @@ export async function adjustPoints(adminId, userId, amount, reason) {
     await audit(conn, adminId, 'adjust_points', userId, { amount, reason, newBalance });
 
     await conn.commit();
+
+    void notifyUser(userId, {
+      type: 'system',
+      title: 'Points adjusted',
+      body: `An administrator ${amount > 0 ? 'added' : 'removed'} ${Math.abs(amount)} points: ${reason}`,
+      data: { screen: 'history' },
+    });
+
     return { userId, amount, newBalance };
   } catch (err) {
     await conn.rollback();

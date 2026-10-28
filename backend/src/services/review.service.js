@@ -4,6 +4,7 @@ import { STATUS } from '../config/constants.js';
 import { getSettings } from './settings.service.js';
 import { awardPoints, calculatePoints } from './points.service.js';
 import { renameSubmissionImage, fetchImage } from './storage.service.js';
+import {notifyUser, prettyCategory} from './notification.service.js';
 
 const BASE_SQL = `
   SELECT s.submission_id AS id, s.status, s.confidence_score, s.item_description, s.ai_reason,
@@ -159,6 +160,13 @@ export async function approveSubmission(adminId, submissionId, { category, quant
   } finally {
     conn.release();
   }
+  
+  void notifyUser(sub.user_id, {
+    type: 'points_earned',
+    title: 'Points earned',
+    body: `${result.quantity} x ${prettyCategory(result.category)} confirmed. You earned ${result.pointsAwarded} points.`,
+    data: { screen: 'history' },
+  });  
 
   // After the commit: rename EcoSnap_<id>.jpg to <category>_<id>.jpg.
   // A failed rename must never undo the approval or the points.
@@ -175,22 +183,32 @@ export async function approveSubmission(adminId, submissionId, { category, quant
   return result;
 }
 
-export async function rejectSubmission(adminId, submissionId, reason) {
-  const [r] = await pool.query(
-    `UPDATE submissions
-     SET status = ?, rejection_reason = ?, reviewed_by = ?, reviewed_at = NOW()
-     WHERE submission_id = ? AND status = ?`,
-    [STATUS.REJECTED, reason, adminId, submissionId, STATUS.PENDING_REVIEW]
-  );
-  if (r.affectedRows === 0) {
-    const [rows] = await pool.query('SELECT status FROM submissions WHERE submission_id = ?', [submissionId]);
-    if (!rows.length) throw new AppError('Submission not found', 404);
-    throw new AppError('This submission has already been reviewed', 409);
-  }
-  await pool.query(
-    `INSERT INTO audit_logs (actor_id, action, target_type, target_id, details)
-     VALUES (?, 'reject_submission', 'submission', ?, ?)`,
-    [adminId, submissionId, JSON.stringify({ reason })]
-  );
-  return { id: submissionId, status: STATUS.REJECTED, rejectionReason: reason };
-}
+   export async function rejectSubmission(adminId, submissionId, reason) {
+     const [r] = await pool.query(
+       `UPDATE submissions
+        SET status = ?, rejection_reason = ?, reviewed_by = ?, reviewed_at = NOW()
+        WHERE submission_id = ? AND status = ?`,
+       [STATUS.REJECTED, reason, adminId, submissionId, STATUS.PENDING_REVIEW]
+     );
+     if (r.affectedRows === 0) {
+       const [rows] = await pool.query('SELECT status FROM submissions WHERE submission_id = ?', [submissionId]);
+       if (!rows.length) throw new AppError('Submission not found', 404);
+       throw new AppError('This submission has already been reviewed', 409);
+     }
+     await pool.query(
+       `INSERT INTO audit_logs (actor_id, action, target_type, target_id, details)
+        VALUES (?, 'reject_submission', 'submission', ?, ?)`,
+       [adminId, submissionId, JSON.stringify({ reason })]
+     );
+
+     const [owner] = await pool.query('SELECT user_id FROM submissions WHERE submission_id = ?', [submissionId]);
+     if (owner[0]) {
+       void notifyUser(owner[0].user_id, {
+         type: 'review_result',
+         title: 'Photo not accepted',
+         body: `Your photo #${submissionId} was not accepted: ${reason}`,
+         data: { screen: 'history' },
+       });
+     }
+     return { id: submissionId, status: STATUS.REJECTED, rejectionReason: reason };
+   }

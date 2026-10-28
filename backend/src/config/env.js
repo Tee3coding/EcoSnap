@@ -30,4 +30,7 @@ export const env = {
     publicKey: process.env.IMAGEKIT_PUBLIC_KEY,
     urlEndpoint: process.env.IMAGEKIT_URL_ENDPOINT,
   },
+   firebase: {
+    serviceAccountPath: process.env.FIREBASE_SERVICE_ACCOUNT_PATH || '',
+  },
 };

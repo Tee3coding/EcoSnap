@@ -3,7 +3,7 @@ import { pool } from '../config/db.js';
 import { AppError } from '../utils/error.js';
 import { getSettings } from './settings.service.js';
 import { spendPoints } from './points.service.js';
-
+import { notifyUser } from './notification.service.js';
 // No 0, O, 1 or I, so codes are easy to read out
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -78,6 +78,14 @@ export async function redeemReward(userId, rewardId) {
     const [red] = await conn.query('SELECT expires_at FROM redemptions WHERE redemption_id = ?', [redemptionId]);
 
     await conn.commit();
+
+    void notifyUser(userId, {
+      type: 'redemption',
+      title: 'Reward redeemed',
+      body: `${reward.reward_name} is ready. Find your voucher under Rewards, then My vouchers.`,
+      data: { screen: 'rewards' },
+    });
+
     return {
       id: redemptionId,
       rewardName: reward.reward_name,
