@@ -59,4 +59,5 @@ mobile/build/web/
 .DS_Store
 Thumbs.db
 
-folder_tree.txt
+folder_structure.md
+project_guide_*.md

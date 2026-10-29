@@ -6,6 +6,7 @@ import 'package:ecosnap/features/admin/dashboard/coming_soon_page.dart';
 import 'package:ecosnap/features/admin/review/review_page.dart';
 import 'package:ecosnap/features/admin/rewards_management/admin_rewards_page.dart';
 import 'package:ecosnap/features/admin/users/admin_users_page.dart';
+import 'package:ecosnap/features/admin/analytics/admin_analytics_page.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key});
@@ -26,11 +27,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     Icons.bar_chart_outlined,
   ];
 
-   Widget _page() {
+     Widget _page() {
     if (_index == 0) return const DashboardPage();
     if (_index == 1) return const ReviewPage();
     if (_index == 2) return const AdminRewardsPage();
     if (_index == 3) return const AdminUsersPage();
+    if (_index == 4) return const AdminAnalyticsPage();
     return ComingSoonPage(title: _titles[_index]);
   }
 

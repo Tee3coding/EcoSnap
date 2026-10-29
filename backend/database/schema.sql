@@ -156,7 +156,7 @@ CREATE TABLE point_transactions (
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
--- 7. device_tokens  (FCM push tokens; not used yet)
+-- 7. device_tokens  (FCM push tokens, one row per phone; in use)
 -- ---------------------------------------------------------------------
 CREATE TABLE device_tokens (
   token_id   INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -171,7 +171,7 @@ CREATE TABLE device_tokens (
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
--- 8. notifications  (in-app notification centre; not used yet)
+-- 8. notifications  (in-app notification list and log of pushes; in use)
 -- ---------------------------------------------------------------------
 CREATE TABLE notifications (
   notification_id INT UNSIGNED NOT NULL AUTO_INCREMENT,

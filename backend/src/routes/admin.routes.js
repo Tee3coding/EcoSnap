@@ -24,6 +24,9 @@ router.get('/ping', (req, res) => res.json({ message: 'admin ok' }));
 router.get('/stats', asyncHandler(async (req, res) =>
   res.json(await analytics.getDashboardStats())));
 
+router.get('/analytics', asyncHandler(async (req, res) =>
+  res.json(await analytics.getAnalytics(req.query.days))));
+
 // ---------- Submissions ----------
 router.get('/categories', asyncHandler(async (req, res) =>
   res.json({ categories: await review.listCategories() })));
