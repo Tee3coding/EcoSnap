@@ -1,7 +1,8 @@
 -- =====================================================================
 -- EcoSnap: Smart Recycling Reward and Waste Classification System
--- MySQL 8.x schema, structure only (13 tables)
--- Last reviewed: 2026-10-28 (comments only; the structure is unchanged)
+-- MySQL 8.x schema, structure only (16 tables)
+-- Last reviewed: 2026-10-28. Community feature added: posts, comments, follows,
+-- profile columns on users, and related_type/related_id on notifications.
 -- Run:  mysql -u root -p < schema.sql
 -- WARNING: this DROPS and recreates every table. Use it on a development
 -- database only. It creates the structure only. Afterwards, run:
@@ -15,7 +16,7 @@ USE ecosnap;
 
 -- Drop in reverse dependency order so the script can be re-run in development.
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS refresh_tokens, app_settings, tips, classification_logs, audit_logs,
+DROP TABLE IF EXISTS comments, posts, follows, refresh_tokens, app_settings, tips, classification_logs, audit_logs,
   notifications, device_tokens, point_transactions, redemptions, rewards,
   submissions, waste_categories, users;
 SET FOREIGN_KEY_CHECKS = 1;
@@ -29,13 +30,20 @@ CREATE TABLE users (
   email          VARCHAR(255)  NOT NULL,
   password_hash  VARCHAR(255)  NOT NULL,
   role           ENUM('user','admin') NOT NULL DEFAULT 'user',
+  avatar_path    VARCHAR(500)  NULL,                  -- profile picture: ImageKit path, public file
+  avatar_file_id VARCHAR(64)   NULL,
+  bio            VARCHAR(150)  NULL,
+  location       VARCHAR(100)  NULL,
+  gender         ENUM('male','female','other','prefer_not_to_say') NULL,   -- private: only the owner and admins see it
+  age            TINYINT UNSIGNED NULL,                                    -- private, 13 to 120
   points_balance INT UNSIGNED  NOT NULL DEFAULT 0,
   is_active      TINYINT(1)    NOT NULL DEFAULT 1,
   last_login_at  DATETIME      NULL,
   created_at     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (user_id),
-  UNIQUE KEY uq_users_email (email)
+  UNIQUE KEY uq_users_email (email),
+  CONSTRAINT chk_user_age CHECK (age IS NULL OR age BETWEEN 13 AND 120)
 ) ENGINE=InnoDB;
 
 -- ---------------------------------------------------------------------
@@ -177,9 +185,12 @@ CREATE TABLE notifications (
   notification_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
   user_id         INT UNSIGNED NOT NULL,
   type            ENUM('points_earned','under_review','review_result',
-                       'redemption','tip','system') NOT NULL,
+                       'redemption','tip','system',
+                       'new_follower','new_post','post_comment','comment_reply') NOT NULL,
   title           VARCHAR(120) NOT NULL,
   body            VARCHAR(500) NOT NULL,
+  related_type    VARCHAR(20)  NULL,                  -- 'post' or 'user': what to open when the notification is tapped
+  related_id      INT UNSIGNED NULL,
   is_read         TINYINT(1)   NOT NULL DEFAULT 0,
   created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (notification_id),
@@ -258,4 +269,56 @@ CREATE TABLE refresh_tokens (
   PRIMARY KEY (token_id),
   UNIQUE KEY uq_refresh_hash (token_hash),
   CONSTRAINT fk_refresh_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- ---------------------------------------------------------------------
+-- 14. posts  (community posts, with an optional public image)
+-- ---------------------------------------------------------------------
+CREATE TABLE posts (
+  post_id       INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id       INT UNSIGNED NOT NULL,
+  content       VARCHAR(1000) NULL,
+  image_path    VARCHAR(500)  NULL,                   -- ImageKit path, public file
+  image_file_id VARCHAR(64)   NULL,
+  status        ENUM('visible','hidden') NOT NULL DEFAULT 'visible',   -- hidden = moderated by an admin
+  hidden_reason VARCHAR(255)  NULL,
+  created_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (post_id),
+  KEY idx_post_user (user_id, post_id),
+  KEY idx_post_status (status, post_id),
+  CONSTRAINT fk_post_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- ---------------------------------------------------------------------
+-- 15. comments  (comments on posts and replies, one level deep)
+-- ---------------------------------------------------------------------
+CREATE TABLE comments (
+  comment_id       INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  post_id          INT UNSIGNED NOT NULL,
+  user_id          INT UNSIGNED NOT NULL,
+  parent_id        INT UNSIGNED NULL,                 -- the top-level comment of the thread; NULL for a top-level comment
+  reply_to_user_id INT UNSIGNED NULL,                 -- who is being replied to (shown as @name)
+  content          VARCHAR(1000) NOT NULL,
+  created_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (comment_id),
+  KEY idx_comment_post (post_id, comment_id),
+  KEY idx_comment_parent (parent_id),
+  CONSTRAINT fk_comment_post   FOREIGN KEY (post_id)          REFERENCES posts(post_id)       ON DELETE CASCADE,
+  CONSTRAINT fk_comment_user   FOREIGN KEY (user_id)          REFERENCES users(user_id)       ON DELETE CASCADE,
+  CONSTRAINT fk_comment_parent FOREIGN KEY (parent_id)        REFERENCES comments(comment_id) ON DELETE CASCADE,
+  CONSTRAINT fk_comment_reply  FOREIGN KEY (reply_to_user_id) REFERENCES users(user_id)       ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+-- ---------------------------------------------------------------------
+-- 16. follows  (who follows whom; a user cannot follow themselves, enforced by the API)
+-- ---------------------------------------------------------------------
+CREATE TABLE follows (
+  follower_id  INT UNSIGNED NOT NULL,
+  following_id INT UNSIGNED NOT NULL,
+  created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (follower_id, following_id),
+  KEY idx_follow_following (following_id, created_at),
+  CONSTRAINT fk_follow_follower  FOREIGN KEY (follower_id)  REFERENCES users(user_id) ON DELETE CASCADE,
+  CONSTRAINT fk_follow_following FOREIGN KEY (following_id) REFERENCES users(user_id) ON DELETE CASCADE
 ) ENGINE=InnoDB;

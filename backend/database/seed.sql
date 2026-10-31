@@ -32,6 +32,7 @@ ON DUPLICATE KEY UPDATE
 INSERT INTO app_settings (setting_key, setting_value, description) VALUES
  ('confidence_threshold',   '0.80', 'Below this, the admin list marks a submission as low confidence (nothing is approved automatically)'),
  ('daily_submission_cap',   '10',   'Max submissions per user per day'),
+ ('daily_post_cap',         '10',   'Max community posts per resident per day'),
  ('daily_points_cap',       '100',  'Reserved: not used yet'),
  ('max_quantity',           '10',   'Max quantity per photo at upload (admins can approve up to 100)'),
  ('voucher_expiry_days',    '30',   'Days until a simulated voucher expires'),
@@ -66,4 +67,4 @@ FROM (
   UNION ALL SELECT NULL,     'Take photos in good light with one item against a plain background.'
 ) AS t
 LEFT JOIN waste_categories c ON c.category_name = t.category_name
-WHERE NOT EXISTS (SELECT 1 FROM tips);
+WHERE NOT EXISTS (SELECT 1 FROM tips);
