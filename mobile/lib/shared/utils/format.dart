@@ -12,6 +12,18 @@ String formatDate(String? iso) {
   return '${d.year}-${t(d.month)}-${t(d.day)} ${t(d.hour)}:${t(d.minute)}';
 }
 
+// "5 min ago", "3 h ago", "2 d ago", or the date for older items
+String timeAgo(String? iso) {
+  final d = DateTime.tryParse(iso ?? '')?.toLocal();
+  if (d == null) return '';
+  final diff = DateTime.now().difference(d);
+  if (diff.inSeconds < 60) return 'just now';
+  if (diff.inMinutes < 60) return '${diff.inMinutes} min ago';
+  if (diff.inHours < 24) return '${diff.inHours} h ago';
+  if (diff.inDays < 7) return '${diff.inDays} d ago';
+  return formatDate(iso).substring(0, 10);
+}
+
 String statusLabel(String s) {
   switch (s) {
     case 'pending_review':

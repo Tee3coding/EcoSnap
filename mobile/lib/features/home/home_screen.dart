@@ -3,6 +3,8 @@ import 'package:firebase_messaging/firebase_messaging.dart' show RemoteMessage;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
+import 'package:ecosnap/features/community/community_tab.dart';
+import 'package:ecosnap/features/community/create_post_screen.dart';
 import 'package:ecosnap/features/history/history_tab.dart';
 import 'package:ecosnap/features/home/dashboard_tab.dart';
 import 'package:ecosnap/features/notifications/notifications_screen.dart';
@@ -19,7 +21,11 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
-  static const _titles = ['EcoSnap', 'Rewards', 'History', 'Profile'];
+  static const _titles = ['EcoSnap', 'Community', 'Rewards', 'History', 'Profile'];
+  static const _home = 0;
+  static const _community = 1;
+  static const _history = 3;
+
   int _index = 0;
   int _reload = 0; // changing this makes the tabs reload their data
   int _unread = 0;
@@ -85,9 +91,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _openNotifications() async {
-    await Navigator.of(context)
-        .push(MaterialPageRoute(builder: (_) => const NotificationsScreen()));
-    if (mounted) _loadUnread();
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen()));
+    if (mounted) {
+      _loadUnread();
+      _bump();
+    }
   }
 
   Future<void> _scan() async {
@@ -95,6 +103,33 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SubmitScreen()));
     await auth.refreshUser();
     if (mounted) _bump();
+  }
+
+  Future<void> _newPost() async {
+    final posted = await Navigator.of(context)
+        .push<bool>(MaterialPageRoute(builder: (_) => const CreatePostScreen()));
+    if (posted == true && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Post shared.')));
+      _bump();
+    }
+  }
+
+  Widget? _fab() {
+    if (_index == _home || _index == _history) {
+      return FloatingActionButton.extended(
+        onPressed: _scan,
+        icon: const Icon(Icons.photo_camera),
+        label: const Text('Scan waste'),
+      );
+    }
+    if (_index == _community) {
+      return FloatingActionButton.extended(
+        onPressed: _newPost,
+        icon: const Icon(Icons.edit),
+        label: const Text('New post'),
+      );
+    }
+    return null;
   }
 
   @override
@@ -120,21 +155,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           DashboardTab(
             reloadToken: _reload,
             onSeeAll: () => setState(() {
-              _index = 2;
+              _index = _history;
             }),
           ),
+          CommunityTab(reloadToken: _reload),
           RewardsTab(reloadToken: _reload, onRedeemed: _bump),
           HistoryTab(reloadToken: _reload),
-          const ProfileTab(),
+          ProfileTab(reloadToken: _reload),
         ],
       ),
-      floatingActionButton: (_index == 0 || _index == 2)
-          ? FloatingActionButton.extended(
-              onPressed: _scan,
-              icon: const Icon(Icons.photo_camera),
-              label: const Text('Scan waste'),
-            )
-          : null,
+      floatingActionButton: _fab(),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (i) => setState(() {
@@ -142,6 +172,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         }),
         destinations: const [
           NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
+          NavigationDestination(icon: Icon(Icons.forum_outlined), selectedIcon: Icon(Icons.forum), label: 'Community'),
           NavigationDestination(icon: Icon(Icons.card_giftcard), label: 'Rewards'),
           NavigationDestination(icon: Icon(Icons.history), label: 'History'),
           NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profile'),

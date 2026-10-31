@@ -9,5 +9,6 @@ export async function getSettings() {
     dailySubmissionCap: Number(s.daily_submission_cap ?? 10),
     maxQuantity: Number(s.max_quantity ?? 10),
     voucherExpiryDays: Number(s.voucher_expiry_days ?? 30),
+    dailyPostCap: Number(s.daily_post_cap ?? 10),
   };
 }

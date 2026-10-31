@@ -9,51 +9,67 @@ const DEAD_TOKEN_CODES = new Set([
   'messaging/invalid-registration-token',
 ]);
 
-async function sendPush(userId, title, body, data) {
-  if (!messaging) return;
-  const [rows] = await pool.query('SELECT fcm_token FROM device_tokens WHERE user_id = ?', [userId]);
-  const tokens = rows.map((r) => r.fcm_token);
-  if (!tokens.length) return;
-
-  const res = await messaging.sendEachForMulticast({
-    tokens,
-    notification: { title, body },
-    data, // FCM requires every value to be a string
-    android: { priority: 'high' },
-  });
-
-  // Forget tokens that no longer work (app uninstalled, data cleared)
-  const dead = [];
-  res.responses.forEach((r, i) => {
-    if (!r.success && DEAD_TOKEN_CODES.has(r.error?.code)) dead.push(tokens[i]);
-  });
-  if (dead.length) await pool.query('DELETE FROM device_tokens WHERE fcm_token IN (?)', [dead]);
+async function sendToTokens(tokens, title, body, data) {
+  if (!messaging || !tokens.length) return;
+  for (let i = 0; i < tokens.length; i += 500) {
+    const chunk = tokens.slice(i, i + 500);
+    const res = await messaging.sendEachForMulticast({
+      tokens: chunk,
+      notification: { title, body },
+      data, // FCM requires every value to be a string
+      android: { priority: 'high' },
+    });
+    // Forget tokens that no longer work (app uninstalled, data cleared)
+    const dead = [];
+    res.responses.forEach((r, j) => {
+      if (!r.success && DEAD_TOKEN_CODES.has(r.error?.code)) dead.push(chunk[j]);
+    });
+    if (dead.length) await pool.query('DELETE FROM device_tokens WHERE fcm_token IN (?)', [dead]);
+  }
 }
 
-// Saves the notification for the in-app list and sends a push.
+// Saves the notification for each user (the in-app list) and sends one push batch.
+// `related` ({ type: 'post' | 'user', id }) says what to open when it is tapped.
 // It never throws, so a notification problem can never break the real action.
-export async function notifyUser(userId, { type, title, body, data = {} }) {
+export async function notifyMany(userIds, { type, title, body, related = null, data = {} }) {
+  const ids = [...new Set(userIds)].filter(Boolean);
+  if (!ids.length) return;
+
   try {
+    const rows = ids.map((id) => [
+      id, type, title.slice(0, 120), body.slice(0, 500),
+      related ? related.type : null, related ? related.id : null,
+    ]);
     await pool.query(
-      'INSERT INTO notifications (user_id, type, title, body) VALUES (?, ?, ?, ?)',
-      [userId, type, title.slice(0, 120), body.slice(0, 500)]
+      'INSERT INTO notifications (user_id, type, title, body, related_type, related_id) VALUES ?',
+      [rows]
     );
   } catch (err) {
     console.error('Could not save notification:', err.message);
   }
+
   try {
-    const strings = Object.fromEntries(Object.entries({ type, ...data }).map(([k, v]) => [k, String(v)]));
-    await sendPush(userId, title, body, strings);
+    if (!messaging) return;
+    const [devices] = await pool.query('SELECT fcm_token FROM device_tokens WHERE user_id IN (?)', [ids]);
+    const payload = {
+      type,
+      ...(related ? { relatedType: related.type, relatedId: related.id } : {}),
+      ...data,
+    };
+    const strings = Object.fromEntries(Object.entries(payload).map(([k, v]) => [k, String(v)]));
+    await sendToTokens(devices.map((d) => d.fcm_token), title, body, strings);
   } catch (err) {
     console.error('Push failed:', err.message);
   }
 }
 
+export const notifyUser = (userId, payload) => notifyMany([userId], payload);
+
 export async function listNotifications(userId, { page = 1, limit = 20 }) {
   const p = Math.max(1, Number.parseInt(page, 10) || 1);
   const l = Math.min(50, Math.max(1, Number.parseInt(limit, 10) || 20));
   const [rows] = await pool.query(
-    `SELECT notification_id AS id, type, title, body, is_read, created_at
+    `SELECT notification_id AS id, type, title, body, related_type, related_id, is_read, created_at
      FROM notifications WHERE user_id = ? ORDER BY notification_id DESC LIMIT ? OFFSET ?`,
     [userId, l, (p - 1) * l]
   );
@@ -62,6 +78,7 @@ export async function listNotifications(userId, { page = 1, limit = 20 }) {
   return {
     items: rows.map((r) => ({
       id: r.id, type: r.type, title: r.title, body: r.body,
+      relatedType: r.related_type, relatedId: r.related_id,
       isRead: Boolean(r.is_read), createdAt: r.created_at,
     })),
     unreadCount: Number(count[0].n),

@@ -4,7 +4,7 @@ import { IMAGE_FOLDER } from '../config/constants.js';
 
 const client = new ImageKit({ privateKey: env.imagekit.privateKey });
 
-// Uploads as a PRIVATE file named EcoSnap_<id>.jpg
+// ---------- Waste photos: PRIVATE files named EcoSnap_<id>.jpg ----------
 export async function uploadSubmissionImage(buffer, submissionId) {
   const fileName = `EcoSnap_${submissionId}.jpg`;
   const res = await client.files.upload({
@@ -43,4 +43,25 @@ export async function fetchImage(filePath) {
   const res = await fetch(getSignedUrl(filePath));
   if (!res.ok) throw new Error(`ImageKit returned ${res.status}`);
   return Buffer.from(await res.arrayBuffer());
+}
+
+// ---------- Community images and profile pictures: PUBLIC files ----------
+// ImageKit adds a random suffix to the name, so links cannot be guessed and a new
+// picture always gets a new link (no stale cache).
+export async function uploadPublicImage(buffer, { folder, fileName }) {
+  const res = await client.files.upload({
+    file: await toFile(buffer, fileName),
+    fileName,
+    folder,
+    useUniqueFileName: true,
+    isPrivateFile: false,
+  });
+  return { filePath: res.filePath, fileId: res.fileId };
+}
+
+// Public link; width asks ImageKit for a smaller copy to save bandwidth
+export function publicUrl(filePath, width) {
+  if (!filePath) return null;
+  const base = `${env.imagekit.urlEndpoint.replace(/\/$/, '')}${filePath}`;
+  return width ? `${base}?tr=w-${width}` : base;
 }

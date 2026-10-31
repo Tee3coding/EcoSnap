@@ -2,9 +2,12 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { requireAuth } from '../middleware/auth.js';
 import { validate } from '../middleware/validate.js';
+import { uploadPhoto } from '../middleware/upload.js';
+import { communityLimiter } from '../middleware/rateLimit.js';
 import { asyncHandler, AppError } from '../utils/error.js';
 import * as me from '../services/me.service.js';
 import * as notifications from '../services/notification.service.js';
+import * as profiles from '../services/profile.service.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -15,6 +18,23 @@ router.get('/submissions', asyncHandler(async (req, res) =>
 router.get('/impact', asyncHandler(async (req, res) => res.json(await me.getImpact(req.user.id))));
 router.get('/redemptions', asyncHandler(async (req, res) =>
   res.json(await me.listRedemptions(req.user.id))));
+
+// ---------- Profile ----------
+const profileSchema = z.object({
+  name: z.string().trim().min(2).max(100).optional(),
+  bio: z.string().trim().max(150).nullable().optional(),
+  location: z.string().trim().max(100).nullable().optional(),
+  gender: z.enum(['male', 'female', 'other', 'prefer_not_to_say']).nullable().optional(),
+  age: z.coerce.number().int().min(13, 'You must be at least 13').max(120).nullable().optional(),
+}).refine((o) => Object.keys(o).length > 0, { message: 'Nothing to update' });
+
+router.patch('/profile', communityLimiter, validate(profileSchema), asyncHandler(async (req, res) =>
+  res.json({ profile: await profiles.updateProfile(req.user.id, req.body) })));
+
+router.post('/avatar', communityLimiter, uploadPhoto, asyncHandler(async (req, res) => {
+  if (!req.file) throw new AppError('Attach a picture in the "photo" field', 400);
+  res.json({ profile: await profiles.setAvatar(req.user.id, req.file) });
+}));
 
 // ---------- Notifications ----------
 router.get('/notifications', asyncHandler(async (req, res) =>

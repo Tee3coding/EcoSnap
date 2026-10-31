@@ -1,0 +1,282 @@
+import { pool } from '../config/db.js';
+import { AppError } from '../utils/error.js';
+import { toJpeg } from '../utils/imageProcessor.js';
+import { COMMUNITY_FOLDER } from '../config/constants.js';
+import { getSettings } from './settings.service.js';
+import { uploadPublicImage, publicUrl, deleteImage } from './storage.service.js';
+import { notifyUser, notifyMany } from './notification.service.js';
+
+const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
+
+const snippet = (text, n = 80) => {
+  const t = String(text).replace(/\s+/g, ' ').trim();
+  return t.length > n ? `${t.slice(0, n - 3)}...` : t;
+};
+
+const logFailure = (what) => (err) => console.error(`${what}:`, err.message);
+
+// ---------------------------------------------------------------- posts
+const POST_SQL = `
+  SELECT p.post_id, p.user_id, p.content, p.image_path, p.status, p.created_at, u.name, u.avatar_path,
+         (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.post_id) AS comment_count
+  FROM posts p JOIN users u ON u.user_id = p.user_id`;
+
+const postDto = (r, viewerId) => ({
+  id: r.post_id,
+  content: r.content,
+  imageUrl: publicUrl(r.image_path, 900),
+  createdAt: r.created_at,
+  commentCount: Number(r.comment_count ?? 0),
+  isOwn: r.user_id === viewerId,
+  author: { id: r.user_id, name: r.name, avatarUrl: publicUrl(r.avatar_path, 96) },
+});
+
+async function page(viewerId, { where, params, before, limit }) {
+  const l = clamp(Number.parseInt(limit, 10) || 15, 1, 30);
+  const b = Number.parseInt(before, 10);
+  const clauses = ["p.status = 'visible'", 'u.is_active = 1', ...where];
+  const values = [...params];
+  if (b > 0) {
+    clauses.push('p.post_id < ?');
+    values.push(b);
+  }
+  const [rows] = await pool.query(
+    `${POST_SQL} WHERE ${clauses.join(' AND ')} ORDER BY p.post_id DESC LIMIT ?`,
+    [...values, l + 1]
+  );
+  const items = rows.slice(0, l).map((r) => postDto(r, viewerId));
+  return { items, hasMore: rows.length > l, nextBefore: items.length ? items[items.length - 1].id : null };
+}
+
+export function listFeed(viewerId, { filter = 'all', before, limit }) {
+  if (!['all', 'following'].includes(filter)) throw new AppError('filter must be all or following', 400);
+  if (filter === 'following') {
+    return page(viewerId, {
+      where: ['(p.user_id = ? OR p.user_id IN (SELECT following_id FROM follows WHERE follower_id = ?))'],
+      params: [viewerId, viewerId], before, limit,
+    });
+  }
+  return page(viewerId, { where: [], params: [], before, limit });
+}
+
+export function listUserPosts(viewerId, userId, { before, limit }) {
+  return page(viewerId, { where: ['p.user_id = ?'], params: [userId], before, limit });
+}
+
+export async function getPost(viewerId, postId) {
+  const [rows] = await pool.query(
+    `${POST_SQL} WHERE p.post_id = ? AND p.status = 'visible' AND u.is_active = 1`, [postId]);
+  if (!rows.length) throw new AppError('This post is no longer available', 404);
+  return postDto(rows[0], viewerId);
+}
+
+export async function createPost(userId, file, rawContent) {
+  const content = String(rawContent ?? '').trim();
+  if (!content && !file) throw new AppError('Write something or add a photo', 400);
+  if (content.length > 1000) throw new AppError('A post can be at most 1000 characters', 400);
+
+  const settings = await getSettings();
+  const [cap] = await pool.query(
+    'SELECT COUNT(*) AS n FROM posts WHERE user_id = ? AND DATE(created_at) = CURDATE()', [userId]);
+  if (Number(cap[0].n) >= settings.dailyPostCap) {
+    throw new AppError(`You can post up to ${settings.dailyPostCap} times a day`, 429);
+  }
+
+  const jpeg = file ? await toJpeg(file.buffer) : null; // validate the image before saving anything
+
+  const [ins] = await pool.query('INSERT INTO posts (user_id, content) VALUES (?, ?)', [userId, content || null]);
+  const postId = ins.insertId;
+
+  if (jpeg) {
+    try {
+      const up = await uploadPublicImage(jpeg, { folder: COMMUNITY_FOLDER, fileName: `post_${postId}.jpg` });
+      await pool.query('UPDATE posts SET image_path = ?, image_file_id = ? WHERE post_id = ?',
+        [up.filePath, up.fileId, postId]);
+    } catch (err) {
+      console.error('Post image upload failed:', err.message);
+      await pool.query('DELETE FROM posts WHERE post_id = ?', [postId]);
+      throw new AppError('Could not store the photo. Please try again.', 502);
+    }
+  }
+
+  // Tell the people who follow the author (at most 500 per post)
+  const [followers] = await pool.query('SELECT follower_id FROM follows WHERE following_id = ? LIMIT 500', [userId]);
+  if (followers.length) {
+    const [[me]] = await pool.query('SELECT name FROM users WHERE user_id = ?', [userId]);
+    void notifyMany(followers.map((f) => f.follower_id), {
+      type: 'new_post',
+      title: 'New post',
+      body: `${me.name} shared a new post${content ? `: ${snippet(content)}` : ''}`,
+      related: { type: 'post', id: postId },
+      data: { screen: 'post', postId },
+    });
+  }
+  return getPost(userId, postId);
+}
+
+export async function deletePost(userId, postId) {
+  const [rows] = await pool.query('SELECT user_id, image_file_id FROM posts WHERE post_id = ?', [postId]);
+  if (!rows.length) throw new AppError('Post not found', 404);
+  if (rows[0].user_id !== userId) throw new AppError('You can only delete your own posts', 403);
+  await pool.query('DELETE FROM posts WHERE post_id = ?', [postId]); // comments are removed with it
+  if (rows[0].image_file_id) {
+    deleteImage(rows[0].image_file_id).catch(logFailure('Could not delete the post image'));
+  }
+  return { id: postId };
+}
+
+// ------------------------------------------------------------- comments
+const commentDto = (r, viewerId, postOwnerId) => ({
+  id: r.comment_id,
+  content: r.content,
+  createdAt: r.created_at,
+  replyToName: r.reply_to_name ?? null,
+  isOwn: r.user_id === viewerId,
+  canDelete: r.user_id === viewerId || postOwnerId === viewerId,
+  author: { id: r.user_id, name: r.name, avatarUrl: publicUrl(r.avatar_path, 96) },
+});
+
+const COMMENT_SQL = `
+  SELECT c.comment_id, c.post_id, c.parent_id, c.user_id, c.content, c.created_at,
+         u.name, u.avatar_path, ru.name AS reply_to_name
+  FROM comments c
+  JOIN users u ON u.user_id = c.user_id
+  LEFT JOIN users ru ON ru.user_id = c.reply_to_user_id`;
+
+export async function listComments(viewerId, postId) {
+  const [posts] = await pool.query("SELECT user_id FROM posts WHERE post_id = ? AND status = 'visible'", [postId]);
+  if (!posts.length) throw new AppError('This post is no longer available', 404);
+  const ownerId = posts[0].user_id;
+
+  const [top] = await pool.query(
+    `${COMMENT_SQL} WHERE c.post_id = ? AND c.parent_id IS NULL ORDER BY c.comment_id ASC LIMIT 200`, [postId]);
+  const [replies] = await pool.query(
+    `${COMMENT_SQL} WHERE c.post_id = ? AND c.parent_id IS NOT NULL ORDER BY c.comment_id ASC`, [postId]);
+
+  const byParent = new Map();
+  for (const r of replies) {
+    if (!byParent.has(r.parent_id)) byParent.set(r.parent_id, []);
+    byParent.get(r.parent_id).push(commentDto(r, viewerId, ownerId));
+  }
+  return {
+    total: top.length + replies.length,
+    comments: top.map((r) => ({ ...commentDto(r, viewerId, ownerId), replies: byParent.get(r.comment_id) ?? [] })),
+  };
+}
+
+export async function addComment(userId, postId, { content, parentId }) {
+  const [posts] = await pool.query("SELECT user_id FROM posts WHERE post_id = ? AND status = 'visible'", [postId]);
+  if (!posts.length) throw new AppError('This post is no longer available', 404);
+  const ownerId = posts[0].user_id;
+
+  // A reply always belongs to the top-level comment of its thread
+  let threadId = null;
+  let replyToUserId = null;
+  if (parentId) {
+    const [parents] = await pool.query(
+      'SELECT comment_id, parent_id, user_id FROM comments WHERE comment_id = ? AND post_id = ?', [parentId, postId]);
+    if (!parents.length) throw new AppError('The comment you are replying to no longer exists', 404);
+    threadId = parents[0].parent_id ?? parents[0].comment_id;
+    replyToUserId = parents[0].user_id;
+  }
+
+  const [ins] = await pool.query(
+    'INSERT INTO comments (post_id, user_id, parent_id, reply_to_user_id, content) VALUES (?, ?, ?, ?, ?)',
+    [postId, userId, threadId, replyToUserId, content]
+  );
+
+  // Notify the person replied to, and the post owner (each at most once, never the author)
+  const [[me]] = await pool.query('SELECT name FROM users WHERE user_id = ?', [userId]);
+  const notified = new Set([userId]);
+  const related = { type: 'post', id: postId };
+  const data = { screen: 'post', postId };
+
+  if (replyToUserId && !notified.has(replyToUserId)) {
+    notified.add(replyToUserId);
+    void notifyUser(replyToUserId, {
+      type: 'comment_reply',
+      title: 'New reply',
+      body: `${me.name} replied to your comment: "${snippet(content)}"`,
+      related, data,
+    });
+  }
+  if (!notified.has(ownerId)) {
+    notified.add(ownerId);
+    void notifyUser(ownerId, {
+      type: 'post_comment',
+      title: 'New comment',
+      body: `${me.name} commented on your post: "${snippet(content)}"`,
+      related, data,
+    });
+  }
+
+  const [rows] = await pool.query(`${COMMENT_SQL} WHERE c.comment_id = ?`, [ins.insertId]);
+  return commentDto(rows[0], userId, ownerId);
+}
+
+// The author of a comment, or the owner of the post, can delete it (replies go with it)
+export async function deleteComment(userId, commentId) {
+  const [rows] = await pool.query(
+    `SELECT c.user_id, p.user_id AS owner_id
+     FROM comments c JOIN posts p ON p.post_id = c.post_id WHERE c.comment_id = ?`, [commentId]);
+  if (!rows.length) throw new AppError('Comment not found', 404);
+  if (rows[0].user_id !== userId && rows[0].owner_id !== userId) {
+    throw new AppError('You cannot delete this comment', 403);
+  }
+  await pool.query('DELETE FROM comments WHERE comment_id = ?', [commentId]);
+  return { id: commentId };
+}
+
+// ----------------------------------------------------------- moderation
+export async function adminListPosts({ status = 'all', page: pageParam = 1, limit = 20 }) {
+  if (!['all', 'visible', 'hidden'].includes(status)) throw new AppError('Invalid status filter', 400);
+  const p = Math.max(1, Number.parseInt(pageParam, 10) || 1);
+  const l = clamp(Number.parseInt(limit, 10) || 20, 1, 50);
+  const where = status === 'all' ? '' : 'WHERE p.status = ?';
+  const params = status === 'all' ? [] : [status];
+
+  const [rows] = await pool.query(
+    `SELECT p.post_id, p.user_id, p.content, p.image_path, p.status, p.hidden_reason, p.created_at,
+            u.name, u.email, (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.post_id) AS comment_count
+     FROM posts p JOIN users u ON u.user_id = p.user_id
+     ${where} ORDER BY p.post_id DESC LIMIT ? OFFSET ?`,
+    [...params, l, (p - 1) * l]
+  );
+  const [count] = await pool.query(`SELECT COUNT(*) AS n FROM posts p ${where}`, params);
+  return {
+    items: rows.map((r) => ({
+      id: r.post_id,
+      content: r.content,
+      imageUrl: publicUrl(r.image_path, 600),
+      status: r.status,
+      hiddenReason: r.hidden_reason,
+      createdAt: r.created_at,
+      commentCount: Number(r.comment_count),
+      author: { id: r.user_id, name: r.name, email: r.email },
+    })),
+    page: p, limit: l, total: Number(count[0].n),
+  };
+}
+
+export async function adminSetPostHidden(adminId, postId, hidden, reason) {
+  const [rows] = await pool.query('SELECT user_id, status FROM posts WHERE post_id = ?', [postId]);
+  if (!rows.length) throw new AppError('Post not found', 404);
+  const status = hidden ? 'hidden' : 'visible';
+  if (rows[0].status === status) throw new AppError(`This post is already ${status}`, 409);
+
+  await pool.query('UPDATE posts SET status = ?, hidden_reason = ? WHERE post_id = ?',
+    [status, hidden ? reason : null, postId]);
+  await pool.query(
+    `INSERT INTO audit_logs (actor_id, action, target_type, target_id, details) VALUES (?, ?, 'post', ?, ?)`,
+    [adminId, hidden ? 'hide_post' : 'unhide_post', postId, JSON.stringify({ reason: reason ?? null })]
+  );
+  if (hidden) {
+    void notifyUser(rows[0].user_id, {
+      type: 'system',
+      title: 'Post hidden',
+      body: `An administrator hide your post: ${reason}`,
+      data: { screen: 'community' },
+    });
+  }
+  return { id: postId, status };
+}

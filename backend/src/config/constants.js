@@ -28,3 +28,6 @@ export const AUTO_REJECT_MESSAGES = {
   multiple_items: 'Please photograph one type of item at a time.',
   other: 'We could not identify a recyclable item in this photo.',
 };
+
+export const COMMUNITY_FOLDER = '/ecosnap/community';
+export const AVATAR_FOLDER = '/ecosnap/avatars';

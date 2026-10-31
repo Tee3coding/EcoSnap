@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
+import 'package:ecosnap/features/admin/analytics/admin_analytics_page.dart';
+import 'package:ecosnap/features/admin/community/admin_community_page.dart';
 import 'package:ecosnap/features/admin/dashboard/dashboard_page.dart';
-import 'package:ecosnap/features/admin/dashboard/coming_soon_page.dart';
 import 'package:ecosnap/features/admin/review/review_page.dart';
 import 'package:ecosnap/features/admin/rewards_management/admin_rewards_page.dart';
 import 'package:ecosnap/features/admin/users/admin_users_page.dart';
-import 'package:ecosnap/features/admin/analytics/admin_analytics_page.dart';
+import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
   const AdminDashboardScreen({super.key});
@@ -18,22 +18,31 @@ class AdminDashboardScreen extends StatefulWidget {
 class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   int _index = 0;
 
-  static const _titles = ['Dashboard', 'Reviews', 'Rewards', 'Users', 'Analytics'];
+  static const _titles = ['Dashboard', 'Reviews', 'Rewards', 'Users', 'Community', 'Analytics'];
   static const _icons = [
     Icons.dashboard_outlined,
     Icons.fact_check_outlined,
     Icons.card_giftcard_outlined,
     Icons.people_outline,
+    Icons.forum_outlined,
     Icons.bar_chart_outlined,
   ];
 
-     Widget _page() {
-    if (_index == 0) return const DashboardPage();
-    if (_index == 1) return const ReviewPage();
-    if (_index == 2) return const AdminRewardsPage();
-    if (_index == 3) return const AdminUsersPage();
-    if (_index == 4) return const AdminAnalyticsPage();
-    return ComingSoonPage(title: _titles[_index]);
+  Widget _page() {
+    switch (_index) {
+      case 0:
+        return const DashboardPage();
+      case 1:
+        return const ReviewPage();
+      case 2:
+        return const AdminRewardsPage();
+      case 3:
+        return const AdminUsersPage();
+      case 4:
+        return const AdminCommunityPage();
+      default:
+        return const AdminAnalyticsPage();
+    }
   }
 
   @override
@@ -68,8 +77,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     labelType: NavigationRailLabelType.all,
                     destinations: [
                       for (var i = 0; i < _titles.length; i++)
-                        NavigationRailDestination(
-                            icon: Icon(_icons[i]), label: Text(_titles[i])),
+                        NavigationRailDestination(icon: Icon(_icons[i]), label: Text(_titles[i])),
                     ],
                   ),
                   const VerticalDivider(width: 1),

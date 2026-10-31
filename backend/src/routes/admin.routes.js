@@ -9,6 +9,7 @@ import * as analytics from '../services/analytics.service.js';
 import * as review from '../services/review.service.js';
 import * as adminRewards from '../services/adminRewards.service.js';
 import * as adminUsers from '../services/adminUsers.service.js';
+import * as community from '../services/community.service.js';
 
 const router = Router();
 router.use(requireAuth, requireRole('admin'));
@@ -111,5 +112,17 @@ router.post('/users/:id/points', validate(adjustSchema), asyncHandler(async (req
 
 router.patch('/users/:id/status', validate(statusSchema), asyncHandler(async (req, res) =>
   res.json({ result: await adminUsers.setActive(req.user.id, idParam(req), req.body.isActive) })));
+
+// ---------- Community moderation ----------
+router.get('/community/posts', asyncHandler(async (req, res) =>
+  res.json(await community.adminListPosts(req.query))));
+
+const hideSchema = z.object({ reason: z.string().trim().min(3, 'Please give a reason').max(255) });
+
+router.post('/community/posts/:id/hide', validate(hideSchema), asyncHandler(async (req, res) =>
+  res.json({ post: await community.adminSetPostHidden(req.user.id, idParam(req), true, req.body.reason) })));
+
+router.post('/community/posts/:id/unhide', asyncHandler(async (req, res) =>
+  res.json({ post: await community.adminSetPostHidden(req.user.id, idParam(req), false, null) })));
 
 export default router;

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
+import 'package:ecosnap/features/community/post_detail_screen.dart';
+import 'package:ecosnap/features/community/user_profile_screen.dart';
 import 'package:ecosnap/shared/utils/format.dart';
 
 class NotificationsScreen extends StatefulWidget {
@@ -41,11 +43,21 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     if (mounted) _reload();
   }
 
+  // Marks the notification as read and opens what it is about (a post or a profile)
   Future<void> _open(Map<String, dynamic> n) async {
-    if (n['isRead'] == true) return;
-    try {
-      await _api.post('/me/notifications/${n['id']}/read', {});
-    } on ApiException catch (_) {}
+    if (n['isRead'] != true) {
+      try {
+        await _api.post('/me/notifications/${n['id']}/read', {});
+      } on ApiException catch (_) {}
+    }
+    if (!mounted) return;
+
+    final type = n['relatedType'] as String?;
+    final id = (n['relatedId'] as num?)?.toInt();
+    if (type != null && id != null) {
+      final Widget screen = type == 'post' ? PostDetailScreen(postId: id) : UserProfileScreen(userId: id);
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
+    }
     if (mounted) _reload();
   }
 
@@ -61,6 +73,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         return Icons.lightbulb_outline;
       case 'under_review':
         return Icons.hourglass_top;
+      case 'new_follower':
+        return Icons.person_add_alt_1;
+      case 'new_post':
+        return Icons.article_outlined;
+      case 'post_comment':
+        return Icons.chat_bubble_outline;
+      case 'comment_reply':
+        return Icons.reply;
       default:
         return Icons.info_outline;
     }
@@ -74,6 +94,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         return Colors.red;
       case 'redemption':
         return Colors.purple;
+      case 'new_follower':
+        return Colors.blue;
+      case 'new_post':
+        return Colors.teal;
+      case 'post_comment':
+      case 'comment_reply':
+        return Colors.indigo;
       default:
         return Colors.blueGrey;
     }
@@ -130,10 +157,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     isThreeLine: true,
                     title: Text('${n['title']}',
                         style: TextStyle(fontWeight: unread ? FontWeight.bold : FontWeight.normal)),
-                    subtitle: Text('${n['body']}\n${formatDate(n['createdAt'] as String?)}'),
-                    trailing: unread
-                        ? const Icon(Icons.circle, size: 10, color: Colors.red)
-                        : null,
+                    subtitle: Text('${n['body']}\n${timeAgo(n['createdAt'] as String?)}'),
+                    trailing: unread ? const Icon(Icons.circle, size: 10, color: Colors.red) : null,
                     onTap: () => _open(n),
                   ),
                 );

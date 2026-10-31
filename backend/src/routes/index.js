@@ -5,6 +5,8 @@ import { pool } from '../config/db.js';
 import authRoutes from './auth.routes.js';
 import adminRoutes from './admin.routes.js';
 import rewardRoutes from './reward.routes.js';
+import communityRoutes from './community.routes.js';
+
 
 const router = Router();
 router.use('/submissions', submissionRoutes);
@@ -21,5 +23,6 @@ router.get('/health', async (req, res) => {
 
 router.use('/auth', authRoutes);
 router.use('/admin', adminRoutes);
+router.use('/community',communityRoutes);
 
 export default router;
