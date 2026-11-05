@@ -44,9 +44,10 @@ class ApiClient {
     required String filename,
     required MediaType contentType,
     Map<String, String> fields = const {},
+    String method = 'POST',
   }) {
     return _send(() async {
-      final request = http.MultipartRequest('POST', _uri(path));
+      final request = http.MultipartRequest(method, _uri(path));
       if (token != null) request.headers['Authorization'] = 'Bearer $token';
       request.fields.addAll(fields);
       request.files.add(http.MultipartFile.fromBytes(field, bytes,
