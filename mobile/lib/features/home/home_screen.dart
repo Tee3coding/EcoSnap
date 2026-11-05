@@ -5,8 +5,10 @@ import 'package:provider/provider.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/features/community/community_tab.dart';
 import 'package:ecosnap/features/community/create_post_screen.dart';
+import 'package:ecosnap/features/community/leaderboard_screen.dart';
 import 'package:ecosnap/features/history/history_tab.dart';
 import 'package:ecosnap/features/home/dashboard_tab.dart';
+import 'package:ecosnap/features/notifications/notification_router.dart';
 import 'package:ecosnap/features/notifications/notifications_screen.dart';
 import 'package:ecosnap/features/notifications/push_service.dart';
 import 'package:ecosnap/features/profile/profile_tab.dart';
@@ -30,6 +32,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   int _reload = 0; // changing this makes the tabs reload their data
   int _unread = 0;
   StreamSubscription<RemoteMessage>? _pushSub;
+  StreamSubscription<RemoteMessage>? _openedSub;
 
   @override
   void initState() {
@@ -40,13 +43,36 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     });
     if (PushService.supported) {
       _pushSub = PushService.instance.foreground.listen(_onPush);
+      _openedSub = PushService.instance.opened.listen(_onPushTapped);
     }
+    homeTabRequest.addListener(_onTabRequest);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      // A push tap that started the app
+      final pending = PushService.instance.pendingOpen;
+      PushService.instance.pendingOpen = null;
+      if (pending != null) _onPushTapped(pending);
+    });
+  }
+
+  void _onTabRequest() {
+    final tab = homeTabRequest.value;
+    if (tab == null) return;
+    homeTabRequest.value = null;
+    if (mounted) setState(() => _index = tab);
+  }
+
+  void _onPushTapped(RemoteMessage m) {
+    final id = int.tryParse('${m.data['relatedId'] ?? ''}');
+    openNotificationTarget(m.data['relatedType'] as String?, id);
+    _loadUnread();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _pushSub?.cancel();
+    _openedSub?.cancel();
+    homeTabRequest.removeListener(_onTabRequest);
     super.dispose();
   }
 
@@ -138,6 +164,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       appBar: AppBar(
         title: Text(_titles[_index]),
         actions: [
+          IconButton(
+            tooltip: 'Leaderboard',
+            icon: const Icon(Icons.emoji_events_outlined),
+            onPressed: () =>
+                Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LeaderboardScreen())),
+          ),
           IconButton(
             tooltip: 'Notifications',
             onPressed: _openNotifications,

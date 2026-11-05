@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
-import 'package:ecosnap/features/community/post_detail_screen.dart';
-import 'package:ecosnap/features/community/user_profile_screen.dart';
+import 'package:ecosnap/features/notifications/notification_router.dart';
+import 'package:ecosnap/features/notifications/notification_settings_screen.dart';
 import 'package:ecosnap/shared/utils/format.dart';
 
 class NotificationsScreen extends StatefulWidget {
@@ -54,10 +54,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
     final type = n['relatedType'] as String?;
     final id = (n['relatedId'] as num?)?.toInt();
-    if (type != null && id != null) {
-      final Widget screen = type == 'post' ? PostDetailScreen(postId: id) : UserProfileScreen(userId: id);
-      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => screen));
-    }
+    await openNotificationTarget(type, id);
     if (mounted) _reload();
   }
 
@@ -111,7 +108,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Notifications'),
-        actions: [TextButton(onPressed: _markAll, child: const Text('Mark all read'))],
+        actions: [
+          IconButton(
+            tooltip: 'Notification settings',
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const NotificationSettingsScreen())),
+          ),
+          TextButton(onPressed: _markAll, child: const Text('Mark all read')),
+        ],
       ),
       body: RefreshIndicator(
         onRefresh: _reload,

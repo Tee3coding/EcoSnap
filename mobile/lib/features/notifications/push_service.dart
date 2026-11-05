@@ -15,9 +15,15 @@ class PushService {
   final _foreground = StreamController<RemoteMessage>.broadcast();
   Stream<RemoteMessage> get foreground => _foreground.stream;
 
+  // Taps on a push while the app was in the background or closed
+  final _opened = StreamController<RemoteMessage>.broadcast();
+  Stream<RemoteMessage> get opened => _opened.stream;
+  RemoteMessage? pendingOpen; // a tap that started the app, until the home screen is ready
+
   String? _token;
   StreamSubscription<String>? _refreshSub;
   StreamSubscription<RemoteMessage>? _messageSub;
+  StreamSubscription<RemoteMessage>? _openedSub;
 
   Future<void> start(ApiClient api) async {
     if (!supported) return;
@@ -42,6 +48,10 @@ class PushService {
 
       await _messageSub?.cancel();
       _messageSub = FirebaseMessaging.onMessage.listen(_foreground.add);
+
+      await _openedSub?.cancel();
+      _openedSub = FirebaseMessaging.onMessageOpenedApp.listen(_opened.add);
+      pendingOpen ??= await messaging.getInitialMessage(); // the app was closed and a push started it
     } catch (e) {
       debugPrint('Push notifications are not available: $e');
     }
@@ -59,8 +69,11 @@ class PushService {
   Future<void> stop(ApiClient api) async {
     await _refreshSub?.cancel();
     await _messageSub?.cancel();
+    await _openedSub?.cancel();
     _refreshSub = null;
     _messageSub = null;
+    _openedSub = null;
+    pendingOpen = null;
     final token = _token;
     _token = null;
     if (token == null) return;

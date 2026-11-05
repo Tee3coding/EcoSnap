@@ -86,7 +86,7 @@ export async function redeemReward(userId, rewardId) {
       type: 'redemption',
       title: 'Reward redeemed',
       body: `${reward.reward_name} is ready. Find your voucher under Rewards, then My vouchers.`,
-      data: { screen: 'rewards' },
+      data: { screen: 'vouchers' },
     });
 
     return {
