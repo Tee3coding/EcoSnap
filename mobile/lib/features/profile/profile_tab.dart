@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:ecosnap/core/theme/appearance_widgets.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/features/community/profile_view.dart';
 
@@ -23,11 +24,6 @@ class ProfileTab extends StatelessWidget {
           child: Column(
             children: [
               ListTile(
-                leading: const Icon(Icons.email_outlined),
-                title: const Text('Email'),
-                trailing: Text(user.email),
-              ),
-              ListTile(
                 leading: const Icon(Icons.stars_outlined),
                 title: const Text('Points'),
                 trailing: Text('${user.pointsBalance}'),
@@ -35,6 +31,8 @@ class ProfileTab extends StatelessWidget {
             ],
           ),
         ),
+        const SizedBox(height: 12),
+        const AppearanceCard(),
         const SizedBox(height: 12),
         OutlinedButton.icon(
           onPressed: auth.logout,

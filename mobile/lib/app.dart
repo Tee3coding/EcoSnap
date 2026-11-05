@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:ecosnap/core/theme/app_theme.dart';
+import 'package:ecosnap/core/theme/theme_provider.dart';
 import 'package:ecosnap/features/admin/dashboard/admin_dashboard_screen.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/features/auth/presentation/login_screen.dart';
@@ -11,10 +13,13 @@ class EcoSnapApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final mode = context.watch<ThemeProvider>().mode;
     return MaterialApp(
       title: 'EcoSnap',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(colorSchemeSeed: Colors.green, useMaterial3: true),
+      theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
+      themeMode: mode,
       home: const AuthGate(),
     );
   }
