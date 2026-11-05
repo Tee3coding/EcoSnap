@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
+import 'package:ecosnap/features/auth/presentation/forgot_password_screen.dart';
 import 'package:ecosnap/features/auth/presentation/register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -103,6 +104,19 @@ class _LoginScreenState extends State<LoginScreen> {
                             width: 20,
                             child: CircularProgressIndicator(strokeWidth: 2))
                         : const Text('Log in'),
+                  ),
+                  TextButton(
+                    onPressed: _loading
+                        ? null
+                        : () async {
+                            final email = await Navigator.of(context).push<String>(MaterialPageRoute(
+                                builder: (_) => ForgotPasswordScreen(initialEmail: _email.text.trim())));
+                            if (email != null && mounted) {
+                              _email.text = email;
+                              _password.clear();
+                            }
+                          },
+                    child: const Text('Forgot password?'),
                   ),
                   // Registration is only for residents, so hide it on the admin site
                 if (!widget.adminOnly)

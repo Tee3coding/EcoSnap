@@ -63,11 +63,11 @@ class ApiClient {
           .get(_uri(path), headers: {if (token != null) 'Authorization': 'Bearer $token'})
           .timeout(const Duration(seconds: 30));
       if (res.statusCode == 200) return res.bodyBytes;
-      throw ApiException('Could not load the photo', res.statusCode);
+      throw ApiException('Could not load the file', res.statusCode);
     } on ApiException {
       rethrow;
     } on TimeoutException {
-      throw ApiException('The photo took too long to load.');
+      throw ApiException('The file took too long to load.');
     } catch (_) {
       throw ApiException('Cannot reach the server. Check your connection.');
     }

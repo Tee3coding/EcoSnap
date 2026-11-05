@@ -28,4 +28,20 @@ router.post('/login', authLimiter, validate(loginSchema),
 router.get('/me', requireAuth,
   asyncHandler(async (req, res) => res.json({ user: await auth.getMe(req.user.id) })));
 
+// ---------- Forgot password ----------
+const forgotSchema = z.object({ email: z.string().trim().toLowerCase().email() });
+const resetSchema = z.object({
+  email: z.string().trim().toLowerCase().email(),
+  code: z.string().trim().regex(/^\d{6}$/, 'The code has 6 digits'),
+  newPassword: z.string().min(8, 'Password must be at least 8 characters').max(72),
+});
+
+router.post('/forgot-password', authLimiter, validate(forgotSchema), asyncHandler(async (req, res) => {
+  await auth.requestPasswordReset(req.body.email);
+  res.json({ message: 'If that email is registered, a reset code has been sent.' });
+}));
+
+router.post('/reset-password', authLimiter, validate(resetSchema),
+  asyncHandler(async (req, res) => res.json(await auth.resetPassword(req.body))));
+
 export default router;
