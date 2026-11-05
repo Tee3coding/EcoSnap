@@ -17,7 +17,7 @@ USE ecosnap;
 
 -- Drop in reverse dependency order so the script can be re-run in development.
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS user_warnings, comments, posts, follows, refresh_tokens, app_settings, tips, classification_logs, audit_logs,
+DROP TABLE IF EXISTS password_resets, reports, user_blocks, comment_likes, post_likes, user_notification_prefs, motivation_messages, user_warnings, comments, posts, follows, refresh_tokens, app_settings, tips, classification_logs, audit_logs,
   notifications, device_tokens, point_transactions, redemptions, rewards,
   submissions, waste_categories, users;
 SET FOREIGN_KEY_CHECKS = 1;
@@ -31,6 +31,7 @@ CREATE TABLE users (
   email          VARCHAR(255)  NOT NULL,
   password_hash  VARCHAR(255)  NOT NULL,
   role           ENUM('user','admin') NOT NULL DEFAULT 'user',
+  admin_role     VARCHAR(20)   NULL,                  -- administrators only: super, reviewer or moderator
   avatar_path    VARCHAR(500)  NULL,                  -- profile picture: ImageKit path, public file
   avatar_file_id VARCHAR(64)   NULL,
   bio            VARCHAR(150)  NULL,
@@ -133,6 +134,7 @@ CREATE TABLE redemptions (
   status        ENUM('issued','used','expired','cancelled') NOT NULL DEFAULT 'issued',  -- used = set by an admin; expired is computed from expires_at; cancelled is reserved
   redeemed_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   expires_at    DATETIME     NULL,
+  expiry_reminded TINYINT(1)  NOT NULL DEFAULT 0,      -- 1 once the "expires soon" reminder was sent
   PRIMARY KEY (redemption_id),
   UNIQUE KEY uq_voucher_code (voucher_code),
   KEY idx_red_user_date (user_id, redeemed_at),
@@ -353,4 +355,79 @@ CREATE TABLE user_warnings (
   KEY idx_warning_user (user_id, warning_id),
   CONSTRAINT fk_warning_user  FOREIGN KEY (user_id)  REFERENCES users(user_id) ON DELETE CASCADE,
   CONSTRAINT fk_warning_admin FOREIGN KEY (admin_id) REFERENCES users(user_id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+-- ---------------------------------------------------------------------
+-- 18. likes, blocks, reports, notification preferences, password resets
+--     (the backend also creates these automatically on startup for older databases)
+-- ---------------------------------------------------------------------
+CREATE TABLE user_notification_prefs (
+  user_id       INT UNSIGNED NOT NULL,
+  reminders     TINYINT(1) NOT NULL DEFAULT 1,
+  community     TINYINT(1) NOT NULL DEFAULT 1,
+  announcements TINYINT(1) NOT NULL DEFAULT 1,
+  updated_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (user_id),
+  CONSTRAINT fk_prefs_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE post_likes (
+  post_id    INT UNSIGNED NOT NULL,
+  user_id    INT UNSIGNED NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (post_id, user_id),
+  KEY idx_post_likes_user (user_id),
+  CONSTRAINT fk_plike_post FOREIGN KEY (post_id) REFERENCES posts(post_id) ON DELETE CASCADE,
+  CONSTRAINT fk_plike_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE comment_likes (
+  comment_id INT UNSIGNED NOT NULL,
+  user_id    INT UNSIGNED NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (comment_id, user_id),
+  KEY idx_comment_likes_user (user_id),
+  CONSTRAINT fk_clike_comment FOREIGN KEY (comment_id) REFERENCES comments(comment_id) ON DELETE CASCADE,
+  CONSTRAINT fk_clike_user    FOREIGN KEY (user_id)    REFERENCES users(user_id)       ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE user_blocks (
+  blocker_id INT UNSIGNED NOT NULL,
+  blocked_id INT UNSIGNED NOT NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (blocker_id, blocked_id),
+  KEY idx_blocks_blocked (blocked_id),
+  CONSTRAINT fk_block_blocker FOREIGN KEY (blocker_id) REFERENCES users(user_id) ON DELETE CASCADE,
+  CONSTRAINT fk_block_blocked FOREIGN KEY (blocked_id) REFERENCES users(user_id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE reports (
+  report_id   INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  reporter_id INT UNSIGNED NOT NULL,
+  target_type ENUM(post,comment,user) NOT NULL,
+  target_id   INT UNSIGNED NOT NULL,
+  reason      VARCHAR(255) NOT NULL,
+  status      ENUM(open,resolved,dismissed) NOT NULL DEFAULT open,
+  handled_by  INT UNSIGNED NULL,
+  handled_at  DATETIME NULL,
+  note        VARCHAR(255) NULL,
+  created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (report_id),
+  UNIQUE KEY uq_report_once (reporter_id, target_type, target_id),
+  KEY idx_report_status (status, report_id),
+  CONSTRAINT fk_report_reporter FOREIGN KEY (reporter_id) REFERENCES users(user_id) ON DELETE CASCADE,
+  CONSTRAINT fk_report_handler  FOREIGN KEY (handled_by)  REFERENCES users(user_id) ON DELETE SET NULL
+) ENGINE=InnoDB;
+
+CREATE TABLE password_resets (
+  reset_id   INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id    INT UNSIGNED NOT NULL,
+  code_hash  CHAR(64) NOT NULL,
+  expires_at DATETIME NOT NULL,
+  attempts   TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  used       TINYINT(1) NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (reset_id),
+  KEY idx_reset_user (user_id, reset_id),
+  CONSTRAINT fk_reset_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
