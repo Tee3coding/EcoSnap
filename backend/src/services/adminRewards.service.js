@@ -1,5 +1,9 @@
 import { pool } from '../config/db.js';
 import { AppError } from '../utils/error.js';
+import { toJpeg } from '../utils/imageProcessor.js';
+import { uploadPublicImage, publicUrl, deleteImage } from './storage.service.js';
+
+const REWARD_FOLDER = '/ecosnap/rewards';
 
 const REWARD_SQL = `
   SELECT r.*, (SELECT COUNT(*) FROM redemptions d WHERE d.reward_id = r.reward_id) AS redeemed
@@ -13,6 +17,7 @@ const toDto = (r) => ({
   stockQuantity: r.stock_quantity,
   isActive: Boolean(r.is_active),
   redeemed: Number(r.redeemed ?? 0),
+  imageUrl: publicUrl(r.image_path, 400),
 });
 
 const audit = (actorId, action, targetType, targetId, details) =>
@@ -58,6 +63,29 @@ export async function updateReward(adminId, id, changes) {
   return getReward(id);
 }
 
+// Sets or replaces the reward's picture (a public ImageKit file)
+export async function setRewardImage(adminId, id, file) {
+  const [rows] = await pool.query('SELECT image_file_id FROM rewards WHERE reward_id = ?', [id]);
+  if (!rows.length) throw new AppError('Reward not found', 404);
+
+  const jpeg = await toJpeg(file.buffer);
+  let up;
+  try {
+    up = await uploadPublicImage(jpeg, { folder: REWARD_FOLDER, fileName: `reward_${id}.jpg` });
+  } catch (err) {
+    console.error('Reward image upload failed:', err.message);
+    throw new AppError('Could not store the picture. Please try again.', 502);
+  }
+
+  await pool.query('UPDATE rewards SET image_path = ?, image_file_id = ? WHERE reward_id = ?',
+    [up.filePath, up.fileId, id]);
+  if (rows[0].image_file_id) {
+    deleteImage(rows[0].image_file_id).catch((e) => console.error('Could not delete the old reward image:', e.message));
+  }
+  await audit(adminId, 'set_reward_image', 'reward', id, { filePath: up.filePath });
+  return getReward(id);
+}
+
 // ---------- Vouchers ----------
 const CODE_RE = /^ECO-[A-Z0-9]{4}-[A-Z0-9]{4}$/;
 
@@ -68,7 +96,7 @@ export async function lookupVoucher(code) {
   const [rows] = await pool.query(
     `SELECT d.redemption_id, d.voucher_code, d.points_spent, d.status, d.redeemed_at, d.expires_at,
             (d.status = 'issued' AND d.expires_at IS NOT NULL AND d.expires_at < NOW()) AS is_expired,
-            w.reward_name, u.name AS user_name, u.email AS user_email
+            w.reward_name, w.image_path, u.name AS user_name, u.email AS user_email
      FROM redemptions d
      JOIN rewards w ON w.reward_id = d.reward_id
      JOIN users u ON u.user_id = d.user_id
@@ -81,6 +109,7 @@ export async function lookupVoucher(code) {
     id: r.redemption_id,
     voucherCode: r.voucher_code,
     rewardName: r.reward_name,
+    imageUrl: publicUrl(r.image_path, 300),
     pointsSpent: r.points_spent,
     status: r.is_expired ? 'expired' : r.status,
     redeemedAt: r.redeemed_at,

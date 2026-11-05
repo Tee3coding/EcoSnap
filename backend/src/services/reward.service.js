@@ -4,6 +4,8 @@ import { AppError } from '../utils/error.js';
 import { getSettings } from './settings.service.js';
 import { spendPoints } from './points.service.js';
 import { notifyUser } from './notification.service.js';
+import { publicUrl } from './storage.service.js';
+
 // No 0, O, 1 or I, so codes are easy to read out
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -17,7 +19,7 @@ function makeVoucherCode() {
 export async function listRewards(userId) {
   const [[user]] = await pool.query('SELECT points_balance FROM users WHERE user_id = ?', [userId]);
   const [rows] = await pool.query(
-    `SELECT reward_id, reward_name, description, point_cost, stock_quantity
+    `SELECT reward_id, reward_name, description, image_path, point_cost, stock_quantity
      FROM rewards WHERE is_active = 1 ORDER BY point_cost ASC, reward_id ASC`
   );
   return {
@@ -26,6 +28,7 @@ export async function listRewards(userId) {
       id: r.reward_id,
       name: r.reward_name,
       description: r.description,
+      imageUrl: publicUrl(r.image_path, 600),
       pointCost: r.point_cost,
       stockQuantity: r.stock_quantity,
       inStock: r.stock_quantity > 0,
@@ -89,6 +92,7 @@ export async function redeemReward(userId, rewardId) {
     return {
       id: redemptionId,
       rewardName: reward.reward_name,
+      imageUrl: publicUrl(reward.image_path, 600),
       pointsSpent: reward.point_cost,
       voucherCode: code,
       expiresAt: red[0].expires_at,

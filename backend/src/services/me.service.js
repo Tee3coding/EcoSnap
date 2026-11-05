@@ -1,4 +1,5 @@
 import { pool } from '../config/db.js';
+import { publicUrl } from './storage.service.js';
 
 export async function getPoints(userId) {
   const [u] = await pool.query('SELECT points_balance FROM users WHERE user_id = ?', [userId]);
@@ -73,7 +74,7 @@ export async function getImpact(userId) {
 
 export async function listRedemptions(userId) {
   const [rows] = await pool.query(
-    `SELECT r.redemption_id AS id, w.reward_name, r.points_spent, r.voucher_code, r.status,
+    `SELECT r.redemption_id AS id, w.reward_name, w.image_path, r.points_spent, r.voucher_code, r.status,
             r.redeemed_at, r.expires_at,
             (r.status = 'issued' AND r.expires_at IS NOT NULL AND r.expires_at < NOW()) AS is_expired
      FROM redemptions r JOIN rewards w ON w.reward_id = r.reward_id
@@ -84,6 +85,7 @@ export async function listRedemptions(userId) {
     items: rows.map((r) => ({
       id: r.id,
       rewardName: r.reward_name,
+      imageUrl: publicUrl(r.image_path, 400),
       pointsSpent: r.points_spent,
       voucherCode: r.voucher_code,
       status: r.is_expired ? 'expired' : r.status,

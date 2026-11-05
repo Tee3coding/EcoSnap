@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 
 class RewardFormDialog extends StatefulWidget {
   final Map<String, dynamic>? reward; // null means "add"
@@ -35,13 +36,36 @@ class _RewardFormDialogState extends State<RewardFormDialog> {
     super.dispose();
   }
 
+  Uint8List? _imageBytes;
+  String? _imageName;
+
+  Future<void> _pickImage() async {
+    try {
+      final file = await ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 1600, imageQuality: 85);
+      if (file == null) return;
+      final bytes = await file.readAsBytes();
+      if (!mounted) return;
+      setState(() {
+        _imageBytes = bytes;
+        _imageName = file.name.isEmpty ? 'reward.jpg' : file.name;
+      });
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not open the picture.')));
+      }
+    }
+  }
+
   void _save() {
     if (!_formKey.currentState!.validate()) return;
+    // imageBytes / imageName are for the page to upload; they are not sent to the reward endpoint
     Navigator.pop(context, {
       'name': _name.text.trim(),
       'description': _description.text.trim(),
       'pointCost': int.parse(_cost.text.trim()),
       'stockQuantity': int.parse(_stock.text.trim()),
+      if (_imageBytes != null) 'imageBytes': _imageBytes,
+      if (_imageBytes != null) 'imageName': _imageName,
     });
   }
 
@@ -57,6 +81,41 @@ class _RewardFormDialogState extends State<RewardFormDialog> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                InkWell(
+                  onTap: _pickImage,
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    height: 120,
+                    width: double.infinity,
+                    clipBehavior: Clip.antiAlias,
+                    decoration: BoxDecoration(
+                      border: Border.all(color: Colors.grey),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: _imageBytes != null
+                        ? Image.memory(_imageBytes!, fit: BoxFit.cover)
+                        : const Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.add_photo_alternate_outlined, size: 32),
+                              SizedBox(height: 4),
+                              Text('Add a picture (optional)'),
+                            ],
+                          ),
+                  ),
+                ),
+                if (_imageBytes != null)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () => setState(() {
+                        _imageBytes = null;
+                        _imageName = null;
+                      }),
+                      child: const Text('Remove picture'),
+                    ),
+                  ),
+                const SizedBox(height: 12),
                 TextFormField(
                   controller: _name,
                   decoration: const InputDecoration(labelText: 'Name', border: OutlineInputBorder()),

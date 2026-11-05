@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:http_parser/http_parser.dart' show MediaType;
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/features/admin/rewards_management/reward_form_dialog.dart';
@@ -53,6 +55,7 @@ class _AdminRewardsPageState extends State<AdminRewardsPage> {
       if (mounted) _reload();
     } on ApiException catch (e) {
       await _fail(e);
+      if (mounted) _reload(); // a partly done save (reward created, picture failed) should show up
     } finally {
       if (mounted) {
         setState(() {
@@ -66,14 +69,34 @@ class _AdminRewardsPageState extends State<AdminRewardsPage> {
     final data = await showDialog<Map<String, dynamic>>(
         context: context, builder: (_) => const RewardFormDialog());
     if (data == null || !mounted) return;
-    await _save(() => _api.post('/admin/rewards', data), 'Reward added.');
+    final bytes = data.remove('imageBytes') as List<int>?;
+    final imageName = data.remove('imageName') as String? ?? 'reward.jpg';
+    await _save(() async {
+      final res = await _api.post('/admin/rewards', data);
+      if (bytes == null) return res;
+      final id = (res['reward'] as Map)['id'];
+      try {
+        return await _api.uploadFile('/admin/rewards/$id/image',
+            field: 'photo', bytes: bytes, filename: imageName, contentType: _type(imageName));
+      } on ApiException catch (e) {
+        // The reward exists already; only the picture failed
+        throw ApiException('Reward added, but the picture failed: ${e.message}', e.status);
+      }
+    }, bytes == null ? 'Reward added.' : 'Reward added with picture.');
   }
 
   Future<void> _edit(Map<String, dynamic> r) async {
     final data = await showDialog<Map<String, dynamic>>(
         context: context, builder: (_) => RewardFormDialog(reward: r));
     if (data == null || !mounted) return;
-    await _save(() => _api.patch('/admin/rewards/${r['id']}', data), 'Reward updated.');
+    final bytes = data.remove('imageBytes') as List<int>?;
+    final imageName = data.remove('imageName') as String? ?? 'reward.jpg';
+    await _save(() async {
+      final res = await _api.patch('/admin/rewards/${r['id']}', data);
+      if (bytes == null) return res;
+      return _api.uploadFile('/admin/rewards/${r['id']}/image',
+          field: 'photo', bytes: bytes, filename: imageName, contentType: _type(imageName));
+    }, 'Reward updated.');
   }
 
   Future<void> _toggle(Map<String, dynamic> r) async {
@@ -81,6 +104,69 @@ class _AdminRewardsPageState extends State<AdminRewardsPage> {
     await _save(
       () => _api.patch('/admin/rewards/${r['id']}', {'isActive': !active}),
       active ? 'Reward hidden from residents.' : 'Reward is visible again.',
+    );
+  }
+
+  MediaType _type(String name) {
+    final ext = name.toLowerCase().split('.').last;
+    if (ext == 'png') return MediaType('image', 'png');
+    if (ext == 'webp') return MediaType('image', 'webp');
+    return MediaType('image', 'jpeg');
+  }
+
+  // Pick a picture for the voucher / reward and upload it
+  Future<void> _setImage(Map<String, dynamic> r) async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Choose from gallery'),
+              onTap: () => Navigator.pop(ctx, ImageSource.gallery),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Take a photo'),
+              onTap: () => Navigator.pop(ctx, ImageSource.camera),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (source == null || !mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final file = await ImagePicker().pickImage(source: source, maxWidth: 1600, imageQuality: 85);
+      if (file == null || !mounted) return;
+      final bytes = await file.readAsBytes();
+      final name = file.name.isEmpty ? 'reward.jpg' : file.name;
+      await _save(
+        () => _api.uploadFile('/admin/rewards/${r['id']}/image',
+            field: 'photo', bytes: bytes, filename: name, contentType: _type(name)),
+        'Picture saved.',
+      );
+    } catch (_) {
+      messenger.showSnackBar(const SnackBar(content: Text('Could not open the picture.')));
+    }
+  }
+
+  Widget _thumb(String? url, bool active) {
+    final placeholder = Container(
+      width: 56,
+      height: 56,
+      color: Colors.black12,
+      child: Icon(Icons.card_giftcard, color: active ? null : Colors.grey),
+    );
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: url == null
+          ? placeholder
+          : Image.network(url, width: 56, height: 56, fit: BoxFit.cover,
+              errorBuilder: (context, error, stack) => placeholder),
     );
   }
 
@@ -92,7 +178,7 @@ class _AdminRewardsPageState extends State<AdminRewardsPage> {
         padding: const EdgeInsets.all(16),
         child: Row(
           children: [
-            Icon(Icons.card_giftcard, color: active ? null : Colors.grey),
+            _thumb(r['imageUrl'] as String?, active),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
@@ -114,6 +200,11 @@ class _AdminRewardsPageState extends State<AdminRewardsPage> {
                     Text(description, style: const TextStyle(color: Colors.grey)),
                 ],
               ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.add_photo_alternate_outlined),
+              tooltip: 'Set picture',
+              onPressed: _busy ? null : () => _setImage(r),
             ),
             IconButton(
               icon: const Icon(Icons.edit_outlined),
