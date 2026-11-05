@@ -12,7 +12,8 @@ class AdminAnalyticsPage extends StatefulWidget {
 }
 
 class _AdminAnalyticsPageState extends State<AdminAnalyticsPage> {
-  int _days = 30;
+  String _period = 'week'; // 'week' = Monday to Sunday, 'month' = a calendar month
+  int _offset = 0; // 0 = this week/month, 1 = the one before, and so on
   late Future<Map<String, dynamic>> _future;
 
   @override
@@ -22,10 +23,19 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage> {
   }
 
   Future<Map<String, dynamic>> _load() =>
-      context.read<AuthProvider>().api.get('/admin/analytics?days=$_days');
+      context.read<AuthProvider>().api.get('/admin/analytics?period=$_period&offset=$_offset');
 
   void _reload() {
     setState(() {
+      _future = _load();
+    });
+  }
+
+  void _move(int delta) {
+    final next = _offset + delta;
+    if (next < 0 || next > 36) return;
+    setState(() {
+      _offset = next;
       _future = _load();
     });
   }
@@ -37,6 +47,7 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final thisLabel = _period == 'week' ? 'This week' : 'This month';
     return Align(
       alignment: Alignment.topCenter,
       child: ConstrainedBox(
@@ -52,19 +63,45 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage> {
               ],
             ),
             const SizedBox(height: 12),
-            SegmentedButton<int>(
+            SegmentedButton<String>(
               segments: const [
-                ButtonSegment(value: 7, label: Text('7 days')),
-                ButtonSegment(value: 30, label: Text('30 days')),
-                ButtonSegment(value: 90, label: Text('90 days')),
+                ButtonSegment(value: 'week', label: Text('Week')),
+                ButtonSegment(value: 'month', label: Text('Month')),
               ],
-              selected: {_days},
+              selected: {_period},
               onSelectionChanged: (s) => setState(() {
-                _days = s.first;
+                _period = s.first;
+                _offset = 0;
                 _future = _load();
               }),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 8),
+            FutureBuilder<Map<String, dynamic>>(
+              future: _future,
+              builder: (context, snap) {
+                final label = snap.hasData ? '${snap.data!['label']}' : '...';
+                return Row(
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.chevron_left),
+                      tooltip: _period == 'week' ? 'Previous week' : 'Previous month',
+                      onPressed: () => _move(1),
+                    ),
+                    Expanded(
+                      child: Text(label,
+                          textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.chevron_right),
+                      tooltip: _period == 'week' ? 'Next week' : 'Next month',
+                      onPressed: _offset == 0 ? null : () => _move(-1),
+                    ),
+                    if (_offset > 0) TextButton(onPressed: () => _move(-_offset), child: Text(thisLabel)),
+                  ],
+                );
+              },
+            ),
+            const SizedBox(height: 8),
             FutureBuilder<Map<String, dynamic>>(
               future: _future,
               builder: (context, snap) {
@@ -105,7 +142,7 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('${d['since']} to ${d['to']}', style: const TextStyle(color: Colors.grey)),
+        Text('${d['start']} to ${d['end']}', style: const TextStyle(color: Colors.grey)),
         const SizedBox(height: 12),
         Wrap(
           spacing: 12,
