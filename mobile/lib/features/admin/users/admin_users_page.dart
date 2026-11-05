@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/features/admin/users/user_detail_screen.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
+import 'package:ecosnap/shared/widgets/user_avatar.dart';
 
 class AdminUsersPage extends StatefulWidget {
   const AdminUsersPage({super.key});
@@ -117,7 +118,7 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
                     }
                     return Card(
                       child: ListTile(
-                        leading: CircleAvatar(child: Text(name.isEmpty ? '?' : name[0].toUpperCase())),
+                        leading: UserAvatar(url: u['avatarUrl'] as String?, name: name),
                         title: Text(name),
                         isThreeLine: true,
                         subtitle: Text(

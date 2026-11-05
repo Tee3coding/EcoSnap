@@ -5,12 +5,13 @@ import { getSettings } from './settings.service.js';
 import { awardPoints, calculatePoints } from './points.service.js';
 import { renameSubmissionImage, fetchImage } from './storage.service.js';
 import { notifyUser, prettyCategory } from './notification.service.js';
+import { publicUrl } from './storage.service.js';
 
 const BASE_SQL = `
   SELECT s.submission_id AS id, s.status, s.confidence_score, s.item_description, s.ai_reason,
          s.quantity, s.is_contaminated, s.image_quality, s.points_awarded, s.rejection_reason,
          s.submitted_at, s.reviewed_at, s.reviewed_by,
-         u.user_id, u.name AS user_name, u.email AS user_email,
+         u.user_id, u.name AS user_name, u.email AS user_email, u.avatar_path AS user_avatar,
          ac.category_name AS ai_category, fc.category_name AS final_category
   FROM submissions s
   JOIN users u ON u.user_id = s.user_id
@@ -38,6 +39,7 @@ const toDto = (r, threshold) => {
     userId: r.user_id,
     userName: r.user_name,
     userEmail: r.user_email,
+    userAvatarUrl: publicUrl(r.user_avatar, 128),
     aiCategory: r.ai_category,
     finalCategory: r.final_category,
   };

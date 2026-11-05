@@ -1,9 +1,10 @@
 import { pool } from '../config/db.js';
 import { AppError } from '../utils/error.js';
 import { notifyUser } from './notification.service.js';
+import { publicUrl } from './storage.service.js';
 
 const USER_SQL = `
-  SELECT u.user_id, u.name, u.email, u.role, u.points_balance, u.is_active, u.created_at, u.last_login_at,
+  SELECT u.user_id, u.name, u.email, u.avatar_path, u.role, u.points_balance, u.is_active, u.created_at, u.last_login_at,
          (SELECT COUNT(*) FROM submissions s WHERE s.user_id = u.user_id) AS submissions,
          (SELECT COUNT(*) FROM submissions s WHERE s.user_id = u.user_id AND s.status = 'approved') AS approved,
          (SELECT COUNT(*) FROM user_warnings w WHERE w.user_id = u.user_id) AS warnings
@@ -13,6 +14,7 @@ const toUser = (r) => ({
   id: r.user_id,
   name: r.name,
   email: r.email,
+  avatarUrl: publicUrl(r.avatar_path, 128),
   role: r.role,
   pointsBalance: Number(r.points_balance),
   isActive: Boolean(r.is_active),

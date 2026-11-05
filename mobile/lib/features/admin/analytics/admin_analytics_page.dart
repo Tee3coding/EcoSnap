@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:ecosnap/features/admin/analytics/analytics_widgets.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/shared/utils/format.dart';
+import 'package:ecosnap/shared/widgets/user_avatar.dart';
 
 class AdminAnalyticsPage extends StatefulWidget {
   const AdminAnalyticsPage({super.key});
@@ -208,8 +209,8 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage> {
                     for (var i = 0; i < top.length; i++)
                       ListTile(
                         contentPadding: EdgeInsets.zero,
-                        leading: CircleAvatar(child: Text('${i + 1}')),
-                        title: Text('${top[i]['name']}'),
+                        leading: UserAvatar(url: top[i]['avatarUrl'] as String?, name: '${top[i]['name']}'),
+                        title: Text('${i + 1}. ${top[i]['name']}'),
                         subtitle: Text('${top[i]['approved']} approved of ${top[i]['submissions']} submissions'),
                         trailing: Text('${top[i]['points']} pts',
                             style: const TextStyle(fontWeight: FontWeight.bold)),

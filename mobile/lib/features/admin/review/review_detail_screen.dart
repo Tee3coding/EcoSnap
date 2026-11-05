@@ -5,6 +5,7 @@ import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/shared/utils/format.dart';
 import 'package:ecosnap/shared/widgets/auth_image.dart';
+import 'package:ecosnap/shared/widgets/user_avatar.dart';
 
 class ReviewDetailScreen extends StatefulWidget {
   final int submissionId;
@@ -275,7 +276,24 @@ class _ReviewDetailScreenState extends State<ReviewDetailScreen> {
                 padding: const EdgeInsets.all(16),
                 child: Column(
                   children: [
-                    _row('Resident', '${s['userName']} (${s['userEmail']})'),
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Row(
+                        children: [
+                          UserAvatar(url: s['userAvatarUrl'] as String?, name: '${s['userName']}'),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('${s['userName']}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                                Text('${s['userEmail']}', style: const TextStyle(color: Colors.grey)),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                     _row('Submitted', formatDate(s['submittedAt'] as String?)),
                     _row('Status', _autoRejected ? 'Rejected automatically' : statusLabel(s['status'] as String)),
                     _row('AI suggestion',

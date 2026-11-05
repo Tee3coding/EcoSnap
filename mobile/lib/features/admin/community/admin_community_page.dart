@@ -5,6 +5,7 @@ import 'package:ecosnap/features/admin/community/admin_post_comments_screen.dart
 import 'package:ecosnap/features/admin/users/user_detail_screen.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/shared/utils/format.dart';
+import 'package:ecosnap/shared/widgets/user_avatar.dart';
 
 // Admin moderation: see community posts and hide or restore them
 class AdminCommunityPage extends StatefulWidget {
@@ -119,6 +120,8 @@ class _AdminCommunityPageState extends State<AdminCommunityPage> {
           children: [
             Row(
               children: [
+                UserAvatar(url: author['avatarUrl'] as String?, name: '${author['name']}', radius: 16),
+                const SizedBox(width: 10),
                 Expanded(
                   child: InkWell(
                     onTap: () => _openUser(author),

@@ -4,6 +4,7 @@ import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/features/admin/users/adjust_points_dialog.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/shared/utils/format.dart';
+import 'package:ecosnap/shared/widgets/user_avatar.dart';
 
 // An administrator's view of one account: details, points, warnings, and the actions
 // Adjust points, Send warning, and Suspend / Reactivate
@@ -235,6 +236,8 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
+            Center(child: UserAvatar(url: u['avatarUrl'] as String?, name: '${u['name']}', radius: 48)),
+            const SizedBox(height: 16),
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),

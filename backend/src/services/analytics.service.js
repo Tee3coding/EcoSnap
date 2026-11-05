@@ -1,5 +1,6 @@
 import { pool } from '../config/db.js';
 import { AppError } from '../utils/error.js';
+import { publicUrl } from './storage.service.js';
 
 const count = (result) => Number(result[0][0].n);
 
@@ -111,12 +112,12 @@ export async function getAnalytics(query = {}) {
                 AVG(CASE WHEN category_id <> ai_category_id OR ai_category_id IS NULL THEN confidence_score END) AS conf_corrected
          FROM submissions WHERE status = 'approved' AND submitted_at >= ? AND submitted_at < ?`, range),
       pool.query(
-        `SELECT u.user_id AS id, u.name, COUNT(*) AS submissions,
+        `SELECT u.user_id AS id, u.name, u.avatar_path, COUNT(*) AS submissions,
                 COALESCE(SUM(s.status = 'approved'), 0) AS approved,
                 COALESCE(SUM(s.points_awarded), 0) AS points
          FROM submissions s JOIN users u ON u.user_id = s.user_id
          WHERE s.submitted_at >= ? AND s.submitted_at < ?
-         GROUP BY u.user_id, u.name ORDER BY points DESC, submissions DESC LIMIT 5`, range),
+         GROUP BY u.user_id, u.name, u.avatar_path ORDER BY points DESC, submissions DESC LIMIT 5`, range),
       pool.query("SELECT COUNT(*) AS n FROM users WHERE role = 'user' AND created_at >= ? AND created_at < ?", range),
       pool.query(
         'SELECT COUNT(*) AS n, COALESCE(SUM(points_spent), 0) AS points FROM redemptions WHERE redeemed_at >= ? AND redeemed_at < ?', range),
@@ -180,7 +181,7 @@ export async function getAnalytics(query = {}) {
       avgConfidenceCorrected: rounded(a.conf_corrected, 3),
     },
     topResidents: residents[0].map((u) => ({
-      id: u.id, name: u.name, submissions: num(u.submissions), approved: num(u.approved), points: num(u.points),
+      id: u.id, name: u.name, avatarUrl: publicUrl(u.avatar_path, 96), submissions: num(u.submissions), approved: num(u.approved), points: num(u.points),
     })),
     redemptions: {
       count: num(r.n),
