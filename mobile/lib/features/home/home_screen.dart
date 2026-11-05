@@ -143,7 +143,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             onPressed: _openNotifications,
             icon: Badge(
               isLabelVisible: _unread > 0,
-              label: Text('$_unread'),
+              label: Text(_unread > 9 ? '9+' : '$_unread'),
               child: const Icon(Icons.notifications_outlined),
             ),
           ),
