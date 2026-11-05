@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
+import 'package:ecosnap/features/admin/community/admin_post_comments_screen.dart';
+import 'package:ecosnap/features/admin/users/user_detail_screen.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/shared/utils/format.dart';
 
@@ -90,6 +92,19 @@ class _AdminCommunityPageState extends State<AdminCommunityPage> {
   Future<void> _unhide(Map<String, dynamic> post) =>
       _run(() => _api.post('/admin/community/posts/${post['id']}/unhide', {}), 'Post is visible again.');
 
+  Future<void> _openComments(Map<String, dynamic> p) async {
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => AdminPostCommentsScreen(postId: (p['id'] as num).toInt()),
+    ));
+    if (mounted) _reload();
+  }
+
+  void _openUser(Map<String, dynamic> author) {
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => UserDetailScreen(userId: (author['id'] as num).toInt()),
+    ));
+  }
+
   Widget _card(Map<String, dynamic> p) {
     final author = p['author'] as Map<String, dynamic>;
     final hidden = p['status'] == 'hidden';
@@ -105,15 +120,28 @@ class _AdminCommunityPageState extends State<AdminCommunityPage> {
             Row(
               children: [
                 Expanded(
-                  child: Text('${author['name']} (${author['email']})',
-                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                  child: InkWell(
+                    onTap: () => _openUser(author),
+                    child: Text('${author['name']} (${author['email']})',
+                        style: const TextStyle(fontWeight: FontWeight.bold, decoration: TextDecoration.underline)),
+                  ),
                 ),
                 Text(hidden ? 'Hidden' : 'Visible',
                     style: TextStyle(color: hidden ? Colors.red : Colors.green, fontWeight: FontWeight.bold)),
               ],
             ),
-            Text('${formatDate(p['createdAt'] as String?)} - ${p['commentCount']} comments',
-                style: const TextStyle(color: Colors.grey)),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(formatDate(p['createdAt'] as String?), style: const TextStyle(color: Colors.grey)),
+                ),
+                TextButton.icon(
+                  onPressed: () => _openComments(p),
+                  icon: const Icon(Icons.chat_bubble_outline, size: 18),
+                  label: Text('${p['commentCount']} comments'),
+                ),
+              ],
+            ),
             if (content.isNotEmpty) ...[
               const SizedBox(height: 8),
               Text(content),

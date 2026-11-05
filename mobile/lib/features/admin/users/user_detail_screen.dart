@@ -5,6 +5,8 @@ import 'package:ecosnap/features/admin/users/adjust_points_dialog.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/shared/utils/format.dart';
 
+// An administrator's view of one account: details, points, warnings, and the actions
+// Adjust points, Send warning, and Suspend / Reactivate
 class UserDetailScreen extends StatefulWidget {
   final int userId;
   const UserDetailScreen({super.key, required this.userId});
@@ -16,6 +18,7 @@ class UserDetailScreen extends StatefulWidget {
 class _UserDetailScreenState extends State<UserDetailScreen> {
   Map<String, dynamic>? _user;
   List<Map<String, dynamic>> _tx = [];
+  List<Map<String, dynamic>> _warnings = [];
   bool _loading = true;
   bool _busy = false;
   String? _error;
@@ -39,6 +42,7 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
       setState(() {
         _user = data['user'] as Map<String, dynamic>;
         _tx = (data['transactions'] as List).cast<Map<String, dynamic>>();
+        _warnings = ((data['warnings'] as List?) ?? []).cast<Map<String, dynamic>>();
         _loading = false;
       });
     } on ApiException catch (e) {
@@ -81,6 +85,60 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
       final res = await _api.post('/admin/users/${widget.userId}/points', data);
       messenger.showSnackBar(SnackBar(
           content: Text('Done. New balance: ${res['result']['newBalance']} points.')));
+      await _load();
+    } on ApiException catch (e) {
+      await _fail(e);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _warn() async {
+    final u = _user!;
+    final controller = TextEditingController();
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Send a warning to ${u['name']}'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          maxLength: 255,
+          minLines: 2,
+          maxLines: 4,
+          decoration: const InputDecoration(
+            labelText: 'What did they do wrong?',
+            helperText: 'The resident receives this as a notification',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+              child: const Text('Send warning')),
+        ],
+      ),
+    );
+    if (reason == null || !mounted) return;
+    if (reason.length < 3) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Please write a reason (at least 3 characters).')));
+      return;
+    }
+
+    setState(() {
+      _busy = true;
+    });
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final res = await _api.post('/admin/users/${widget.userId}/warn', {'reason': reason});
+      messenger.showSnackBar(SnackBar(
+          content: Text('Warning sent. This resident now has ${res['result']['warningCount']} warning(s).')));
       await _load();
     } on ApiException catch (e) {
       await _fail(e);
@@ -169,6 +227,7 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
     final u = _user!;
     final isResident = u['role'] == 'user';
     final active = u['isActive'] == true;
+    final warningCount = (u['warningCount'] as num?)?.toInt() ?? 0;
 
     return Center(
       child: ConstrainedBox(
@@ -184,6 +243,7 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
                     _row('Email', '${u['email']}'),
                     _row('Role', isResident ? 'Resident' : 'Administrator'),
                     _row('Status', active ? 'Active' : 'Suspended'),
+                    _row('Warnings', '$warningCount'),
                     _row('Points', '${u['pointsBalance']}'),
                     _row('Submissions', '${u['submissions']} (${u['approved']} approved)'),
                     _row('Joined', formatDate(u['createdAt'] as String?)),
@@ -198,23 +258,45 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
                 children: [
                   Expanded(
                     child: FilledButton.icon(
-                      onPressed: _busy ? null : _adjust,
-                      icon: const Icon(Icons.stars),
-                      label: const Text('Adjust points'),
+                      onPressed: _busy ? null : _warn,
+                      style: FilledButton.styleFrom(backgroundColor: Colors.orange),
+                      icon: const Icon(Icons.warning_amber_rounded),
+                      label: const Text('Send warning'),
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: OutlinedButton.icon(
                       onPressed: _busy ? null : _toggleActive,
-                      style: OutlinedButton.styleFrom(
-                          foregroundColor: active ? Colors.red : Colors.green),
+                      style: OutlinedButton.styleFrom(foregroundColor: active ? Colors.red : Colors.green),
                       icon: Icon(active ? Icons.block : Icons.check_circle_outline),
                       label: Text(active ? 'Suspend' : 'Reactivate'),
                     ),
                   ),
                 ],
               ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _busy ? null : _adjust,
+                  icon: const Icon(Icons.stars),
+                  label: const Text('Adjust points'),
+                ),
+              ),
+            ],
+            if (_warnings.isNotEmpty) ...[
+              const SizedBox(height: 20),
+              Text('Warnings', style: Theme.of(context).textTheme.titleMedium),
+              const SizedBox(height: 8),
+              for (final w in _warnings)
+                Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.warning_amber_rounded, color: Colors.orange),
+                    title: Text('${w['reason']}'),
+                    subtitle: Text('${formatDate(w['createdAt'] as String?)} - by ${w['adminName'] ?? 'an administrator'}'),
+                  ),
+                ),
             ],
             const SizedBox(height: 20),
             Text('Recent point activity', style: Theme.of(context).textTheme.titleMedium),

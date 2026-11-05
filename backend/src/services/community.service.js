@@ -18,7 +18,10 @@ const logFailure = (what) => (err) => console.error(`${what}:`, err.message);
 // ---------------------------------------------------------------- posts
 const POST_SQL = `
   SELECT p.post_id, p.user_id, p.content, p.image_path, p.status, p.created_at, u.name, u.avatar_path,
-         (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.post_id) AS comment_count
+         (SELECT COUNT(*) FROM comments c
+            LEFT JOIN comments tp ON tp.comment_id = c.parent_id
+          WHERE c.post_id = p.post_id AND c.status = 'visible'
+            AND (c.parent_id IS NULL OR tp.status = 'visible')) AS comment_count
   FROM posts p JOIN users u ON u.user_id = p.user_id`;
 
 const postDto = (r, viewerId) => ({
@@ -149,17 +152,22 @@ export async function listComments(viewerId, postId) {
   const ownerId = posts[0].user_id;
 
   const [top] = await pool.query(
-    `${COMMENT_SQL} WHERE c.post_id = ? AND c.parent_id IS NULL ORDER BY c.comment_id ASC LIMIT 200`, [postId]);
+    `${COMMENT_SQL} WHERE c.post_id = ? AND c.parent_id IS NULL AND c.status = 'visible' ORDER BY c.comment_id ASC LIMIT 200`, [postId]);
   const [replies] = await pool.query(
-    `${COMMENT_SQL} WHERE c.post_id = ? AND c.parent_id IS NOT NULL ORDER BY c.comment_id ASC`, [postId]);
+    `${COMMENT_SQL} WHERE c.post_id = ? AND c.parent_id IS NOT NULL AND c.status = 'visible' ORDER BY c.comment_id ASC`, [postId]);
 
+  // Replies under a hidden comment are hidden with it, so they are neither shown nor counted
+  const visibleTop = new Set(top.map((r) => r.comment_id));
   const byParent = new Map();
+  let shownReplies = 0;
   for (const r of replies) {
+    if (!visibleTop.has(r.parent_id)) continue;
     if (!byParent.has(r.parent_id)) byParent.set(r.parent_id, []);
     byParent.get(r.parent_id).push(commentDto(r, viewerId, ownerId));
+    shownReplies += 1;
   }
   return {
-    total: top.length + replies.length,
+    total: top.length + shownReplies,
     comments: top.map((r) => ({ ...commentDto(r, viewerId, ownerId), replies: byParent.get(r.comment_id) ?? [] })),
   };
 }
@@ -174,7 +182,7 @@ export async function addComment(userId, postId, { content, parentId }) {
   let replyToUserId = null;
   if (parentId) {
     const [parents] = await pool.query(
-      'SELECT comment_id, parent_id, user_id FROM comments WHERE comment_id = ? AND post_id = ?', [parentId, postId]);
+      "SELECT comment_id, parent_id, user_id FROM comments WHERE comment_id = ? AND post_id = ? AND status = 'visible'", [parentId, postId]);
     if (!parents.length) throw new AppError('The comment you are replying to no longer exists', 404);
     threadId = parents[0].parent_id ?? parents[0].comment_id;
     replyToUserId = parents[0].user_id;
@@ -274,9 +282,89 @@ export async function adminSetPostHidden(adminId, postId, hidden, reason) {
     void notifyUser(rows[0].user_id, {
       type: 'system',
       title: 'Post hidden',
-      body: `An administrator hide your post: ${reason}`,
+      body: `An administrator hid your post: ${reason}`,
       data: { screen: 'community' },
     });
   }
   return { id: postId, status };
+}
+
+// ------------------------------------------------- comment moderation (admin)
+// Every comment on a post, hidden ones included, oldest first
+export async function adminListComments(postId) {
+  const [posts] = await pool.query(
+    `SELECT p.post_id, p.content, p.status, u.user_id, u.name, u.email
+     FROM posts p JOIN users u ON u.user_id = p.user_id WHERE p.post_id = ?`, [postId]);
+  if (!posts.length) throw new AppError('Post not found', 404);
+
+  const [rows] = await pool.query(
+    `SELECT c.comment_id, c.parent_id, c.content, c.status, c.hidden_reason, c.created_at,
+            u.user_id, u.name, u.email, u.avatar_path, u.is_active, ru.name AS reply_to_name
+     FROM comments c
+     JOIN users u ON u.user_id = c.user_id
+     LEFT JOIN users ru ON ru.user_id = c.reply_to_user_id
+     WHERE c.post_id = ? ORDER BY c.comment_id ASC`, [postId]);
+
+  const p = posts[0];
+  return {
+    post: {
+      id: p.post_id, content: p.content, status: p.status,
+      author: { id: p.user_id, name: p.name, email: p.email },
+    },
+    comments: rows.map((r) => ({
+      id: r.comment_id,
+      parentId: r.parent_id,
+      content: r.content,
+      status: r.status,
+      hiddenReason: r.hidden_reason,
+      createdAt: r.created_at,
+      replyToName: r.reply_to_name ?? null,
+      author: {
+        id: r.user_id, name: r.name, email: r.email,
+        avatarUrl: publicUrl(r.avatar_path, 96), isActive: Boolean(r.is_active),
+      },
+    })),
+  };
+}
+
+const auditComment = (adminId, action, commentId, details) =>
+  pool.query(
+    `INSERT INTO audit_logs (actor_id, action, target_type, target_id, details) VALUES (?, ?, 'comment', ?, ?)`,
+    [adminId, action, commentId, JSON.stringify(details)]
+  );
+
+export async function adminSetCommentHidden(adminId, commentId, hidden, reason) {
+  const [rows] = await pool.query('SELECT user_id, status FROM comments WHERE comment_id = ?', [commentId]);
+  if (!rows.length) throw new AppError('Comment not found', 404);
+  const status = hidden ? 'hidden' : 'visible';
+  if (rows[0].status === status) throw new AppError(`This comment is already ${status}`, 409);
+
+  await pool.query('UPDATE comments SET status = ?, hidden_reason = ? WHERE comment_id = ?',
+    [status, hidden ? reason : null, commentId]);
+  await auditComment(adminId, hidden ? 'hide_comment' : 'unhide_comment', commentId, { reason: reason ?? null });
+  if (hidden) {
+    void notifyUser(rows[0].user_id, {
+      type: 'system',
+      title: 'Comment hidden',
+      body: `An administrator hid your comment: ${reason}`,
+      data: { screen: 'community' },
+    });
+  }
+  return { id: commentId, status };
+}
+
+// Deletes a comment for good (its replies go with it) and tells the author why
+export async function adminDeleteComment(adminId, commentId, reason) {
+  const [rows] = await pool.query('SELECT user_id, content FROM comments WHERE comment_id = ?', [commentId]);
+  if (!rows.length) throw new AppError('Comment not found', 404);
+
+  await pool.query('DELETE FROM comments WHERE comment_id = ?', [commentId]);
+  await auditComment(adminId, 'delete_comment', commentId, { reason, content: snippet(rows[0].content, 200) });
+  void notifyUser(rows[0].user_id, {
+    type: 'system',
+    title: 'Comment removed',
+    body: `An administrator removed your comment: ${reason}`,
+    data: { screen: 'community' },
+  });
+  return { id: commentId };
 }

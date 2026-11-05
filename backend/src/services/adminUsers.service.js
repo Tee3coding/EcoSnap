@@ -5,7 +5,8 @@ import { notifyUser } from './notification.service.js';
 const USER_SQL = `
   SELECT u.user_id, u.name, u.email, u.role, u.points_balance, u.is_active, u.created_at, u.last_login_at,
          (SELECT COUNT(*) FROM submissions s WHERE s.user_id = u.user_id) AS submissions,
-         (SELECT COUNT(*) FROM submissions s WHERE s.user_id = u.user_id AND s.status = 'approved') AS approved
+         (SELECT COUNT(*) FROM submissions s WHERE s.user_id = u.user_id AND s.status = 'approved') AS approved,
+         (SELECT COUNT(*) FROM user_warnings w WHERE w.user_id = u.user_id) AS warnings
   FROM users u`;
 
 const toUser = (r) => ({
@@ -19,6 +20,7 @@ const toUser = (r) => ({
   lastLoginAt: r.last_login_at,
   submissions: Number(r.submissions ?? 0),
   approved: Number(r.approved ?? 0),
+  warningCount: Number(r.warnings ?? 0),
 });
 
 const audit = (conn, actorId, action, targetId, details) =>
@@ -55,12 +57,19 @@ export async function getUser(id) {
      FROM point_transactions WHERE user_id = ? ORDER BY transaction_id DESC LIMIT 20`,
     [id]
   );
+  const [warnings] = await pool.query(
+    `SELECT w.warning_id AS id, w.reason, w.created_at, a.name AS admin_name
+     FROM user_warnings w LEFT JOIN users a ON a.user_id = w.admin_id
+     WHERE w.user_id = ? ORDER BY w.warning_id DESC LIMIT 10`,
+    [id]
+  );
   return {
     user: toUser(rows[0]),
     transactions: tx.map((t) => ({
       id: t.id, type: t.type, amount: t.amount, balanceAfter: t.balance_after,
       note: t.note, createdAt: t.created_at,
     })),
+    warnings: warnings.map((w) => ({ id: w.id, reason: w.reason, createdAt: w.created_at, adminName: w.admin_name })),
   };
 }
 
@@ -115,4 +124,23 @@ export async function setActive(adminId, userId, isActive) {
   await pool.query('UPDATE users SET is_active = ? WHERE user_id = ?', [isActive ? 1 : 0, userId]);
   await audit(pool, adminId, isActive ? 'reactivate_user' : 'suspend_user', userId, { isActive });
   return { userId, isActive };
+}
+
+// A formal warning: saved on the account and sent to the resident as a notification
+export async function warnUser(adminId, userId, reason) {
+  const [rows] = await pool.query('SELECT role FROM users WHERE user_id = ?', [userId]);
+  if (!rows.length) throw new AppError('User not found', 404);
+  if (rows[0].role !== 'user') throw new AppError('Only residents can be warned', 400);
+
+  await pool.query('INSERT INTO user_warnings (user_id, admin_id, reason) VALUES (?, ?, ?)', [userId, adminId, reason]);
+  await audit(pool, adminId, 'warn_user', userId, { reason });
+
+  const [[count]] = await pool.query('SELECT COUNT(*) AS n FROM user_warnings WHERE user_id = ?', [userId]);
+  void notifyUser(userId, {
+    type: 'system',
+    title: 'Warning from an administrator',
+    body: `${reason.trim().replace(/[.!?]+$/, '')}. Please follow the community rules to keep your account active.`,
+    data: { screen: 'community' },
+  });
+  return { userId, warningCount: Number(count.n) };
 }
