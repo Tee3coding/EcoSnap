@@ -1,30 +1,38 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:ecosnap/main.dart';
+import 'package:ecosnap/shared/utils/format.dart';
+import 'package:ecosnap/shared/widgets/user_avatar.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  group('format helpers', () {
+    test('prettyCategory', () {
+      expect(prettyCategory('plastic'), 'Plastic');
+      expect(prettyCategory('ewaste'), 'E-waste');
+      expect(prettyCategory(null), '-');
+    });
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    test('statusLabel', () {
+      expect(statusLabel('pending_review'), 'Waiting for confirmation');
+      expect(statusLabel('approved'), 'Approved');
+    });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    test('timeAgo', () {
+      final now = DateTime.now().toUtc();
+      expect(timeAgo(now.toIso8601String()), 'just now');
+      expect(timeAgo(now.subtract(const Duration(minutes: 5)).toIso8601String()), '5 min ago');
+      expect(timeAgo(null), '');
+    });
+  });
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+  group('UserAvatar', () {
+    testWidgets('shows the first letter when there is no picture', (tester) async {
+      await tester.pumpWidget(const MaterialApp(home: Scaffold(body: UserAvatar(url: null, name: 'ben'))));
+      expect(find.text('B'), findsOneWidget);
+    });
+
+    testWidgets('shows a question mark for an empty name', (tester) async {
+      await tester.pumpWidget(const MaterialApp(home: Scaffold(body: UserAvatar(url: null, name: ''))));
+      expect(find.text('?'), findsOneWidget);
+    });
   });
 }
