@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { requireAuth } from '../middleware/auth.js';
+import { requireAuth, requirePermission } from '../middleware/auth.js';
 import { requireRole } from '../middleware/roles.js';
 import { validate } from '../middleware/validate.js';
 import { uploadPhoto } from '../middleware/upload.js';
@@ -12,10 +12,28 @@ import * as adminRewards from '../services/adminRewards.service.js';
 import * as adminUsers from '../services/adminUsers.service.js';
 import * as community from '../services/community.service.js';
 import * as motivation from '../services/motivation.service.js';
+import * as adminAccounts from '../services/adminAccounts.service.js';
+import * as audit from '../services/audit.service.js';
+import * as announcements from '../services/announcement.service.js';
+import * as exports_ from '../services/export.service.js';
+import * as moderation from '../services/moderation.service.js';
+import * as guide from '../services/guide.service.js';
+import { ADMIN_ROLES } from '../utils/permissions.js';
 import { KINDS as MOTIVATION_KINDS } from '../utils/motivation.js';
 
 const router = Router();
 router.use(requireAuth, requireRole('admin'));
+
+// What each part of the admin API needs (see utils/permissions.js)
+router.use('/analytics', requirePermission('analytics'));
+router.use(['/categories', '/submissions'], requirePermission('review'));
+router.use(['/rewards', '/vouchers'], requirePermission('rewards'));
+router.use('/users', requirePermission('users'));
+router.use(['/community', '/reports'], requirePermission('community'));
+router.use(['/motivation', '/announcements', '/tips'], requirePermission('messages'));
+router.use('/audit', requirePermission('audit'));
+router.use('/admins', requirePermission('admins'));
+router.use('/export', requirePermission('export'));
 
 const idParam = (req) => {
   const id = Number(req.params.id);
@@ -65,6 +83,15 @@ const rejectSchema = z.object({
 
 router.post('/submissions/:id/reject', validate(rejectSchema), asyncHandler(async (req, res) =>
   res.json({ submission: await review.rejectSubmission(req.user.id, idParam(req), req.body.reason) })));
+
+const bulkSchema = z.object({
+  ids: z.array(z.coerce.number().int().positive()).min(1).max(50),
+  action: z.enum(['approve', 'reject']),
+  reason: z.string().trim().max(255).optional(),
+});
+
+router.post('/submissions/bulk', validate(bulkSchema), asyncHandler(async (req, res) =>
+  res.json(await review.bulkReview(req.user.id, req.body))));
 
 // ---------- Rewards ----------
 const rewardCreateSchema = z.object({
@@ -171,6 +198,75 @@ router.patch('/motivation/:id', validate(motivationUpdateSchema), asyncHandler(a
 
 router.delete('/motivation/:id', asyncHandler(async (req, res) =>
   res.json(await motivation.deleteMessage(idParam(req)))));
+
+// ---------- Recycling tips (shown in the residents' guide and the daily reminder) ----------
+const tipCreateSchema = z.object({
+  text: z.string().trim().min(5, 'Tip is too short').max(500),
+  category: z.enum(CATEGORIES).nullable().optional(),
+});
+const tipUpdateSchema = z.object({
+  text: z.string().trim().min(5, 'Tip is too short').max(500).optional(),
+  category: z.enum(CATEGORIES).nullable().optional(),
+  isActive: z.boolean().optional(),
+}).refine((o) => Object.keys(o).length > 0, { message: 'Nothing to update' });
+
+router.get('/tips', asyncHandler(async (req, res) => res.json({ tips: await guide.listTips() })));
+router.post('/tips', validate(tipCreateSchema), asyncHandler(async (req, res) =>
+  res.status(201).json({ tip: await guide.createTip(req.body) })));
+router.patch('/tips/:id', validate(tipUpdateSchema), asyncHandler(async (req, res) =>
+  res.json({ tip: await guide.updateTip(idParam(req), req.body) })));
+router.delete('/tips/:id', asyncHandler(async (req, res) => res.json(await guide.deleteTip(idParam(req)))));
+
+// ---------- Announcements ----------
+const announcementSchema = z.object({
+  title: z.string().trim().min(3, 'Title is too short').max(100),
+  body: z.string().trim().min(3, 'Message is too short').max(400),
+});
+
+router.post('/announcements', validate(announcementSchema), asyncHandler(async (req, res) =>
+  res.status(201).json(await announcements.sendAnnouncement(req.user.id, req.body))));
+
+// ---------- Audit log ----------
+router.get('/audit', asyncHandler(async (req, res) => res.json(await audit.listAuditLogs(req.query))));
+
+// ---------- Administrator accounts ----------
+const adminCreateSchema = z.object({
+  name: z.string().trim().min(2).max(100),
+  email: z.string().trim().toLowerCase().email().max(255),
+  password: z.string().min(8, 'Password must be at least 8 characters').max(72),
+  adminRole: z.enum(ADMIN_ROLES),
+});
+const adminUpdateSchema = z.object({
+  adminRole: z.enum(ADMIN_ROLES).optional(),
+  isActive: z.boolean().optional(),
+}).refine((o) => Object.keys(o).length > 0, { message: 'Nothing to update' });
+
+router.get('/admins', asyncHandler(async (req, res) => res.json({ admins: await adminAccounts.listAdmins() })));
+
+router.post('/admins', validate(adminCreateSchema), asyncHandler(async (req, res) =>
+  res.status(201).json({ admin: await adminAccounts.createAdmin(req.user.id, req.body) })));
+
+router.patch('/admins/:id', validate(adminUpdateSchema), asyncHandler(async (req, res) =>
+  res.json({ admin: await adminAccounts.updateAdmin(req.user.id, idParam(req), req.body) })));
+
+// ---------- Reports from residents ----------
+router.get('/reports', asyncHandler(async (req, res) => res.json(await moderation.listReports(req.query))));
+
+const resolveSchema = z.object({
+  action: z.enum(['dismiss', 'hide', 'delete', 'warn']),
+  note: z.string().trim().min(3, 'Please give a reason').max(255).optional(),
+});
+
+router.post('/reports/:id/resolve', validate(resolveSchema), asyncHandler(async (req, res) =>
+  res.json({ report: await moderation.resolveReport(req.user.id, idParam(req), req.body) })));
+
+// ---------- CSV exports ----------
+router.get('/export/:kind', asyncHandler(async (req, res) => {
+  const { filename, csv } = await exports_.exportCsv(req.params.kind, req.query);
+  res.set('Content-Type', 'text/csv; charset=utf-8');
+  res.set('Content-Disposition', `attachment; filename="${filename}"`);
+  res.send(`﻿${csv}`); // the byte-order mark makes Excel read the file as UTF-8
+}));
 
 // ---------- Warn a resident ----------
 router.post('/users/:id/warn', validate(hideSchema), asyncHandler(async (req, res) =>

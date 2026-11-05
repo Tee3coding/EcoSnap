@@ -245,3 +245,27 @@ export async function rejectSubmission(adminId, submissionId, reason) {
   }
   return { id: submissionId, status: STATUS.REJECTED, rejectionReason: reason };
 }
+
+// Approves or rejects several submissions in one go. Each one is processed on its own, so a
+// problem with one (already reviewed, a category with no points) does not stop the others.
+export async function bulkReview(adminId, { ids, action, reason }) {
+  const unique = [...new Set(ids)];
+  if (!unique.length) throw new AppError('Choose at least one submission', 400);
+  if (unique.length > 50) throw new AppError('You can review at most 50 submissions at once', 400);
+  if (action === 'reject' && (!reason || reason.trim().length < 3)) {
+    throw new AppError('Please give a reason', 400);
+  }
+
+  const done = [];
+  const failed = [];
+  for (const id of unique) {
+    try {
+      if (action === 'approve') await approveSubmission(adminId, id, {});
+      else await rejectSubmission(adminId, id, reason.trim());
+      done.push(id);
+    } catch (err) {
+      failed.push({ id, error: err.message });
+    }
+  }
+  return { action, done, failed };
+}

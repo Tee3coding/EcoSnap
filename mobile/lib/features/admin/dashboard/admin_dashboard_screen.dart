@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/theme/appearance_widgets.dart';
+import 'package:ecosnap/features/admin/admins/admin_accounts_page.dart';
 import 'package:ecosnap/features/admin/analytics/admin_analytics_page.dart';
+import 'package:ecosnap/features/admin/audit/admin_audit_page.dart';
 import 'package:ecosnap/features/admin/community/admin_community_page.dart';
 import 'package:ecosnap/features/admin/dashboard/dashboard_page.dart';
 import 'package:ecosnap/features/admin/motivation/admin_motivation_page.dart';
+import 'package:ecosnap/features/admin/reports/admin_reports_page.dart';
 import 'package:ecosnap/features/admin/review/review_page.dart';
 import 'package:ecosnap/features/admin/rewards_management/admin_rewards_page.dart';
 import 'package:ecosnap/features/admin/users/admin_users_page.dart';
@@ -17,42 +20,38 @@ class AdminDashboardScreen extends StatefulWidget {
   State<AdminDashboardScreen> createState() => _AdminDashboardScreenState();
 }
 
+// One admin tab. `permission` is what the administrator's level must include (null = everyone).
+class _Tab {
+  final String title;
+  final IconData icon;
+  final String? permission;
+  final Widget Function() page;
+  const _Tab(this.title, this.icon, this.permission, this.page);
+}
+
 class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   int _index = 0;
 
-  static const _titles = ['Dashboard', 'Reviews', 'Rewards', 'Users', 'Community', 'Analytics', 'Messages'];
-  static const _icons = [
-    Icons.dashboard_outlined,
-    Icons.fact_check_outlined,
-    Icons.card_giftcard_outlined,
-    Icons.people_outline,
-    Icons.forum_outlined,
-    Icons.bar_chart_outlined,
-    Icons.campaign_outlined,
+  static final _allTabs = <_Tab>[
+    _Tab('Dashboard', Icons.dashboard_outlined, null, () => const DashboardPage()),
+    _Tab('Reviews', Icons.fact_check_outlined, 'review', () => const ReviewPage()),
+    _Tab('Rewards', Icons.card_giftcard_outlined, 'rewards', () => const AdminRewardsPage()),
+    _Tab('Users', Icons.people_outline, 'users', () => const AdminUsersPage()),
+    _Tab('Community', Icons.forum_outlined, 'community', () => const AdminCommunityPage()),
+    _Tab('Reports', Icons.flag_outlined, 'community', () => const AdminReportsPage()),
+    _Tab('Analytics', Icons.bar_chart_outlined, 'analytics', () => const AdminAnalyticsPage()),
+    _Tab('Messages', Icons.campaign_outlined, 'messages', () => const AdminMotivationPage()),
+    _Tab('Audit log', Icons.history_edu_outlined, 'audit', () => const AdminAuditPage()),
+    _Tab('Admins', Icons.admin_panel_settings_outlined, 'admins', () => const AdminAccountsPage()),
   ];
-
-  Widget _page() {
-    switch (_index) {
-      case 0:
-        return const DashboardPage();
-      case 1:
-        return const ReviewPage();
-      case 2:
-        return const AdminRewardsPage();
-      case 3:
-        return const AdminUsersPage();
-      case 4:
-        return const AdminCommunityPage();
-      case 5:
-        return const AdminAnalyticsPage();
-      default:
-        return const AdminMotivationPage();
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
+    // Only the tabs this administrator's level allows
+    final tabs = [for (final t in _allTabs) if (t.permission == null || auth.user!.can(t.permission!)) t];
+    final index = _index.clamp(0, tabs.length - 1);
+
     return LayoutBuilder(builder: (context, constraints) {
       final wide = constraints.maxWidth >= 800;
       return Scaffold(
@@ -64,7 +63,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               Center(
                 child: Padding(
                   padding: const EdgeInsets.only(right: 8),
-                  child: Text(auth.user!.email),
+                  child: Text('${auth.user!.email}${auth.user!.adminRole == null ? '' : '  (${auth.user!.adminRole})'}'),
                 ),
               ),
             IconButton(
@@ -78,27 +77,26 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ? Row(
                 children: [
                   NavigationRail(
-                    selectedIndex: _index,
+                    selectedIndex: index,
                     onDestinationSelected: (i) => setState(() => _index = i),
                     labelType: NavigationRailLabelType.all,
+                    scrollable: true,
                     destinations: [
-                      for (var i = 0; i < _titles.length; i++)
-                        NavigationRailDestination(icon: Icon(_icons[i]), label: Text(_titles[i])),
+                      for (final t in tabs) NavigationRailDestination(icon: Icon(t.icon), label: Text(t.title)),
                     ],
                   ),
                   const VerticalDivider(width: 1),
-                  Expanded(child: _page()),
+                  Expanded(child: tabs[index].page()),
                 ],
               )
-            : _page(),
-        bottomNavigationBar: wide
+            : tabs[index].page(),
+        bottomNavigationBar: wide || tabs.length < 2
             ? null
             : NavigationBar(
-                selectedIndex: _index,
+                selectedIndex: index,
                 onDestinationSelected: (i) => setState(() => _index = i),
                 destinations: [
-                  for (var i = 0; i < _titles.length; i++)
-                    NavigationDestination(icon: Icon(_icons[i]), label: _titles[i]),
+                  for (final t in tabs) NavigationDestination(icon: Icon(t.icon), label: t.title),
                 ],
               ),
       );

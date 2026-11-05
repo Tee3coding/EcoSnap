@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:ecosnap/features/admin/export/export_card.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 
 class DashboardPage extends StatefulWidget {
@@ -101,6 +102,10 @@ class _DashboardPageState extends State<DashboardPage> {
                       ),
               ),
             ),
+            if (context.read<AuthProvider>().user?.can('export') == true) ...[
+              const SizedBox(height: 24),
+              const ExportCard(),
+            ],
           ],
         );
       },

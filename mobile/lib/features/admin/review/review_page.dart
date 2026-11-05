@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/features/admin/review/review_detail_screen.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/shared/utils/format.dart';
@@ -14,6 +15,10 @@ class ReviewPage extends StatefulWidget {
 class _ReviewPageState extends State<ReviewPage> {
   String _status = 'pending_review';
   late Future<Map<String, dynamic>> _future;
+  bool _selecting = false; // bulk mode: tick several waiting submissions, then approve or reject them
+  final Set<int> _selected = {};
+  List<int> _visibleIds = [];
+  bool _busy = false;
 
   @override
   void initState() {
@@ -21,10 +26,14 @@ class _ReviewPageState extends State<ReviewPage> {
     _future = _load();
   }
 
-  Future<Map<String, dynamic>> _load() =>
-      context.read<AuthProvider>().api.get('/admin/submissions?status=$_status&limit=50');
+  ApiClient get _api => context.read<AuthProvider>().api;
 
-  void _reload() => setState(() => _future = _load());
+  Future<Map<String, dynamic>> _load() => _api.get('/admin/submissions?status=$_status&limit=50');
+
+  void _reload() => setState(() {
+        _selected.clear();
+        _future = _load();
+      });
 
   Future<void> _open(int id) async {
     final changed = await Navigator.of(context).push<bool>(
@@ -33,8 +42,89 @@ class _ReviewPageState extends State<ReviewPage> {
     if (changed == true && mounted) _reload();
   }
 
+  void _toggle(int id) => setState(() {
+        if (!_selected.remove(id)) _selected.add(id);
+      });
+
+  Future<String?> _askReason() {
+    final c = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Reject ${_selected.length} submissions'),
+        content: TextField(
+          controller: c,
+          autofocus: true,
+          maxLength: 255,
+          decoration: const InputDecoration(labelText: 'Reason (shown to the residents)', border: OutlineInputBorder()),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () {
+              if (c.text.trim().length >= 3) Navigator.pop(ctx, c.text.trim());
+            },
+            child: const Text('Reject'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<bool> _confirmApprove() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Approve ${_selected.length} submissions?'),
+        content: const Text(
+            'Each one is approved with the AI category and the quantity the resident entered, and the points are given. '
+            'Open a submission on its own if you need to change the category or quantity.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Approve all')),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
+  Future<void> _bulk(String action) async {
+    String? reason;
+    if (action == 'reject') {
+      reason = await _askReason();
+      if (reason == null || !mounted) return;
+    } else if (!await _confirmApprove() || !mounted) {
+      return;
+    }
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final res = await _api.post('/admin/submissions/bulk', {
+        'ids': _selected.toList(),
+        'action': action,
+        if (reason != null) 'reason': reason,
+      });
+      final done = (res['done'] as List).length;
+      final failed = (res['failed'] as List).cast<Map<String, dynamic>>();
+      messenger.showSnackBar(SnackBar(
+        content: Text(failed.isEmpty
+            ? '$done submissions ${action == 'approve' ? 'approved' : 'rejected'}.'
+            : '$done done, ${failed.length} failed: ${failed.first['error']}'),
+      ));
+      if (mounted) {
+        setState(() => _selecting = failed.isNotEmpty);
+        _reload();
+      }
+    } on ApiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final canSelect = _status == 'pending_review';
     return Padding(
       padding: const EdgeInsets.all(24),
       child: Column(
@@ -44,6 +134,15 @@ class _ReviewPageState extends State<ReviewPage> {
             children: [
               Text('Submissions', style: Theme.of(context).textTheme.headlineSmall),
               const Spacer(),
+              if (canSelect)
+                TextButton.icon(
+                  onPressed: () => setState(() {
+                    _selecting = !_selecting;
+                    _selected.clear();
+                  }),
+                  icon: Icon(_selecting ? Icons.close : Icons.checklist),
+                  label: Text(_selecting ? 'Cancel' : 'Select'),
+                ),
               IconButton(icon: const Icon(Icons.refresh), tooltip: 'Refresh', onPressed: _reload),
             ],
           ),
@@ -57,9 +156,44 @@ class _ReviewPageState extends State<ReviewPage> {
             selected: {_status},
             onSelectionChanged: (s) => setState(() {
               _status = s.first;
+              _selecting = false;
+              _selected.clear();
               _future = _load();
             }),
           ),
+          if (_selecting && canSelect) ...[
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text('${_selected.length} selected'),
+                TextButton(
+                  onPressed: () => setState(() {
+                    if (_selected.length == _visibleIds.length) {
+                      _selected.clear();
+                    } else {
+                      _selected
+                        ..clear()
+                        ..addAll(_visibleIds);
+                    }
+                  }),
+                  child: Text(_selected.length == _visibleIds.length && _visibleIds.isNotEmpty ? 'Clear' : 'Select all'),
+                ),
+                FilledButton.icon(
+                  onPressed: _busy || _selected.isEmpty ? null : () => _bulk('approve'),
+                  icon: const Icon(Icons.check),
+                  label: const Text('Approve'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: _busy || _selected.isEmpty ? null : () => _bulk('reject'),
+                  icon: const Icon(Icons.close),
+                  label: const Text('Reject'),
+                ),
+              ],
+            ),
+          ],
           const SizedBox(height: 16),
           Expanded(
             child: FutureBuilder<Map<String, dynamic>>(
@@ -81,12 +215,13 @@ class _ReviewPageState extends State<ReviewPage> {
                   );
                 }
                 final items = (snap.data!['items'] as List).cast<Map<String, dynamic>>();
+                _visibleIds = [for (final s in items) (s['id'] as num).toInt()];
                 if (items.isEmpty) {
                   return const Center(child: Text('No submissions here'));
                 }
                 return ListView.separated(
                   itemCount: items.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                  separatorBuilder: (context, index) => const SizedBox(height: 8),
                   itemBuilder: (context, i) => _tile(items[i]),
                 );
               },
@@ -98,13 +233,17 @@ class _ReviewPageState extends State<ReviewPage> {
   }
 
   Widget _tile(Map<String, dynamic> s) {
+    final id = (s['id'] as num).toInt();
     final status = s['status'] as String;
     final confidence = (s['confidence'] as num?)?.toDouble();
-    final icon = status == 'approved'
-        ? const Icon(Icons.check_circle, color: Colors.green)
-        : status == 'rejected'
-            ? const Icon(Icons.cancel, color: Colors.red)
-            : const Icon(Icons.hourglass_top, color: Colors.orange);
+    final checkable = _selecting && status == 'pending_review';
+    final Widget icon = checkable
+        ? Checkbox(value: _selected.contains(id), onChanged: (_) => _toggle(id))
+        : status == 'approved'
+            ? const Icon(Icons.check_circle, color: Colors.green)
+            : status == 'rejected'
+                ? const Icon(Icons.cancel, color: Colors.red)
+                : const Icon(Icons.hourglass_top, color: Colors.orange);
 
     Widget? trailing;
     if (status == 'approved') {
@@ -128,7 +267,7 @@ class _ReviewPageState extends State<ReviewPage> {
           overflow: TextOverflow.ellipsis,
         ),
         trailing: trailing,
-        onTap: () => _open((s['id'] as num).toInt()),
+        onTap: checkable ? () => _toggle(id) : () => _open(id),
       ),
     );
   }
