@@ -1,8 +1,9 @@
 -- =====================================================================
 -- EcoSnap: Smart Recycling Reward and Waste Classification System
--- MySQL 8.x schema, structure only (16 tables)
+-- MySQL 8.x schema, structure only (17 tables)
 -- Last reviewed: 2026-10-28. Community feature added: posts, comments, follows,
 -- profile columns on users, and related_type/related_id on notifications.
+-- Admin features added: reward images, comment moderation (status), user warnings.
 -- Run:  mysql -u root -p < schema.sql
 -- WARNING: this DROPS and recreates every table. Use it on a development
 -- database only. It creates the structure only. Afterwards, run:
@@ -16,7 +17,7 @@ USE ecosnap;
 
 -- Drop in reverse dependency order so the script can be re-run in development.
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS comments, posts, follows, refresh_tokens, app_settings, tips, classification_logs, audit_logs,
+DROP TABLE IF EXISTS user_warnings, comments, posts, follows, refresh_tokens, app_settings, tips, classification_logs, audit_logs,
   notifications, device_tokens, point_transactions, redemptions, rewards,
   submissions, waste_categories, users;
 SET FOREIGN_KEY_CHECKS = 1;
@@ -109,7 +110,8 @@ CREATE TABLE rewards (
   reward_id      INT UNSIGNED NOT NULL AUTO_INCREMENT,
   reward_name    VARCHAR(120) NOT NULL,
   description    VARCHAR(500) NULL,
-  image_path     VARCHAR(500) NULL,
+  image_path     VARCHAR(500) NULL,                   -- ImageKit path of the reward picture (public file)
+  image_file_id  VARCHAR(64)  NULL,
   point_cost     INT UNSIGNED NOT NULL,
   stock_quantity INT UNSIGNED NOT NULL DEFAULT 0,
   is_active      TINYINT(1)   NOT NULL DEFAULT 1,     -- soft delete
@@ -300,6 +302,8 @@ CREATE TABLE comments (
   parent_id        INT UNSIGNED NULL,                 -- the top-level comment of the thread; NULL for a top-level comment
   reply_to_user_id INT UNSIGNED NULL,                 -- who is being replied to (shown as @name)
   content          VARCHAR(1000) NOT NULL,
+  status           ENUM('visible','hidden') NOT NULL DEFAULT 'visible',   -- hidden = moderated by an admin
+  hidden_reason    VARCHAR(255) NULL,
   created_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (comment_id),
   KEY idx_comment_post (post_id, comment_id),
@@ -321,4 +325,19 @@ CREATE TABLE follows (
   KEY idx_follow_following (following_id, created_at),
   CONSTRAINT fk_follow_follower  FOREIGN KEY (follower_id)  REFERENCES users(user_id) ON DELETE CASCADE,
   CONSTRAINT fk_follow_following FOREIGN KEY (following_id) REFERENCES users(user_id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- ---------------------------------------------------------------------
+-- 17. user_warnings  (warnings an administrator sends to a resident)
+-- ---------------------------------------------------------------------
+CREATE TABLE user_warnings (
+  warning_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id    INT UNSIGNED NOT NULL,
+  admin_id   INT UNSIGNED NULL,
+  reason     VARCHAR(255) NOT NULL,
+  created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (warning_id),
+  KEY idx_warning_user (user_id, warning_id),
+  CONSTRAINT fk_warning_user  FOREIGN KEY (user_id)  REFERENCES users(user_id) ON DELETE CASCADE,
+  CONSTRAINT fk_warning_admin FOREIGN KEY (admin_id) REFERENCES users(user_id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
