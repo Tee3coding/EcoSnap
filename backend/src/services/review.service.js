@@ -4,12 +4,12 @@ import { STATUS } from '../config/constants.js';
 import { getSettings } from './settings.service.js';
 import { awardPoints, calculatePoints } from './points.service.js';
 import { renameSubmissionImage, fetchImage } from './storage.service.js';
-import {notifyUser, prettyCategory} from './notification.service.js';
+import { notifyUser, prettyCategory } from './notification.service.js';
 
 const BASE_SQL = `
   SELECT s.submission_id AS id, s.status, s.confidence_score, s.item_description, s.ai_reason,
          s.quantity, s.is_contaminated, s.image_quality, s.points_awarded, s.rejection_reason,
-         s.submitted_at, s.reviewed_at,
+         s.submitted_at, s.reviewed_at, s.reviewed_by,
          u.user_id, u.name AS user_name, u.email AS user_email,
          ac.category_name AS ai_category, fc.category_name AS final_category
   FROM submissions s
@@ -22,6 +22,8 @@ const toDto = (r, threshold) => {
   return {
     id: r.id,
     status: r.status,
+    // Rejected by the AI pipeline (no administrator involved): an admin may still approve it
+    autoRejected: r.status === STATUS.REJECTED && r.reviewed_by === null,
     confidence,
     lowConfidence: confidence === null || confidence < threshold,
     itemDescription: r.item_description,
@@ -96,8 +98,11 @@ export async function getSubmissionImage(id) {
   }
 }
 
-// The administrator confirms the item was received: credit points and mark it approved
-export async function approveSubmission(adminId, submissionId, { category, quantity }) {
+// The administrator confirms the item was received and gives points.
+// - The points follow the formula (points per item x quantity) unless the admin sets them by hand,
+//   which needs a short reason.
+// - A photo rejected automatically by the AI can be approved here too ("reopened").
+export async function approveSubmission(adminId, submissionId, { category, quantity, points: manualPoints, pointsReason }) {
   const settings = await getSettings();
   const conn = await pool.getConnection();
   let result;
@@ -110,7 +115,11 @@ export async function approveSubmission(adminId, submissionId, { category, quant
     const [subs] = await conn.query('SELECT * FROM submissions WHERE submission_id = ? FOR UPDATE', [submissionId]);
     sub = subs[0];
     if (!sub) throw new AppError('Submission not found', 404);
-    if (sub.status !== STATUS.PENDING_REVIEW) throw new AppError('This submission has already been reviewed', 409);
+
+    const reopened = sub.status === STATUS.REJECTED && sub.reviewed_by === null;
+    if (sub.status !== STATUS.PENDING_REVIEW && !reopened) {
+      throw new AppError('This submission has already been reviewed', 409);
+    }
 
     // Final category: the admin's choice, otherwise the AI suggestion
     if (category) {
@@ -126,17 +135,31 @@ export async function approveSubmission(adminId, submissionId, { category, quant
     }
 
     const qty = quantity ?? sub.quantity;
-    if (qty < 1 || qty > 100) {
-      throw new AppError('Quantity must be between 1 and 100', 400);
-    }
+    if (qty < 1 || qty > 100) throw new AppError('Quantity must be between 1 and 100', 400);
 
-    const points = calculatePoints(cat.points_per_unit, qty);
+    const formula = calculatePoints(cat.points_per_unit, qty);
+    const adjusted = manualPoints !== undefined && manualPoints !== formula;
+    if (adjusted) {
+      if (!Number.isInteger(manualPoints) || manualPoints < 1 || manualPoints > 10000) {
+        throw new AppError('Points must be a whole number from 1 to 10000', 400);
+      }
+      if (!pointsReason || pointsReason.trim().length < 3) {
+        throw new AppError('Please give a reason for changing the points', 400);
+      }
+    }
+    const points = adjusted ? manualPoints : formula;
+
+    let note = adjusted
+      ? `${qty} x ${cat.category_name} confirmed; points set by administrator (formula ${formula}): ${pointsReason.trim()}`
+      : `${qty} x ${cat.category_name} confirmed by administrator`;
+    if (reopened) note += ' (reopened after automatic rejection)';
+
     const newBalance = await awardPoints(conn, {
       userId: sub.user_id,
       submissionId,
       points,
       adminId,
-      note: `${qty} x ${cat.category_name} confirmed by administrator`,
+      note: note.slice(0, 255),
     });
 
     await conn.query(
@@ -149,24 +172,32 @@ export async function approveSubmission(adminId, submissionId, { category, quant
     await conn.query(
       `INSERT INTO audit_logs (actor_id, action, target_type, target_id, details)
        VALUES (?, 'approve_submission', 'submission', ?, ?)`,
-      [adminId, submissionId, JSON.stringify({ category: cat.category_name, quantity: qty, points, aiCategoryId: sub.ai_category_id })]
+      [adminId, submissionId, JSON.stringify({
+        category: cat.category_name, quantity: qty, points, formula, adjusted,
+        pointsReason: adjusted ? pointsReason.trim() : null, reopened, aiCategoryId: sub.ai_category_id,
+      })]
     );
 
     await conn.commit();
-    result = { id: submissionId, status: STATUS.APPROVED, category: cat.category_name, quantity: qty, pointsAwarded: points, newBalance };
+    result = {
+      id: submissionId, status: STATUS.APPROVED, category: cat.category_name, quantity: qty,
+      pointsAwarded: points, formulaPoints: formula, adjusted, reopened, newBalance,
+    };
   } catch (err) {
     await conn.rollback();
     throw err;
   } finally {
     conn.release();
   }
-  
+
   void notifyUser(sub.user_id, {
     type: 'points_earned',
     title: 'Points earned',
-    body: `${result.quantity} x ${prettyCategory(result.category)} confirmed. You earned ${result.pointsAwarded} points.`,
+    body: result.reopened
+      ? `Good news: an administrator reviewed your photo again and accepted it. You earned ${result.pointsAwarded} points.`
+      : `${result.quantity} x ${prettyCategory(result.category)} confirmed. You earned ${result.pointsAwarded} points.`,
     data: { screen: 'history' },
-  });  
+  });
 
   // After the commit: rename EcoSnap_<id>.jpg to <category>_<id>.jpg.
   // A failed rename must never undo the approval or the points.
@@ -183,32 +214,32 @@ export async function approveSubmission(adminId, submissionId, { category, quant
   return result;
 }
 
-   export async function rejectSubmission(adminId, submissionId, reason) {
-     const [r] = await pool.query(
-       `UPDATE submissions
-        SET status = ?, rejection_reason = ?, reviewed_by = ?, reviewed_at = NOW()
-        WHERE submission_id = ? AND status = ?`,
-       [STATUS.REJECTED, reason, adminId, submissionId, STATUS.PENDING_REVIEW]
-     );
-     if (r.affectedRows === 0) {
-       const [rows] = await pool.query('SELECT status FROM submissions WHERE submission_id = ?', [submissionId]);
-       if (!rows.length) throw new AppError('Submission not found', 404);
-       throw new AppError('This submission has already been reviewed', 409);
-     }
-     await pool.query(
-       `INSERT INTO audit_logs (actor_id, action, target_type, target_id, details)
-        VALUES (?, 'reject_submission', 'submission', ?, ?)`,
-       [adminId, submissionId, JSON.stringify({ reason })]
-     );
+export async function rejectSubmission(adminId, submissionId, reason) {
+  const [r] = await pool.query(
+    `UPDATE submissions
+     SET status = ?, rejection_reason = ?, reviewed_by = ?, reviewed_at = NOW()
+     WHERE submission_id = ? AND status = ?`,
+    [STATUS.REJECTED, reason, adminId, submissionId, STATUS.PENDING_REVIEW]
+  );
+  if (r.affectedRows === 0) {
+    const [rows] = await pool.query('SELECT status FROM submissions WHERE submission_id = ?', [submissionId]);
+    if (!rows.length) throw new AppError('Submission not found', 404);
+    throw new AppError('This submission has already been reviewed', 409);
+  }
+  await pool.query(
+    `INSERT INTO audit_logs (actor_id, action, target_type, target_id, details)
+     VALUES (?, 'reject_submission', 'submission', ?, ?)`,
+    [adminId, submissionId, JSON.stringify({ reason })]
+  );
 
-     const [owner] = await pool.query('SELECT user_id FROM submissions WHERE submission_id = ?', [submissionId]);
-     if (owner[0]) {
-       void notifyUser(owner[0].user_id, {
-         type: 'review_result',
-         title: 'Photo not accepted',
-         body: `Your photo #${submissionId} was not accepted: ${reason}`,
-         data: { screen: 'history' },
-       });
-     }
-     return { id: submissionId, status: STATUS.REJECTED, rejectionReason: reason };
-   }
+  const [owner] = await pool.query('SELECT user_id FROM submissions WHERE submission_id = ?', [submissionId]);
+  if (owner[0]) {
+    void notifyUser(owner[0].user_id, {
+      type: 'review_result',
+      title: 'Photo not accepted',
+      body: `Your photo #${submissionId} was not accepted: ${reason}`,
+      data: { screen: 'history' },
+    });
+  }
+  return { id: submissionId, status: STATUS.REJECTED, rejectionReason: reason };
+}

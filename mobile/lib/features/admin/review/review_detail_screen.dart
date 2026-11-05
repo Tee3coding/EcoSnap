@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
@@ -18,6 +19,9 @@ class _ReviewDetailScreenState extends State<ReviewDetailScreen> {
   List<Map<String, dynamic>> _categories = [];
   String? _category;
   int _quantity = 1;
+  bool _manual = false; // the admin sets the points by hand instead of the formula
+  final _points = TextEditingController();
+  final _reason = TextEditingController();
   bool _loading = true;
   bool _busy = false;
   String? _error;
@@ -28,6 +32,13 @@ class _ReviewDetailScreenState extends State<ReviewDetailScreen> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _points.dispose();
+    _reason.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -63,13 +74,18 @@ class _ReviewDetailScreenState extends State<ReviewDetailScreen> {
     }
   }
 
+  bool get _pending => _s?['status'] == 'pending_review';
+  bool get _autoRejected => _s?['autoRejected'] == true;
+  bool get _canApprove => _pending || _autoRejected;
+
   int get _perUnit {
     final c = _categories.firstWhere((c) => c['name'] == _category,
         orElse: () => <String, dynamic>{'pointsPerUnit': 0});
     return (c['pointsPerUnit'] as num).toInt();
   }
 
-  int get _points => _perUnit * _quantity;
+  int get _formula => _perUnit * _quantity;
+  int? get _finalPoints => _manual ? int.tryParse(_points.text.trim()) : _formula;
 
   Future<void> _fail(ApiException e) async {
     if (e.status == 401) {
@@ -81,13 +97,34 @@ class _ReviewDetailScreenState extends State<ReviewDetailScreen> {
   }
 
   Future<void> _approve() async {
+    final value = _finalPoints;
+    if (_category == null) return;
+    if (value == null || value < 1 || value > 10000) {
+      setState(() {
+        _error = 'Enter points from 1 to 10000.';
+      });
+      return;
+    }
+    final adjusted = _manual && value != _formula;
+    final reason = _reason.text.trim();
+    if (adjusted && reason.length < 3) {
+      setState(() {
+        _error = 'Please give a reason for changing the points.';
+      });
+      return;
+    }
+
     final name = _s!['userName'];
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Confirm item received'),
-        content: Text('Confirm that you received this item.\n\n'
-            '$name will receive $_points points for $_quantity x ${prettyCategory(_category)}.'),
+        content: Text(
+          'Confirm that you received this item.\n\n'
+          '$name will receive $value points for $_quantity x ${prettyCategory(_category)}.'
+          '${adjusted ? '\n\nThe formula would give $_formula points. Reason for the change: $reason' : ''}'
+          '${_autoRejected ? '\n\nThis photo was rejected automatically. Approving it overrides that decision.' : ''}',
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
           FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Confirm')),
@@ -103,10 +140,12 @@ class _ReviewDetailScreenState extends State<ReviewDetailScreen> {
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
     try {
-      final data = await _api.post(
-        '/admin/submissions/${widget.submissionId}/approve',
-        {'category': _category, 'quantity': _quantity},
-      );
+      final data = await _api.post('/admin/submissions/${widget.submissionId}/approve', {
+        'category': _category,
+        'quantity': _quantity,
+        if (adjusted) 'points': value,
+        if (adjusted) 'pointsReason': reason,
+      });
       messenger.showSnackBar(SnackBar(
           content: Text('Approved. ${data['submission']['pointsAwarded']} points given to $name.')));
       navigator.pop(true);
@@ -195,7 +234,6 @@ class _ReviewDetailScreenState extends State<ReviewDetailScreen> {
 
   Widget _content() {
     final s = _s!;
-    final pending = s['status'] == 'pending_review';
     final confidence = (s['confidence'] as num?)?.toDouble();
 
     return Center(
@@ -212,6 +250,26 @@ class _ReviewDetailScreenState extends State<ReviewDetailScreen> {
               ),
             ),
             const SizedBox(height: 16),
+            if (_autoRejected)
+              Card(
+                color: Theme.of(context).colorScheme.errorContainer,
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(Icons.smart_toy_outlined),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Text(
+                          'Rejected automatically by the AI: ${s['rejectionReason'] ?? 'no reason saved'}\n'
+                          'If this was a mistake, choose the category below and approve it.',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
@@ -219,7 +277,7 @@ class _ReviewDetailScreenState extends State<ReviewDetailScreen> {
                   children: [
                     _row('Resident', '${s['userName']} (${s['userEmail']})'),
                     _row('Submitted', formatDate(s['submittedAt'] as String?)),
-                    _row('Status', statusLabel(s['status'] as String)),
+                    _row('Status', _autoRejected ? 'Rejected automatically' : statusLabel(s['status'] as String)),
                     _row('AI suggestion',
                         '${prettyCategory(s['aiCategory'] as String?)}'
                         '${confidence != null ? '  (${(confidence * 100).round()}% confidence)' : ''}'),
@@ -232,7 +290,7 @@ class _ReviewDetailScreenState extends State<ReviewDetailScreen> {
               ),
             ),
             const SizedBox(height: 16),
-            if (pending) _decisionCard() else _resultCard(s),
+            if (_canApprove) _decisionCard() else _resultCard(s),
           ],
         ),
       ),
@@ -241,17 +299,18 @@ class _ReviewDetailScreenState extends State<ReviewDetailScreen> {
 
   Widget _decisionCard() {
     final awardable = _categories.where((c) => (c['pointsPerUnit'] as num) > 0).toList();
+    final value = _finalPoints;
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Confirm this recycling item', style: Theme.of(context).textTheme.titleMedium),
+            Text(_autoRejected ? 'Approve this photo anyway' : 'Confirm this recycling item',
+                style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 12),
             InputDecorator(
-              decoration: const InputDecoration(
-                  labelText: 'Final category', border: OutlineInputBorder()),
+              decoration: const InputDecoration(labelText: 'Final category', border: OutlineInputBorder()),
               child: DropdownButtonHideUnderline(
                 child: DropdownButton<String>(
                   isExpanded: true,
@@ -264,7 +323,12 @@ class _ReviewDetailScreenState extends State<ReviewDetailScreen> {
                         child: Text('${prettyCategory(c['name'] as String)}  (${c['pointsPerUnit']} pts each)'),
                       ),
                   ],
-                  onChanged: _busy ? null : (v) => setState(() => _category = v),
+                  onChanged: _busy
+                      ? null
+                      : (v) => setState(() {
+                            _category = v;
+                            if (_manual) _points.text = '$_formula';
+                          }),
                 ),
               ),
             ),
@@ -275,18 +339,66 @@ class _ReviewDetailScreenState extends State<ReviewDetailScreen> {
                 const Spacer(),
                 IconButton(
                   icon: const Icon(Icons.remove_circle_outline),
-                  onPressed: (_busy || _quantity <= 1) ? null : () => setState(() => _quantity--),
+                  onPressed: (_busy || _quantity <= 1)
+                      ? null
+                      : () => setState(() {
+                            _quantity--;
+                            if (_manual) _points.text = '$_formula';
+                          }),
                 ),
                 Text('$_quantity', style: Theme.of(context).textTheme.titleMedium),
                 IconButton(
                   icon: const Icon(Icons.add_circle_outline),
-                  onPressed: (_busy || _quantity >= 100) ? null : () => setState(() => _quantity++),
+                  onPressed: (_busy || _quantity >= 100)
+                      ? null
+                      : () => setState(() {
+                            _quantity++;
+                            if (_manual) _points.text = '$_formula';
+                          }),
                 ),
               ],
             ),
+            const Divider(),
+            Text(
+              _category == null
+                  ? 'Choose a category to see the points'
+                  : 'Formula: $_formula points ($_perUnit per item x $_quantity)',
+              style: const TextStyle(color: Colors.grey),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Set the points by hand'),
+              subtitle: const Text('Use this for a bonus, a damaged item, or a mixed batch'),
+              value: _manual,
+              onChanged: (_busy || _category == null)
+                  ? null
+                  : (v) => setState(() {
+                        _manual = v;
+                        if (v) _points.text = '$_formula';
+                      }),
+            ),
+            if (_manual) ...[
+              TextField(
+                controller: _points,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                onChanged: (_) => setState(() {}),
+                decoration: const InputDecoration(labelText: 'Points to give', border: OutlineInputBorder()),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _reason,
+                maxLength: 200,
+                decoration: const InputDecoration(
+                  labelText: 'Reason for changing the points',
+                  helperText: 'Required when the points differ from the formula',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
             const SizedBox(height: 4),
             Text(
-              _category == null ? 'Choose a category to see the points' : 'Points to give: $_points',
+              _category == null ? '' : 'Points to give: ${value ?? '-'}',
               style: Theme.of(context).textTheme.titleMedium,
             ),
             if (_error != null) ...[
@@ -299,13 +411,15 @@ class _ReviewDetailScreenState extends State<ReviewDetailScreen> {
               icon: const Icon(Icons.check),
               label: Text(_busy ? 'Please wait...' : 'Approve & give points'),
             ),
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: _busy ? null : _reject,
-              style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
-              icon: const Icon(Icons.close),
-              label: const Text('Reject'),
-            ),
+            if (_pending) ...[
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: _busy ? null : _reject,
+                style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
+                icon: const Icon(Icons.close),
+                label: const Text('Reject'),
+              ),
+            ],
           ],
         ),
       ),
