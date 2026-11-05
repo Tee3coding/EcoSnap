@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
+import 'package:ecosnap/shared/widgets/avatar_cropper.dart';
 import 'package:ecosnap/shared/widgets/user_avatar.dart';
 
 class EditProfileScreen extends StatefulWidget {
@@ -97,15 +98,19 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     try {
       final file = await _picker.pickImage(source: source, maxWidth: 1024, imageQuality: 85);
       if (file == null) return;
-      final bytes = await file.readAsBytes();
+      final picked = await file.readAsBytes();
       if (!mounted) return;
+      final cropped = await AvatarCropper.open(context, picked);
+      if (cropped == null || !mounted) return; // cancelled
       setState(() {
         _uploading = true;
         _error = null;
       });
-      final name = file.name.isEmpty ? 'avatar.jpg' : file.name;
+      // The cropper returns PNG for PNG sources and JPEG otherwise
+      final isPng = cropped.length > 3 && cropped[1] == 0x50 && cropped[2] == 0x4E && cropped[3] == 0x47;
+      final name = isPng ? 'avatar.png' : 'avatar.jpg';
       final res = await _api.uploadFile('/me/avatar',
-          field: 'photo', bytes: bytes, filename: name, contentType: _contentType(name));
+          field: 'photo', bytes: cropped, filename: name, contentType: _contentType(name));
       if (!mounted) return;
       setState(() {
         _avatarUrl = (res['profile'] as Map<String, dynamic>)['avatarUrl'] as String?;
