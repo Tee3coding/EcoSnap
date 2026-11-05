@@ -2,6 +2,7 @@ import { pool } from '../config/db.js';
 import { AppError } from '../utils/error.js';
 import { notifyUser } from './notification.service.js';
 import { toUserRow } from './profile.service.js';
+import { isBlockedBetween } from './social.service.js';
 
 async function state(viewerId, targetId) {
   const [[followers]] = await pool.query('SELECT COUNT(*) AS n FROM follows WHERE following_id = ?', [targetId]);
@@ -19,6 +20,7 @@ async function assertResident(userId) {
 export async function follow(viewerId, targetId) {
   if (viewerId === targetId) throw new AppError('You cannot follow yourself', 400);
   await assertResident(targetId);
+  if (await isBlockedBetween(viewerId, targetId)) throw new AppError('You cannot follow this person', 403);
 
   const [r] = await pool.query('INSERT IGNORE INTO follows (follower_id, following_id) VALUES (?, ?)', [viewerId, targetId]);
 

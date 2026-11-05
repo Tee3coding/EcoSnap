@@ -4,6 +4,7 @@ import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/features/community/edit_post_dialog.dart';
 import 'package:ecosnap/features/community/post_card.dart';
+import 'package:ecosnap/features/community/report_actions.dart';
 import 'package:ecosnap/features/community/user_profile_screen.dart';
 import 'package:ecosnap/shared/utils/format.dart';
 import 'package:ecosnap/shared/widgets/edit_text_dialog.dart';
@@ -169,6 +170,32 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     }
   }
 
+  Future<void> _likeComment(Map<String, dynamic> c) async {
+    final want = c['likedByMe'] != true;
+    final count = (c['likeCount'] as num?)?.toInt() ?? 0;
+    setState(() {
+      c['likedByMe'] = want;
+      c['likeCount'] = count + (want ? 1 : -1);
+    });
+    try {
+      final res = await _api.post('/community/comments/${c['id']}/${want ? 'like' : 'unlike'}', {});
+      if (mounted) {
+        setState(() {
+          c['likedByMe'] = res['liked'] == true;
+          c['likeCount'] = (res['likeCount'] as num).toInt();
+        });
+      }
+    } on ApiException catch (e) {
+      if (mounted) {
+        setState(() {
+          c['likedByMe'] = !want;
+          c['likeCount'] = count;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      }
+    }
+  }
+
   void _openProfile(int id) {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => UserProfileScreen(userId: id)));
   }
@@ -199,7 +226,8 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                   TextSpan(text: '${c['content']}'),
                 ])),
                 const SizedBox(height: 4),
-                Row(
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(timeAgo(c['createdAt'] as String?),
                         style: const TextStyle(fontSize: 12, color: Colors.grey)),
@@ -207,6 +235,19 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                       const SizedBox(width: 6),
                       const Text('(edited)', style: TextStyle(fontSize: 10, color: Colors.grey)),
                     ],
+                    const SizedBox(width: 16),
+                    InkWell(
+                      onTap: () => _likeComment(c),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(c['likedByMe'] == true ? Icons.favorite : Icons.favorite_border,
+                              size: 14, color: c['likedByMe'] == true ? Colors.red : Colors.grey),
+                          const SizedBox(width: 3),
+                          Text('${c['likeCount'] ?? 0}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                        ],
+                      ),
+                    ),
                     const SizedBox(width: 16),
                     InkWell(
                       onTap: () => _startReply(c),
@@ -226,6 +267,13 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                       InkWell(
                         onTap: () => _deleteComment(c),
                         child: const Text('Delete', style: TextStyle(fontSize: 12, color: Colors.red)),
+                      ),
+                    ],
+                    if (c['isOwn'] != true) ...[
+                      const SizedBox(width: 16),
+                      InkWell(
+                        onTap: () => reportContent(context, _api, type: 'comment', id: (c['id'] as num).toInt()),
+                        child: const Text('Report', style: TextStyle(fontSize: 12, color: Colors.grey)),
                       ),
                     ],
                   ],
@@ -336,6 +384,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                   onAuthorTap: () => _openProfile((author['id'] as num).toInt()),
                   onDelete: isOwn ? _deletePost : null,
                   onEdit: isOwn ? _editPost : null,
+                  onBlocked: () => Navigator.of(context).pop(true), // leave a post by someone you blocked
                 ),
                 const SizedBox(height: 8),
                 Text('Comments', style: Theme.of(context).textTheme.titleMedium),

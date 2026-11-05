@@ -4,6 +4,7 @@ import { AppError } from '../utils/error.js';
 import { toAvatar } from '../utils/imageProcessor.js';
 import { AVATAR_FOLDER } from '../config/constants.js';
 import { uploadPublicImage, publicUrl, deleteImage } from './storage.service.js';
+import { notBlockedSql } from './social.service.js';
 
 // One person in a list (followers, following, search results)
 export const toUserRow = (r, viewerId) => ({
@@ -109,14 +110,14 @@ export async function setAvatar(userId, file) {
 // Search residents by name. An empty search returns the newest residents as suggestions.
 export async function searchUsers(viewerId, search) {
   const q = String(search ?? '').trim();
-  const params = [viewerId, viewerId, viewerId];
+  const params = [viewerId, viewerId, viewerId, viewerId, viewerId];
   if (q) params.push(`%${q}%`);
   const [rows] = await pool.query(
     `SELECT u.user_id, u.name, u.avatar_path, u.bio,
             EXISTS(SELECT 1 FROM follows x WHERE x.follower_id = ? AND x.following_id = u.user_id) AS is_following,
             EXISTS(SELECT 1 FROM follows x WHERE x.follower_id = u.user_id AND x.following_id = ?) AS follows_you
      FROM users u
-     WHERE u.role = 'user' AND u.is_active = 1 AND u.user_id <> ? ${q ? 'AND u.name LIKE ?' : ''}
+     WHERE u.role = 'user' AND u.is_active = 1 AND u.user_id <> ? AND ${notBlockedSql('u.user_id')} ${q ? 'AND u.name LIKE ?' : ''}
      ORDER BY ${q ? 'u.name ASC' : 'u.created_at DESC'} LIMIT 30`,
     params
   );

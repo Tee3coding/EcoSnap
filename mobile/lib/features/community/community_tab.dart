@@ -4,6 +4,7 @@ import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/features/community/post_card.dart';
 import 'package:ecosnap/features/community/post_detail_screen.dart';
+import 'package:ecosnap/features/community/post_search_screen.dart';
 import 'package:ecosnap/features/community/user_profile_screen.dart';
 import 'package:ecosnap/features/community/user_search_screen.dart';
 import 'package:ecosnap/features/community/edit_post_dialog.dart';
@@ -164,6 +165,12 @@ class _CommunityTabState extends State<CommunityTab> {
                   },
                 ),
               ),
+              IconButton(
+                icon: const Icon(Icons.search),
+                tooltip: 'Search posts and #hashtags',
+                onPressed: () => Navigator.of(context)
+                    .push(MaterialPageRoute(builder: (_) => const PostSearchScreen())),
+              ),
               IconButton(icon: const Icon(Icons.person_search), tooltip: 'Find people', onPressed: _openSearch),
             ],
           ),
@@ -227,6 +234,7 @@ class _CommunityTabState extends State<CommunityTab> {
                   onAuthorTap: () => _openProfile(authorId),
                   onDelete: authorId == me ? () => _delete(post) : null,
                   onEdit: authorId == me ? () => _edit(post) : null,
+                  onBlocked: () => _loadFirst(spinner: false),
                 );
               },
             ),

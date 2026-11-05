@@ -5,6 +5,7 @@ import { COMMUNITY_FOLDER } from '../config/constants.js';
 import { getSettings } from './settings.service.js';
 import { uploadPublicImage, publicUrl, deleteImage } from './storage.service.js';
 import { notifyUser, notifyMany } from './notification.service.js';
+import { notBlockedSql, blockedIds, isBlockedBetween, likedSet } from './social.service.js';
 
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 
@@ -21,7 +22,8 @@ const POST_SQL = `
          (SELECT COUNT(*) FROM comments c
             LEFT JOIN comments tp ON tp.comment_id = c.parent_id
           WHERE c.post_id = p.post_id AND c.status = 'visible'
-            AND (c.parent_id IS NULL OR tp.status = 'visible')) AS comment_count
+            AND (c.parent_id IS NULL OR tp.status = 'visible')) AS comment_count,
+         (SELECT COUNT(*) FROM post_likes pl WHERE pl.post_id = p.post_id) AS like_count
   FROM posts p JOIN users u ON u.user_id = p.user_id`;
 
 const postDto = (r, viewerId) => ({
@@ -31,15 +33,24 @@ const postDto = (r, viewerId) => ({
   createdAt: r.created_at,
   editedAt: r.edited_at ?? null,
   commentCount: Number(r.comment_count ?? 0),
+  likeCount: Number(r.like_count ?? 0),
+  likedByMe: false, // filled in by withLikes
   isOwn: r.user_id === viewerId,
   author: { id: r.user_id, name: r.name, avatarUrl: publicUrl(r.avatar_path, 96) },
 });
 
+// Marks which of these posts the viewer has liked
+async function withLikes(viewerId, posts) {
+  const liked = await likedSet('post_likes', 'post_id', viewerId, posts.map((p) => p.id));
+  for (const p of posts) p.likedByMe = liked.has(p.id);
+  return posts;
+}
+
 async function page(viewerId, { where, params, before, limit }) {
   const l = clamp(Number.parseInt(limit, 10) || 15, 1, 30);
   const b = Number.parseInt(before, 10);
-  const clauses = ["p.status = 'visible'", 'u.is_active = 1', ...where];
-  const values = [...params];
+  const clauses = ["p.status = 'visible'", 'u.is_active = 1', notBlockedSql('p.user_id'), ...where];
+  const values = [viewerId, viewerId, ...params];
   if (b > 0) {
     clauses.push('p.post_id < ?');
     values.push(b);
@@ -48,19 +59,25 @@ async function page(viewerId, { where, params, before, limit }) {
     `${POST_SQL} WHERE ${clauses.join(' AND ')} ORDER BY p.post_id DESC LIMIT ?`,
     [...values, l + 1]
   );
-  const items = rows.slice(0, l).map((r) => postDto(r, viewerId));
+  const items = await withLikes(viewerId, rows.slice(0, l).map((r) => postDto(r, viewerId)));
   return { items, hasMore: rows.length > l, nextBefore: items.length ? items[items.length - 1].id : null };
 }
 
-export function listFeed(viewerId, { filter = 'all', before, limit }) {
+// search: words or a #hashtag to look for in the post text
+export function listFeed(viewerId, { filter = 'all', before, limit, search }) {
   if (!['all', 'following'].includes(filter)) throw new AppError('filter must be all or following', 400);
+  const where = [];
+  const params = [];
   if (filter === 'following') {
-    return page(viewerId, {
-      where: ['(p.user_id = ? OR p.user_id IN (SELECT following_id FROM follows WHERE follower_id = ?))'],
-      params: [viewerId, viewerId], before, limit,
-    });
+    where.push('(p.user_id = ? OR p.user_id IN (SELECT following_id FROM follows WHERE follower_id = ?))');
+    params.push(viewerId, viewerId);
   }
-  return page(viewerId, { where: [], params: [], before, limit });
+  const term = String(search ?? '').trim().slice(0, 60);
+  if (term) {
+    where.push('p.content LIKE ?');
+    params.push(`%${term.replace(/[\\%_]/g, '\\$&')}%`); // escape LIKE wildcards in what the user typed
+  }
+  return page(viewerId, { where, params, before, limit });
 }
 
 export function listUserPosts(viewerId, userId, { before, limit }) {
@@ -71,7 +88,10 @@ export async function getPost(viewerId, postId) {
   const [rows] = await pool.query(
     `${POST_SQL} WHERE p.post_id = ? AND p.status = 'visible' AND u.is_active = 1`, [postId]);
   if (!rows.length) throw new AppError('This post is no longer available', 404);
-  return postDto(rows[0], viewerId);
+  if (rows[0].user_id !== viewerId && (await isBlockedBetween(viewerId, rows[0].user_id))) {
+    throw new AppError('This post is no longer available', 404);
+  }
+  return (await withLikes(viewerId, [postDto(rows[0], viewerId)]))[0];
 }
 
 export async function createPost(userId, file, rawContent) {
@@ -188,6 +208,8 @@ const commentDto = (r, viewerId, postOwnerId) => ({
   content: r.content,
   createdAt: r.created_at,
   editedAt: r.edited_at ?? null,
+  likeCount: Number(r.like_count ?? 0),
+  likedByMe: false,
   replyToName: r.reply_to_name ?? null,
   isOwn: r.user_id === viewerId,
   canDelete: r.user_id === viewerId || postOwnerId === viewerId,
@@ -196,7 +218,8 @@ const commentDto = (r, viewerId, postOwnerId) => ({
 
 const COMMENT_SQL = `
   SELECT c.comment_id, c.post_id, c.parent_id, c.user_id, c.content, c.created_at, c.edited_at,
-         u.name, u.avatar_path, ru.name AS reply_to_name
+         u.name, u.avatar_path, ru.name AS reply_to_name,
+         (SELECT COUNT(*) FROM comment_likes cl WHERE cl.comment_id = c.comment_id) AS like_count
   FROM comments c
   JOIN users u ON u.user_id = c.user_id
   LEFT JOIN users ru ON ru.user_id = c.reply_to_user_id`;
@@ -206,10 +229,17 @@ export async function listComments(viewerId, postId) {
   if (!posts.length) throw new AppError('This post is no longer available', 404);
   const ownerId = posts[0].user_id;
 
-  const [top] = await pool.query(
+  let [top] = await pool.query(
     `${COMMENT_SQL} WHERE c.post_id = ? AND c.parent_id IS NULL AND c.status = 'visible' ORDER BY c.comment_id ASC LIMIT 200`, [postId]);
-  const [replies] = await pool.query(
+  let [replies] = await pool.query(
     `${COMMENT_SQL} WHERE c.post_id = ? AND c.parent_id IS NOT NULL AND c.status = 'visible' ORDER BY c.comment_id ASC`, [postId]);
+
+  // Comments by people the viewer blocked (or who blocked the viewer) are left out
+  const blocked = await blockedIds(viewerId);
+  const likes = await likedSet('comment_likes', 'comment_id', viewerId, [...top, ...replies].map((r) => r.comment_id));
+  const mark = (r) => ({ ...commentDto(r, viewerId, ownerId), likedByMe: likes.has(r.comment_id) });
+  top = top.filter((r) => !blocked.has(r.user_id));
+  replies = replies.filter((r) => !blocked.has(r.user_id));
 
   // Replies under a hidden comment are hidden with it, so they are neither shown nor counted
   const visibleTop = new Set(top.map((r) => r.comment_id));
@@ -218,12 +248,12 @@ export async function listComments(viewerId, postId) {
   for (const r of replies) {
     if (!visibleTop.has(r.parent_id)) continue;
     if (!byParent.has(r.parent_id)) byParent.set(r.parent_id, []);
-    byParent.get(r.parent_id).push(commentDto(r, viewerId, ownerId));
+    byParent.get(r.parent_id).push(mark(r));
     shownReplies += 1;
   }
   return {
     total: top.length + shownReplies,
-    comments: top.map((r) => ({ ...commentDto(r, viewerId, ownerId), replies: byParent.get(r.comment_id) ?? [] })),
+    comments: top.map((r) => ({ ...mark(r), replies: byParent.get(r.comment_id) ?? [] })),
   };
 }
 
@@ -231,6 +261,9 @@ export async function addComment(userId, postId, { content, parentId }) {
   const [posts] = await pool.query("SELECT user_id FROM posts WHERE post_id = ? AND status = 'visible'", [postId]);
   if (!posts.length) throw new AppError('This post is no longer available', 404);
   const ownerId = posts[0].user_id;
+  if (ownerId !== userId && (await isBlockedBetween(userId, ownerId))) {
+    throw new AppError('You cannot comment on this post', 403);
+  }
 
   // A reply always belongs to the top-level comment of its thread
   let threadId = null;

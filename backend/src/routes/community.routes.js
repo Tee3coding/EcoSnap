@@ -9,6 +9,8 @@ import { asyncHandler, AppError } from '../utils/error.js';
 import * as community from '../services/community.service.js';
 import * as follows from '../services/follow.service.js';
 import * as profiles from '../services/profile.service.js';
+import * as social from '../services/social.service.js';
+import * as leaderboard from '../services/leaderboard.service.js';
 
 const router = Router();
 router.use(requireAuth, requireRole('user')); // the community is for residents
@@ -62,6 +64,43 @@ router.patch('/comments/:id', communityLimiter,
 
 router.delete('/comments/:id', communityLimiter, asyncHandler(async (req, res) =>
   res.json(await community.deleteComment(req.user.id, idParam(req)))));
+
+// ---------- Likes ----------
+router.post('/posts/:id/like', communityLimiter, asyncHandler(async (req, res) =>
+  res.json(await social.setPostLike(req.user.id, idParam(req), true))));
+
+router.post('/posts/:id/unlike', communityLimiter, asyncHandler(async (req, res) =>
+  res.json(await social.setPostLike(req.user.id, idParam(req), false))));
+
+router.post('/comments/:id/like', communityLimiter, asyncHandler(async (req, res) =>
+  res.json(await social.setCommentLike(req.user.id, idParam(req), true))));
+
+router.post('/comments/:id/unlike', communityLimiter, asyncHandler(async (req, res) =>
+  res.json(await social.setCommentLike(req.user.id, idParam(req), false))));
+
+// ---------- Reports ----------
+const reportSchema = z.object({
+  targetType: z.enum(['post', 'comment', 'user']),
+  targetId: z.coerce.number().int().positive(),
+  reason: z.string().trim().min(3, 'Please say what is wrong').max(255),
+});
+
+router.post('/reports', communityLimiter, validate(reportSchema), asyncHandler(async (req, res) =>
+  res.status(201).json(await social.createReport(req.user.id, req.body))));
+
+// ---------- Blocking ----------
+router.get('/blocked', asyncHandler(async (req, res) =>
+  res.json({ items: await social.listBlocked(req.user.id) })));
+
+router.post('/users/:id/block', communityLimiter, asyncHandler(async (req, res) =>
+  res.json(await social.block(req.user.id, idParam(req)))));
+
+router.post('/users/:id/unblock', communityLimiter, asyncHandler(async (req, res) =>
+  res.json(await social.unblock(req.user.id, idParam(req)))));
+
+// ---------- Leaderboard ----------
+router.get('/leaderboard', asyncHandler(async (req, res) =>
+  res.json(await leaderboard.getLeaderboard(req.user.id, req.query))));
 
 // ---------- People ----------
 router.get('/users', asyncHandler(async (req, res) =>
