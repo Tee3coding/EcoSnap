@@ -17,7 +17,7 @@ const logFailure = (what) => (err) => console.error(`${what}:`, err.message);
 
 // ---------------------------------------------------------------- posts
 const POST_SQL = `
-  SELECT p.post_id, p.user_id, p.content, p.image_path, p.status, p.created_at, u.name, u.avatar_path,
+  SELECT p.post_id, p.user_id, p.content, p.image_path, p.status, p.created_at, p.edited_at, u.name, u.avatar_path,
          (SELECT COUNT(*) FROM comments c
             LEFT JOIN comments tp ON tp.comment_id = c.parent_id
           WHERE c.post_id = p.post_id AND c.status = 'visible'
@@ -29,6 +29,7 @@ const postDto = (r, viewerId) => ({
   content: r.content,
   imageUrl: publicUrl(r.image_path, 900),
   createdAt: r.created_at,
+  editedAt: r.edited_at ?? null,
   commentCount: Number(r.comment_count ?? 0),
   isOwn: r.user_id === viewerId,
   author: { id: r.user_id, name: r.name, avatarUrl: publicUrl(r.avatar_path, 96) },
@@ -117,6 +118,59 @@ export async function createPost(userId, file, rawContent) {
   return getPost(userId, postId);
 }
 
+// Only the author can edit, and only while the post is visible. The text can change; the photo stays.
+// The text can change, and the photo can be replaced (`file`) or removed (`removeImage`).
+// A replaced or removed photo is also deleted from ImageKit.
+export async function editPost(userId, postId, { content: rawContent, file, removeImage } = {}) {
+  const [rows] = await pool.query(
+    'SELECT user_id, content, image_path, image_file_id, status FROM posts WHERE post_id = ?', [postId]);
+  if (!rows.length || rows[0].status !== 'visible') throw new AppError('This post is no longer available', 404);
+  const post = rows[0];
+  if (post.user_id !== userId) throw new AppError('You can only edit your own posts', 403);
+
+  const content = rawContent === undefined ? (post.content ?? '') : String(rawContent).trim();
+  if (content.length > 1000) throw new AppError('A post can be at most 1000 characters', 400);
+
+  const hasImageAfter = file ? true : removeImage ? false : Boolean(post.image_path);
+  if (!content && !hasImageAfter) throw new AppError('A post needs some text or a photo', 400);
+
+  const jpeg = file ? await toJpeg(file.buffer) : null; // validate before changing anything
+  const textChanged = content !== (post.content ?? '');
+  const imageChanged = Boolean(file) || (removeImage && Boolean(post.image_path));
+  if (!textChanged && !imageChanged) return getPost(userId, postId);
+
+  let up = null;
+  if (jpeg) {
+    try {
+      up = await uploadPublicImage(jpeg, { folder: COMMUNITY_FOLDER, fileName: `post_${postId}.jpg` });
+    } catch (err) {
+      console.error('Post image upload failed:', err.message);
+      throw new AppError('Could not store the photo. Please try again.', 502);
+    }
+  }
+
+  const fields = ['content = ?', 'edited_at = NOW()'];
+  const params = [content || null];
+  if (up) {
+    fields.push('image_path = ?', 'image_file_id = ?');
+    params.push(up.filePath, up.fileId);
+  } else if (removeImage) {
+    fields.push('image_path = NULL', 'image_file_id = NULL');
+  }
+  try {
+    await pool.query(`UPDATE posts SET ${fields.join(', ')} WHERE post_id = ?`, [...params, postId]);
+  } catch (err) {
+    if (up) deleteImage(up.fileId).catch(logFailure('Could not clean up the new post image'));
+    throw err;
+  }
+
+  // The old file is no longer used, so remove it from ImageKit
+  if (imageChanged && post.image_file_id) {
+    deleteImage(post.image_file_id).catch(logFailure('Could not delete the old post image'));
+  }
+  return getPost(userId, postId);
+}
+
 export async function deletePost(userId, postId) {
   const [rows] = await pool.query('SELECT user_id, image_file_id FROM posts WHERE post_id = ?', [postId]);
   if (!rows.length) throw new AppError('Post not found', 404);
@@ -133,6 +187,7 @@ const commentDto = (r, viewerId, postOwnerId) => ({
   id: r.comment_id,
   content: r.content,
   createdAt: r.created_at,
+  editedAt: r.edited_at ?? null,
   replyToName: r.reply_to_name ?? null,
   isOwn: r.user_id === viewerId,
   canDelete: r.user_id === viewerId || postOwnerId === viewerId,
@@ -140,7 +195,7 @@ const commentDto = (r, viewerId, postOwnerId) => ({
 });
 
 const COMMENT_SQL = `
-  SELECT c.comment_id, c.post_id, c.parent_id, c.user_id, c.content, c.created_at,
+  SELECT c.comment_id, c.post_id, c.parent_id, c.user_id, c.content, c.created_at, c.edited_at,
          u.name, u.avatar_path, ru.name AS reply_to_name
   FROM comments c
   JOIN users u ON u.user_id = c.user_id
@@ -222,6 +277,23 @@ export async function addComment(userId, postId, { content, parentId }) {
   return commentDto(rows[0], userId, ownerId);
 }
 
+// Only the author can edit a comment, and only while it is visible
+export async function editComment(userId, commentId, content) {
+  const [rows] = await pool.query(
+    `SELECT c.user_id, c.content, c.status, p.user_id AS owner_id, p.status AS post_status
+     FROM comments c JOIN posts p ON p.post_id = c.post_id WHERE c.comment_id = ?`, [commentId]);
+  if (!rows.length || rows[0].status !== 'visible' || rows[0].post_status !== 'visible') {
+    throw new AppError('Comment not found', 404);
+  }
+  if (rows[0].user_id !== userId) throw new AppError('You can only edit your own comments', 403);
+
+  if (content !== rows[0].content) {
+    await pool.query('UPDATE comments SET content = ?, edited_at = NOW() WHERE comment_id = ?', [content, commentId]);
+  }
+  const [out] = await pool.query(`${COMMENT_SQL} WHERE c.comment_id = ?`, [commentId]);
+  return commentDto(out[0], userId, rows[0].owner_id);
+}
+
 // The author of a comment, or the owner of the post, can delete it (replies go with it)
 export async function deleteComment(userId, commentId) {
   const [rows] = await pool.query(
@@ -245,7 +317,7 @@ export async function adminListPosts({ status = 'all', page: pageParam = 1, limi
 
   const [rows] = await pool.query(
     `SELECT p.post_id, p.user_id, p.content, p.image_path, p.status, p.hidden_reason, p.created_at,
-            u.name, u.email, (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.post_id) AS comment_count
+            u.name, u.email, u.avatar_path, (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.post_id) AS comment_count
      FROM posts p JOIN users u ON u.user_id = p.user_id
      ${where} ORDER BY p.post_id DESC LIMIT ? OFFSET ?`,
     [...params, l, (p - 1) * l]
@@ -260,7 +332,7 @@ export async function adminListPosts({ status = 'all', page: pageParam = 1, limi
       hiddenReason: r.hidden_reason,
       createdAt: r.created_at,
       commentCount: Number(r.comment_count),
-      author: { id: r.user_id, name: r.name, email: r.email },
+      author: { id: r.user_id, name: r.name, email: r.email, avatarUrl: publicUrl(r.avatar_path, 96) },
     })),
     page: p, limit: l, total: Number(count[0].n),
   };

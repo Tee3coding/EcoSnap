@@ -7,6 +7,7 @@ import 'package:ecosnap/features/community/follow_button.dart';
 import 'package:ecosnap/features/community/follow_list_screen.dart';
 import 'package:ecosnap/features/community/post_card.dart';
 import 'package:ecosnap/features/community/post_detail_screen.dart';
+import 'package:ecosnap/features/community/edit_post_dialog.dart';
 import 'package:ecosnap/shared/widgets/user_avatar.dart';
 
 // An Instagram-style profile: picture, counts (posts, followers, following), and posts.
@@ -137,6 +138,15 @@ class _ProfileViewState extends State<ProfileView> {
   Future<void> _openPost(int id) async {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => PostDetailScreen(postId: id)));
     if (mounted) _load(spinner: false);
+  }
+
+  Future<void> _editPost(Map<String, dynamic> post) async {
+    final updated = await editPost(context, _api, post);
+    if (updated == null || !mounted) return;
+    setState(() {
+      final i = _posts.indexWhere((p) => p['id'] == post['id']);
+      if (i >= 0) _posts[i] = updated;
+    });
   }
 
   Future<void> _deletePost(Map<String, dynamic> post) async {
@@ -306,6 +316,7 @@ class _ProfileViewState extends State<ProfileView> {
                 post: post,
                 onOpen: () => _openPost((post['id'] as num).toInt()),
                 onDelete: widget.own ? () => _deletePost(post) : null,
+                onEdit: widget.own ? () => _editPost(post) : null,
               ),
           if (_hasMore)
             Padding(

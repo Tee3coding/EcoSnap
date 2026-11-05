@@ -30,6 +30,16 @@ router.post('/posts', communityLimiter, uploadPhoto, asyncHandler(async (req, re
 router.get('/posts/:id', asyncHandler(async (req, res) =>
   res.json({ post: await community.getPost(req.user.id, idParam(req)) })));
 
+// Multipart (text "content", optional "photo" file, optional "removeImage"=true) or plain JSON
+router.patch('/posts/:id', communityLimiter, uploadPhoto, asyncHandler(async (req, res) => {
+  const body = req.body ?? {};
+  if (body.content !== undefined && typeof body.content !== 'string') throw new AppError('Invalid content', 400);
+  const removeImage = body.removeImage === true || body.removeImage === 'true';
+  res.json({
+    post: await community.editPost(req.user.id, idParam(req), { content: body.content, file: req.file, removeImage }),
+  });
+}));
+
 router.delete('/posts/:id', communityLimiter, asyncHandler(async (req, res) =>
   res.json(await community.deletePost(req.user.id, idParam(req)))));
 
@@ -44,6 +54,11 @@ router.get('/posts/:id/comments', asyncHandler(async (req, res) =>
 
 router.post('/posts/:id/comments', communityLimiter, validate(commentSchema), asyncHandler(async (req, res) =>
   res.status(201).json({ comment: await community.addComment(req.user.id, idParam(req), req.body) })));
+
+router.patch('/comments/:id', communityLimiter,
+  validate(z.object({ content: z.string().trim().min(1, 'Write a comment first').max(1000) })),
+  asyncHandler(async (req, res) =>
+    res.json({ comment: await community.editComment(req.user.id, idParam(req), req.body.content) })));
 
 router.delete('/comments/:id', communityLimiter, asyncHandler(async (req, res) =>
   res.json(await community.deleteComment(req.user.id, idParam(req)))));

@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
+import 'package:ecosnap/features/community/edit_post_dialog.dart';
 import 'package:ecosnap/features/community/post_card.dart';
 import 'package:ecosnap/features/community/user_profile_screen.dart';
 import 'package:ecosnap/shared/utils/format.dart';
+import 'package:ecosnap/shared/widgets/edit_text_dialog.dart';
 import 'package:ecosnap/shared/widgets/user_avatar.dart';
 
 class PostDetailScreen extends StatefulWidget {
@@ -137,6 +139,24 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     }
   }
 
+  Future<void> _editPost() async {
+    final updated = await editPost(context, _api, _post!);
+    if (updated == null || !mounted) return;
+    setState(() {
+      _post = updated;
+    });
+  }
+
+  Future<void> _editComment(Map<String, dynamic> comment) async {
+    final updated = await editText(context, _api,
+        title: 'Edit comment',
+        initial: '${comment['content']}',
+        path: '/community/comments/${comment['id']}',
+        resultKey: 'comment');
+    if (updated == null || !mounted) return;
+    await _load(spinner: false);
+  }
+
   Future<void> _deletePost() async {
     if (!await _confirm('Delete this post?', 'Delete')) return;
     final messenger = ScaffoldMessenger.of(context);
@@ -183,12 +203,24 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                   children: [
                     Text(timeAgo(c['createdAt'] as String?),
                         style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                    if (c['editedAt'] != null) ...[
+                      const SizedBox(width: 6),
+                      const Text('(edited)', style: TextStyle(fontSize: 10, color: Colors.grey)),
+                    ],
                     const SizedBox(width: 16),
                     InkWell(
                       onTap: () => _startReply(c),
                       child: const Text('Reply',
                           style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey)),
                     ),
+                    if (c['isOwn'] == true) ...[
+                      const SizedBox(width: 16),
+                      InkWell(
+                        onTap: () => _editComment(c),
+                        child: const Text('Edit',
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey)),
+                      ),
+                    ],
                     if (c['canDelete'] == true) ...[
                       const SizedBox(width: 16),
                       InkWell(
@@ -303,6 +335,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                   post: post,
                   onAuthorTap: () => _openProfile((author['id'] as num).toInt()),
                   onDelete: isOwn ? _deletePost : null,
+                  onEdit: isOwn ? _editPost : null,
                 ),
                 const SizedBox(height: 8),
                 Text('Comments', style: Theme.of(context).textTheme.titleMedium),

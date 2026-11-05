@@ -297,6 +297,7 @@ CREATE TABLE posts (
   hidden_reason VARCHAR(255)  NULL,
   created_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at    DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  edited_at     DATETIME      NULL,                   -- set when the author edits the post
   PRIMARY KEY (post_id),
   KEY idx_post_user (user_id, post_id),
   KEY idx_post_status (status, post_id),
@@ -316,6 +317,7 @@ CREATE TABLE comments (
   status           ENUM('visible','hidden') NOT NULL DEFAULT 'visible',   -- hidden = moderated by an admin
   hidden_reason    VARCHAR(255) NULL,
   created_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  edited_at        DATETIME NULL,                     -- set when the author edits the comment
   PRIMARY KEY (comment_id),
   KEY idx_comment_post (post_id, comment_id),
   KEY idx_comment_parent (parent_id),

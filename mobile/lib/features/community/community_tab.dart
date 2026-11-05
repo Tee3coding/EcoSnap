@@ -6,6 +6,7 @@ import 'package:ecosnap/features/community/post_card.dart';
 import 'package:ecosnap/features/community/post_detail_screen.dart';
 import 'package:ecosnap/features/community/user_profile_screen.dart';
 import 'package:ecosnap/features/community/user_search_screen.dart';
+import 'package:ecosnap/features/community/edit_post_dialog.dart';
 
 class CommunityTab extends StatefulWidget {
   final int reloadToken;
@@ -103,6 +104,15 @@ class _CommunityTabState extends State<CommunityTab> {
   Future<void> _openSearch() async {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UserSearchScreen()));
     if (mounted) _loadFirst(spinner: false);
+  }
+
+  Future<void> _edit(Map<String, dynamic> post) async {
+    final updated = await editPost(context, _api, post);
+    if (updated == null || !mounted) return;
+    setState(() {
+      final i = _items.indexWhere((p) => p['id'] == post['id']);
+      if (i >= 0) _items[i] = updated;
+    });
   }
 
   Future<void> _delete(Map<String, dynamic> post) async {
@@ -216,6 +226,7 @@ class _CommunityTabState extends State<CommunityTab> {
                   onOpen: () => _openPost((post['id'] as num).toInt()),
                   onAuthorTap: () => _openProfile(authorId),
                   onDelete: authorId == me ? () => _delete(post) : null,
+                  onEdit: authorId == me ? () => _edit(post) : null,
                 );
               },
             ),

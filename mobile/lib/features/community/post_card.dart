@@ -7,8 +7,9 @@ class PostCard extends StatelessWidget {
   final VoidCallback? onOpen; // when null, the comment count is shown as plain text
   final VoidCallback? onAuthorTap;
   final VoidCallback? onDelete; // only given for the author's own posts
+  final VoidCallback? onEdit; // only given for the author's own posts
 
-  const PostCard({super.key, required this.post, this.onOpen, this.onAuthorTap, this.onDelete});
+  const PostCard({super.key, required this.post, this.onOpen, this.onAuthorTap, this.onDelete, this.onEdit});
 
   @override
   Widget build(BuildContext context) {
@@ -40,19 +41,27 @@ class PostCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(name, style: const TextStyle(fontWeight: FontWeight.bold)),
-                        Text(timeAgo(post['createdAt'] as String?),
-                            style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                        Text.rich(TextSpan(
+                          style: const TextStyle(fontSize: 12, color: Colors.grey),
+                          children: [
+                            TextSpan(text: timeAgo(post['createdAt'] as String?)),
+                            if (post['editedAt'] != null)
+                              const TextSpan(text: '  (edited)', style: TextStyle(fontSize: 10)),
+                          ],
+                        )),
                       ],
                     ),
                   ),
                 ),
-                if (onDelete != null)
+                if (onDelete != null || onEdit != null)
                   PopupMenuButton<String>(
                     onSelected: (v) {
-                      if (v == 'delete') onDelete!();
+                      if (v == 'delete') onDelete?.call();
+                      if (v == 'edit') onEdit?.call();
                     },
-                    itemBuilder: (_) => const [
-                      PopupMenuItem(value: 'delete', child: Text('Delete post')),
+                    itemBuilder: (_) => [
+                      if (onEdit != null) const PopupMenuItem(value: 'edit', child: Text('Edit post')),
+                      if (onDelete != null) const PopupMenuItem(value: 'delete', child: Text('Delete post')),
                     ],
                   ),
               ],
