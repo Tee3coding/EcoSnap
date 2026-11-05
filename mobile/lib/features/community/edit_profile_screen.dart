@@ -27,6 +27,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   final _bio = TextEditingController();
   final _location = TextEditingController();
   final _age = TextEditingController();
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  String _originalEmail = '';
   String? _gender;
   String? _avatarUrl;
   bool _loading = true;
@@ -48,6 +51,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _bio.dispose();
     _location.dispose();
     _age.dispose();
+    _email.dispose();
+    _password.dispose();
     super.dispose();
   }
 
@@ -56,6 +61,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     _bio.text = p['bio'] as String? ?? '';
     _location.text = p['location'] as String? ?? '';
     _age.text = p['age'] == null ? '' : '${p['age']}';
+    _email.text = p['email'] as String? ?? '';
+    _originalEmail = _email.text;
     _gender = p['gender'] as String?;
     _avatarUrl = p['avatarUrl'] as String?;
   }
@@ -135,12 +142,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       final bio = _bio.text.trim();
       final location = _location.text.trim();
       final ageText = _age.text.trim();
+      final newEmail = _email.text.trim().toLowerCase();
+      final emailChanged = newEmail != _originalEmail.toLowerCase();
       await _api.patch('/me/profile', {
         'name': _name.text.trim(),
         'bio': bio.isEmpty ? null : bio,
         'location': location.isEmpty ? null : location,
         'gender': _gender,
         'age': ageText.isEmpty ? null : int.parse(ageText),
+        if (emailChanged) 'email': newEmail,
+        if (emailChanged) 'currentPassword': _password.text,
       });
       navigator.pop(true);
     } on ApiException catch (e) {
@@ -208,6 +219,34 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         decoration: const InputDecoration(labelText: 'Name', border: OutlineInputBorder()),
                         validator: (v) => (v == null || v.trim().length < 2) ? 'Enter your name' : null,
                       ),
+                      const SizedBox(height: 16),
+                      TextFormField(
+                        controller: _email,
+                        keyboardType: TextInputType.emailAddress,
+                        onChanged: (_) => setState(() {}),
+                        decoration: const InputDecoration(
+                          labelText: 'Email (only you can see this)',
+                          prefixIcon: Icon(Icons.email_outlined),
+                          border: OutlineInputBorder(),
+                        ),
+                        validator: (v) {
+                          final t = (v ?? '').trim();
+                          return (t.isEmpty || !t.contains('@') || !t.contains('.')) ? 'Enter a valid email' : null;
+                        },
+                      ),
+                      if (_email.text.trim().toLowerCase() != _originalEmail.toLowerCase()) ...[
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          controller: _password,
+                          obscureText: true,
+                          decoration: const InputDecoration(
+                            labelText: 'Current password (needed to change your email)',
+                            prefixIcon: Icon(Icons.lock_outline),
+                            border: OutlineInputBorder(),
+                          ),
+                          validator: (v) => (v == null || v.isEmpty) ? 'Enter your current password' : null,
+                        ),
+                      ],
                       const SizedBox(height: 16),
                       TextFormField(
                         controller: _bio,

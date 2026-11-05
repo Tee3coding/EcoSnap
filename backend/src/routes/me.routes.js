@@ -26,6 +26,8 @@ const profileSchema = z.object({
   location: z.string().trim().max(100).nullable().optional(),
   gender: z.enum(['male', 'female', 'other', 'prefer_not_to_say']).nullable().optional(),
   age: z.coerce.number().int().min(13, 'You must be at least 13').max(120).nullable().optional(),
+  email: z.string().trim().toLowerCase().email('Enter a valid email').max(255).optional(),
+  currentPassword: z.string().min(1).max(72).optional(),
 }).refine((o) => Object.keys(o).length > 0, { message: 'Nothing to update' });
 
 router.patch('/profile', communityLimiter, validate(profileSchema), asyncHandler(async (req, res) =>

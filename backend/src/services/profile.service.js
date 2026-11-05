@@ -1,3 +1,4 @@
+import bcrypt from 'bcryptjs';
 import { pool } from '../config/db.js';
 import { AppError } from '../utils/error.js';
 import { toAvatar } from '../utils/imageProcessor.js';
@@ -17,7 +18,7 @@ export const toUserRow = (r, viewerId) => ({
 
 export async function getProfile(viewerId, userId) {
   const [rows] = await pool.query(
-    `SELECT u.user_id, u.name, u.avatar_path, u.bio, u.location, u.gender, u.age, u.created_at,
+    `SELECT u.user_id, u.name, u.email, u.avatar_path, u.bio, u.location, u.gender, u.age, u.created_at,
             (SELECT COUNT(*) FROM follows WHERE following_id = u.user_id) AS followers,
             (SELECT COUNT(*) FROM follows WHERE follower_id = u.user_id) AS following,
             (SELECT COUNT(*) FROM posts WHERE user_id = u.user_id AND status = 'visible') AS posts,
@@ -42,23 +43,44 @@ export async function getProfile(viewerId, userId) {
     isFollowing: Boolean(r.is_following),
     followsYou: Boolean(r.follows_you),
     joinedAt: r.created_at,
-    // Private details: only the owner sees gender and age
-    ...(isMe ? { gender: r.gender, age: r.age } : {}),
+    // Private details: only the owner sees email, gender and age
+    ...(isMe ? { email: r.email, gender: r.gender, age: r.age } : {}),
   };
 }
 
 export async function updateProfile(userId, changes) {
+  const { email, currentPassword, ...rest } = changes;
   const columns = { name: 'name', bio: 'bio', location: 'location', gender: 'gender', age: 'age' };
   const fields = [];
   const params = [];
   for (const [key, column] of Object.entries(columns)) {
-    if (changes[key] !== undefined) {
+    if (rest[key] !== undefined) {
       fields.push(`${column} = ?`);
-      params.push(changes[key] === '' ? null : changes[key]);
+      params.push(rest[key] === '' ? null : rest[key]);
     }
   }
-  if (!fields.length) throw new AppError('Nothing to update', 400);
-  await pool.query(`UPDATE users SET ${fields.join(', ')} WHERE user_id = ?`, [...params, userId]);
+
+  // Changing the email is a sensitive change, so the current password is required
+  if (email !== undefined) {
+    const [rows] = await pool.query('SELECT email, password_hash FROM users WHERE user_id = ?', [userId]);
+    if (!rows.length) throw new AppError('Profile not found', 404);
+    if (email.toLowerCase() !== rows[0].email.toLowerCase()) {
+      if (!currentPassword) throw new AppError('Enter your current password to change your email', 400);
+      const ok = await bcrypt.compare(currentPassword, rows[0].password_hash);
+      if (!ok) throw new AppError('Your current password is not correct', 403);
+      fields.push('email = ?');
+      params.push(email.toLowerCase());
+    }
+  }
+
+  if (!fields.length) return getProfile(userId, userId); // nothing actually changed
+
+  try {
+    await pool.query(`UPDATE users SET ${fields.join(', ')} WHERE user_id = ?`, [...params, userId]);
+  } catch (err) {
+    if (err.code === 'ER_DUP_ENTRY') throw new AppError('This email is already used by another account', 409);
+    throw err;
+  }
   return getProfile(userId, userId);
 }
 
