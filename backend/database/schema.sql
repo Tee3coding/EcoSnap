@@ -258,6 +258,17 @@ CREATE TABLE app_settings (
   PRIMARY KEY (setting_key)
 ) ENGINE=InnoDB;
 
+-- motivation_messages  (editable motivational lines; the backend also creates this table on first use)
+CREATE TABLE IF NOT EXISTS motivation_messages (
+  message_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  kind       VARCHAR(30)  NOT NULL,
+  message    VARCHAR(255) NOT NULL,
+  is_active  TINYINT(1)   NOT NULL DEFAULT 1,
+  created_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (message_id),
+  KEY idx_motivation_kind (kind, is_active)
+) ENGINE=InnoDB;
+
 -- ---------------------------------------------------------------------
 -- 13. refresh_tokens  (optional: session renewal; not used yet)
 -- ---------------------------------------------------------------------

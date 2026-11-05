@@ -1,5 +1,8 @@
 import { pool } from '../config/db.js';
 import { messaging } from '../config/firebase.js';
+import { randomMessage } from './motivation.service.js';
+
+const MOTIVATED_TYPES = new Set(['points_earned', 'review_result', 'redemption']);
 
 export const prettyCategory = (c) =>
   !c ? 'item' : c === 'ewaste' ? 'E-waste' : c.charAt(0).toUpperCase() + c.slice(1);
@@ -35,9 +38,14 @@ export async function notifyMany(userIds, { type, title, body, related = null, d
   const ids = [...new Set(userIds)].filter(Boolean);
   if (!ids.length) return;
 
+  // Approvals, rejections and redemptions end with a short encouraging line
+  const motivation = MOTIVATED_TYPES.has(type) ? await randomMessage(type) : null;
+  const sentence = /[.!?]$/.test(body.trim()) ? body.trim() : `${body.trim()}.`; // keep the two sentences apart
+  const fullBody = motivation ? `${sentence} ${motivation}` : body;
+
   try {
     const rows = ids.map((id) => [
-      id, type, title.slice(0, 120), body.slice(0, 500),
+      id, type, title.slice(0, 120), fullBody.slice(0, 500),
       related ? related.type : null, related ? related.id : null,
     ]);
     await pool.query(
@@ -57,7 +65,7 @@ export async function notifyMany(userIds, { type, title, body, related = null, d
       ...data,
     };
     const strings = Object.fromEntries(Object.entries(payload).map(([k, v]) => [k, String(v)]));
-    await sendToTokens(devices.map((d) => d.fcm_token), title, body, strings);
+    await sendToTokens(devices.map((d) => d.fcm_token), title, fullBody.slice(0, 500), strings);
   } catch (err) {
     console.error('Push failed:', err.message);
   }

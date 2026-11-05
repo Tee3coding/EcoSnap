@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:ecosnap/core/theme/appearance_widgets.dart';
 import 'package:ecosnap/features/admin/analytics/admin_analytics_page.dart';
 import 'package:ecosnap/features/admin/community/admin_community_page.dart';
 import 'package:ecosnap/features/admin/dashboard/dashboard_page.dart';
+import 'package:ecosnap/features/admin/motivation/admin_motivation_page.dart';
 import 'package:ecosnap/features/admin/review/review_page.dart';
 import 'package:ecosnap/features/admin/rewards_management/admin_rewards_page.dart';
 import 'package:ecosnap/features/admin/users/admin_users_page.dart';
@@ -18,7 +20,7 @@ class AdminDashboardScreen extends StatefulWidget {
 class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   int _index = 0;
 
-  static const _titles = ['Dashboard', 'Reviews', 'Rewards', 'Users', 'Community', 'Analytics'];
+  static const _titles = ['Dashboard', 'Reviews', 'Rewards', 'Users', 'Community', 'Analytics', 'Messages'];
   static const _icons = [
     Icons.dashboard_outlined,
     Icons.fact_check_outlined,
@@ -26,6 +28,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     Icons.people_outline,
     Icons.forum_outlined,
     Icons.bar_chart_outlined,
+    Icons.campaign_outlined,
   ];
 
   Widget _page() {
@@ -40,8 +43,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         return const AdminUsersPage();
       case 4:
         return const AdminCommunityPage();
-      default:
+      case 5:
         return const AdminAnalyticsPage();
+      default:
+        return const AdminMotivationPage();
     }
   }
 
@@ -54,6 +59,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         appBar: AppBar(
           title: const Text('EcoSnap Admin'),
           actions: [
+            const ThemeMenuButton(),
             if (wide)
               Center(
                 child: Padding(
