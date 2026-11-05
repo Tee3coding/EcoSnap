@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
+import 'package:ecosnap/features/admin/motivation/announcement_card.dart';
+import 'package:ecosnap/features/admin/motivation/tips_card.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 
 // Lets an admin edit the motivational lines added to notifications and the daily reminder.
@@ -141,6 +143,8 @@ class _AdminMotivationPageState extends State<AdminMotivationPage> {
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
+        const AnnouncementCard(),
+        const TipsCard(),
         Row(
           children: [
             Text('Motivational messages', style: Theme.of(context).textTheme.headlineSmall),

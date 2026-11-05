@@ -4,6 +4,17 @@ import { randomMessage } from './motivation.service.js';
 
 const MOTIVATED_TYPES = new Set(['points_earned', 'review_result', 'redemption']);
 
+// Optional notifications a resident can switch off. Everything else (points, rejections,
+// redemptions, warnings) is always sent.
+const PREF_BY_TYPE = {
+  tip: 'reminders',
+  new_follower: 'community',
+  new_post: 'community',
+  post_comment: 'community',
+  comment_reply: 'community',
+};
+export const PREF_KEYS = ['reminders', 'community', 'announcements'];
+
 export const prettyCategory = (c) =>
   !c ? 'item' : c === 'ewaste' ? 'E-waste' : c.charAt(0).toUpperCase() + c.slice(1);
 
@@ -34,9 +45,26 @@ async function sendToTokens(tokens, title, body, data) {
 // Saves the notification for each user (the in-app list) and sends one push batch.
 // `related` ({ type: 'post' | 'user', id }) says what to open when it is tapped.
 // It never throws, so a notification problem can never break the real action.
-export async function notifyMany(userIds, { type, title, body, related = null, data = {} }) {
-  const ids = [...new Set(userIds)].filter(Boolean);
+export async function notifyMany(userIds, { type, title, body, related = null, data = {}, pref = null }) {
+  let ids = [...new Set(userIds)].filter(Boolean);
   if (!ids.length) return;
+
+  // Leave out the people who switched this kind of notification off
+  const prefKey = pref ?? PREF_BY_TYPE[type];
+  if (prefKey && PREF_KEYS.includes(prefKey)) {
+    try {
+      const [off] = await pool.query(
+        `SELECT user_id FROM user_notification_prefs WHERE user_id IN (?) AND \`${prefKey}\` = 0`, [ids]);
+      const skip = new Set(off.map((r) => r.user_id));
+      ids = ids.filter((id) => !skip.has(id));
+    } catch (err) {
+      console.error('Could not read notification preferences:', err.message);
+    }
+    if (!ids.length) return;
+  }
+
+  // What the app opens when this is tapped: a post or user, or a screen name (history, vouchers, ...)
+  const target = related ?? (data.screen && data.screen !== 'post' ? { type: data.screen, id: null } : null);
 
   // Approvals, rejections and redemptions end with a short encouraging line
   const motivation = MOTIVATED_TYPES.has(type) ? await randomMessage(type) : null;
@@ -46,7 +74,7 @@ export async function notifyMany(userIds, { type, title, body, related = null, d
   try {
     const rows = ids.map((id) => [
       id, type, title.slice(0, 120), fullBody.slice(0, 500),
-      related ? related.type : null, related ? related.id : null,
+      target ? target.type : null, target ? target.id : null,
     ]);
     await pool.query(
       'INSERT INTO notifications (user_id, type, title, body, related_type, related_id) VALUES ?',
@@ -61,7 +89,7 @@ export async function notifyMany(userIds, { type, title, body, related = null, d
     const [devices] = await pool.query('SELECT fcm_token FROM device_tokens WHERE user_id IN (?)', [ids]);
     const payload = {
       type,
-      ...(related ? { relatedType: related.type, relatedId: related.id } : {}),
+      ...(target ? { relatedType: target.type, relatedId: target.id ?? '' } : {}),
       ...data,
     };
     const strings = Object.fromEntries(Object.entries(payload).map(([k, v]) => [k, String(v)]));
@@ -114,4 +142,28 @@ export async function registerDevice(userId, token, platform) {
 
 export async function removeDevice(userId, token) {
   await pool.query('DELETE FROM device_tokens WHERE fcm_token = ? AND user_id = ?', [token, userId]);
+}
+
+// ---------- Preferences ----------
+export async function getPreferences(userId) {
+  const [rows] = await pool.query(
+    'SELECT reminders, community, announcements FROM user_notification_prefs WHERE user_id = ?', [userId]);
+  const r = rows[0];
+  return {
+    reminders: r ? Boolean(r.reminders) : true,
+    community: r ? Boolean(r.community) : true,
+    announcements: r ? Boolean(r.announcements) : true,
+  };
+}
+
+export async function updatePreferences(userId, changes) {
+  const next = await getPreferences(userId);
+  for (const key of PREF_KEYS) if (typeof changes[key] === 'boolean') next[key] = changes[key];
+  await pool.query(
+    `INSERT INTO user_notification_prefs (user_id, reminders, community, announcements) VALUES (?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE reminders = VALUES(reminders), community = VALUES(community),
+                             announcements = VALUES(announcements)`,
+    [userId, next.reminders ? 1 : 0, next.community ? 1 : 0, next.announcements ? 1 : 0]
+  );
+  return next;
 }

@@ -54,6 +54,19 @@ router.post('/notifications/:id/read', asyncHandler(async (req, res) => {
   res.json({ ok: true });
 }));
 
+// ---------- Notification preferences ----------
+const prefsSchema = z.object({
+  reminders: z.boolean().optional(),
+  community: z.boolean().optional(),
+  announcements: z.boolean().optional(),
+}).refine((o) => Object.keys(o).length > 0, { message: 'Nothing to update' });
+
+router.get('/notification-preferences', asyncHandler(async (req, res) =>
+  res.json({ preferences: await notifications.getPreferences(req.user.id) })));
+
+router.patch('/notification-preferences', validate(prefsSchema), asyncHandler(async (req, res) =>
+  res.json({ preferences: await notifications.updatePreferences(req.user.id, req.body) })));
+
 // ---------- Push device tokens ----------
 const tokenSchema = z.object({
   token: z.string().trim().min(20).max(512),
