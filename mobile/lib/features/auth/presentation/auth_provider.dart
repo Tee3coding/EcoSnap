@@ -7,8 +7,11 @@ import 'package:ecosnap/features/notifications/push_service.dart';
 enum AuthStatus { checking, signedOut, signedIn }
 
 class AuthProvider extends ChangeNotifier {
-  final ApiClient api = ApiClient();
+  final ApiClient api;
   final TokenStorage _storage = TokenStorage();
+
+  // The design preview (tool/design_preview) passes a fake client; the real app uses the default
+  AuthProvider({ApiClient? api}) : api = api ?? ApiClient();
 
   AuthStatus status = AuthStatus.checking;
   AppUser? user;
