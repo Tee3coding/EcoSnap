@@ -5,6 +5,7 @@ import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/features/community/user_profile_screen.dart';
 import 'package:ecosnap/features/community/user_row_tile.dart';
+import 'package:ecosnap/shared/widgets/ui.dart';
 
 // Find residents by name and follow them. With nothing typed it shows newer residents.
 class UserSearchScreen extends StatefulWidget {
@@ -79,26 +80,16 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
               decoration: const InputDecoration(
                 hintText: 'Search by name',
                 prefixIcon: Icon(Icons.search),
-                border: OutlineInputBorder(),
               ),
             ),
           ),
           Expanded(
             child: _loading
-                ? const Center(child: CircularProgressIndicator())
+                ? const SkeletonList(rowHeight: 64)
                 : _error != null
-                    ? Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(_error!),
-                            const SizedBox(height: 8),
-                            FilledButton(onPressed: _search, child: const Text('Retry')),
-                          ],
-                        ),
-                      )
+                    ? ErrorState(_error!, onRetry: _search)
                     : _items.isEmpty
-                        ? Center(child: Text(typed ? 'No one found' : 'No other residents yet'))
+                        ? EmptyState(icon: Icons.person_search, title: typed ? 'No one found' : 'No other residents yet', hint: typed ? 'Try a different name.' : null)
                         : ListView.builder(
                             itemCount: _items.length,
                             itemBuilder: (context, i) {

@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/features/community/user_profile_screen.dart';
 import 'package:ecosnap/features/community/user_row_tile.dart';
+import 'package:ecosnap/shared/widgets/ui.dart';
 
 // Followers or following of a resident. Each row has Follow / Follow back / Following.
 class FollowListScreen extends StatefulWidget {
@@ -48,30 +49,15 @@ class _FollowListScreenState extends State<FollowListScreen> {
         child: FutureBuilder<Map<String, dynamic>>(
           future: _future,
           builder: (context, snap) {
-            if (snap.connectionState != ConnectionState.done) {
-              return ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                children: const [SizedBox(height: 160), Center(child: CircularProgressIndicator())],
-              );
-            }
-            if (snap.hasError) {
-              return ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                children: [
-                  const SizedBox(height: 120),
-                  Center(child: Text('${snap.error}')),
-                  const SizedBox(height: 8),
-                  Center(child: FilledButton(onPressed: _reload, child: const Text('Retry'))),
-                ],
-              );
-            }
+            if (snap.connectionState != ConnectionState.done) return const SkeletonList(rowHeight: 64);
+            if (snap.hasError) return ErrorState('${snap.error}', onRetry: _reload);
             final items = (snap.data!['items'] as List).cast<Map<String, dynamic>>();
             if (items.isEmpty) {
               return ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 children: [
-                  const SizedBox(height: 120),
-                  Center(child: Text(widget.mode == 'followers' ? 'No followers yet' : 'Not following anyone yet')),
+                  const SizedBox(height: 60),
+                  EmptyState(icon: Icons.people_outline, title: widget.mode == 'followers' ? 'No followers yet' : 'Not following anyone yet'),
                 ],
               );
             }

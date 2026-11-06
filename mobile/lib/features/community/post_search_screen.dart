@@ -5,6 +5,7 @@ import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/features/community/post_card.dart';
 import 'package:ecosnap/features/community/post_detail_screen.dart';
 import 'package:ecosnap/features/community/user_profile_screen.dart';
+import 'package:ecosnap/shared/widgets/ui.dart';
 
 // Search post text, including #hashtags. Opened from the search icon or by tapping a hashtag.
 class PostSearchScreen extends StatefulWidget {
@@ -87,10 +88,10 @@ class _PostSearchScreenState extends State<PostSearchScreen> {
   }
 
   Widget _body() {
-    if (!_searched) return const Center(child: Text('Type a word or a #hashtag'));
-    if (_items.isEmpty && _loading) return const Center(child: CircularProgressIndicator());
-    if (_error != null && _items.isEmpty) return Center(child: Text(_error!));
-    if (_items.isEmpty) return Center(child: Text('No posts found for "$_term"'));
+    if (!_searched) return const EmptyState(icon: Icons.tag, title: 'Search posts', hint: 'Type a word or a #hashtag.');
+    if (_items.isEmpty && _loading) return const SkeletonList(rowHeight: 120);
+    if (_error != null && _items.isEmpty) return ErrorState(_error!, onRetry: _search);
+    if (_items.isEmpty) return EmptyState(icon: Icons.search_off, title: 'No posts found', hint: 'Nothing matches "$_term".');
     return ListView.builder(
       padding: const EdgeInsets.all(16),
       itemCount: _items.length + (_hasMore ? 1 : 0),

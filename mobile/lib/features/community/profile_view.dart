@@ -8,7 +8,9 @@ import 'package:ecosnap/features/community/follow_list_screen.dart';
 import 'package:ecosnap/features/community/post_card.dart';
 import 'package:ecosnap/features/community/post_detail_screen.dart';
 import 'package:ecosnap/features/community/edit_post_dialog.dart';
+import 'package:ecosnap/shared/widgets/ui.dart';
 import 'package:ecosnap/shared/widgets/user_avatar.dart';
+import 'package:ecosnap/core/theme/app_theme.dart';
 
 // An Instagram-style profile: picture, counts (posts, followers, following), and posts.
 // Used for the Profile tab (own: true) and for other residents' profiles.
@@ -207,67 +209,90 @@ class _ProfileViewState extends State<ProfileView> {
       if (gender != null) _genderLabels[gender] ?? gender,
     ];
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          children: [
-            UserAvatar(url: p['avatarUrl'] as String?, name: name, radius: 44),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Row(
-                children: [
-                  _stat('Posts', (p['postsCount'] as num).toInt()),
-                  _stat('Followers', (p['followersCount'] as num).toInt(), onTap: () => _openList('followers')),
-                  _stat('Following', (p['followingCount'] as num).toInt(), onTap: () => _openList('following')),
-                ],
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        Text(name, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-        if (bio.isNotEmpty) ...[
-          const SizedBox(height: 4),
-          Text(bio),
-        ],
-        if (location.isNotEmpty) ...[
-          const SizedBox(height: 4),
-          Row(
+    final c = context.colors;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Stack(
+            clipBehavior: Clip.none,
             children: [
-              const Icon(Icons.location_on_outlined, size: 16, color: Colors.grey),
-              const SizedBox(width: 4),
-              Text(location, style: const TextStyle(color: Colors.grey)),
+              Container(
+                height: 84,
+                decoration: BoxDecoration(gradient: LinearGradient(colors: [c.heroStart, c.heroEnd], begin: Alignment.topLeft, end: Alignment.bottomRight)),
+              ),
+              Positioned(
+                left: 20,
+                top: 40,
+                child: Container(
+                  padding: const EdgeInsets.all(4),
+                  decoration: BoxDecoration(color: context.scheme.surface, shape: BoxShape.circle),
+                  child: UserAvatar(url: p['avatarUrl'] as String?, name: name, radius: 40),
+                ),
+              ),
             ],
           ),
-        ],
-        if (isMe && privateBits.isNotEmpty) ...[
-          const SizedBox(height: 4),
-          Text('Only you can see: ${privateBits.join(', ')}', style: const TextStyle(color: Colors.grey, fontSize: 12)),
-        ],
-        const SizedBox(height: 12),
-        SizedBox(
-          width: double.infinity,
-          child: isMe
-              ? (widget.own
-                  ? OutlinedButton.icon(
-                      onPressed: _edit,
-                      icon: const Icon(Icons.edit_outlined),
-                      label: const Text('Edit profile'),
-                    )
-                  : const SizedBox.shrink())
-              : FollowButton(
-                  userId: (p['id'] as num).toInt(),
-                  name: name,
-                  isFollowing: p['isFollowing'] == true,
-                  followsYou: p['followsYou'] == true,
-                  onChanged: (data) => setState(() {
-                    p['isFollowing'] = data['isFollowing'];
-                    p['followersCount'] = data['followersCount'];
-                  }),
+          const SizedBox(height: 52),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(name, style: Theme.of(context).textTheme.titleLarge),
+                if (bio.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(bio),
+                ],
+                if (location.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Icon(Icons.location_on_outlined, size: 16, color: c.muted),
+                      const SizedBox(width: 4),
+                      Text(location, style: TextStyle(color: c.muted)),
+                    ],
+                  ),
+                ],
+                if (isMe && privateBits.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text('Only you can see: ${privateBits.join(', ')}', style: TextStyle(color: c.faint, fontSize: 12)),
+                ],
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    _stat('Posts', (p['postsCount'] as num).toInt()),
+                    _stat('Followers', (p['followersCount'] as num).toInt(), onTap: () => _openList('followers')),
+                    _stat('Following', (p['followingCount'] as num).toInt(), onTap: () => _openList('following')),
+                  ],
                 ),
-        ),
-      ],
+                const SizedBox(height: 14),
+                SizedBox(
+                  width: double.infinity,
+                  child: isMe
+                      ? (widget.own
+                          ? FilledButton.tonalIcon(
+                              onPressed: _edit,
+                              icon: const Icon(Icons.edit_outlined),
+                              label: const Text('Edit profile'),
+                            )
+                          : const SizedBox.shrink())
+                      : FollowButton(
+                          userId: (p['id'] as num).toInt(),
+                          name: name,
+                          isFollowing: p['isFollowing'] == true,
+                          followsYou: p['followsYou'] == true,
+                          onChanged: (data) => setState(() {
+                            p['isFollowing'] = data['isFollowing'];
+                            p['followersCount'] = data['followersCount'];
+                          }),
+                        ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -275,21 +300,7 @@ class _ProfileViewState extends State<ProfileView> {
   Widget build(BuildContext context) {
     if (_loading) return const Center(child: CircularProgressIndicator());
     final p = _profile;
-    if (p == null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(_error ?? 'Could not load this profile', textAlign: TextAlign.center),
-              const SizedBox(height: 12),
-              FilledButton(onPressed: _load, child: const Text('Retry')),
-            ],
-          ),
-        ),
-      );
-    }
+    if (p == null) return ErrorState(_error ?? 'Could not load this profile', onRetry: _load);
 
     return RefreshIndicator(
       onRefresh: () => _load(spinner: false),
@@ -302,14 +313,9 @@ class _ProfileViewState extends State<ProfileView> {
             const SizedBox(height: 16),
             ...widget.extra,
           ],
-          const SizedBox(height: 20),
-          Text('Posts', style: Theme.of(context).textTheme.titleMedium),
-          const SizedBox(height: 8),
+          const SectionHeader('Posts'),
           if (_posts.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 24),
-              child: Center(child: Text('No posts yet')),
-            )
+            const EmptyState(icon: Icons.article_outlined, title: 'No posts yet')
           else
             for (final post in _posts)
               PostCard(

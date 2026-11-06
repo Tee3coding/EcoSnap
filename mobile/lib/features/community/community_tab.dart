@@ -7,6 +7,7 @@ import 'package:ecosnap/features/community/post_detail_screen.dart';
 import 'package:ecosnap/features/community/post_search_screen.dart';
 import 'package:ecosnap/features/community/user_profile_screen.dart';
 import 'package:ecosnap/features/community/user_search_screen.dart';
+import 'package:ecosnap/shared/widgets/ui.dart';
 import 'package:ecosnap/features/community/edit_post_dialog.dart';
 
 class CommunityTab extends StatefulWidget {
@@ -152,6 +153,7 @@ class _CommunityTabState extends State<CommunityTab> {
             children: [
               Expanded(
                 child: SegmentedButton<String>(
+                showSelectedIcon: false,
                   segments: const [
                     ButtonSegment(value: 'all', label: Text('Everyone')),
                     ButtonSegment(value: 'following', label: Text('Following')),
@@ -181,19 +183,8 @@ class _CommunityTabState extends State<CommunityTab> {
   }
 
   Widget _body() {
-    if (_loading) return const Center(child: CircularProgressIndicator());
-    if (_error != null && _items.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(_error!),
-            const SizedBox(height: 8),
-            FilledButton(onPressed: _loadFirst, child: const Text('Retry')),
-          ],
-        ),
-      );
-    }
+    if (_loading) return const SkeletonList(rowHeight: 120);
+    if (_error != null && _items.isEmpty) return ErrorState(_error!, onRetry: _loadFirst);
     final me = context.read<AuthProvider>().user?.id;
     return RefreshIndicator(
       onRefresh: () => _loadFirst(spinner: false),
@@ -201,15 +192,15 @@ class _CommunityTabState extends State<CommunityTab> {
           ? ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               children: [
-                const SizedBox(height: 120),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 32),
-                  child: Text(
-                    _filter == 'following'
-                        ? 'Follow people to see their posts here. Tap the search icon to find them.'
-                        : 'No posts yet. Be the first to share something!',
-                    textAlign: TextAlign.center,
-                  ),
+                const SizedBox(height: 60),
+                EmptyState(
+                  icon: _filter == 'following' ? Icons.people_outline : Icons.forum_outlined,
+                  title: _filter == 'following' ? 'Nothing here yet' : 'No posts yet',
+                  hint: _filter == 'following'
+                      ? 'Follow people to see their posts here.'
+                      : 'Be the first to share something!',
+                  actionLabel: _filter == 'following' ? 'Find people' : null,
+                  onAction: _filter == 'following' ? _openSearch : null,
                 ),
               ],
             )

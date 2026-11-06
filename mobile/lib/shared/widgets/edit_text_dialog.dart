@@ -58,7 +58,7 @@ class _EditTextDialogState extends State<_EditTextDialog> {
           minLines: 2,
           maxLines: 8,
           maxLength: 1000,
-          decoration: const InputDecoration(border: OutlineInputBorder()),
+          decoration: const InputDecoration(),
         ),
       ),
       actions: [

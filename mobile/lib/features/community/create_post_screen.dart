@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:http_parser/http_parser.dart' show MediaType;
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
@@ -104,7 +105,14 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       appBar: AppBar(
         title: const Text('New post'),
         actions: [
-          TextButton(onPressed: _busy ? null : _post, child: const Text('Post')),
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(84, 40)),
+              onPressed: _busy ? null : _post,
+              child: const Text('Share'),
+            ),
+          ),
         ],
       ),
       body: Stack(
@@ -120,7 +128,6 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                 enabled: !_busy,
                 decoration: const InputDecoration(
                   hintText: 'Share a recycling tip, a result, or a question...',
-                  border: OutlineInputBorder(),
                 ),
               ),
               const SizedBox(height: 12),
@@ -128,7 +135,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                 Stack(
                   children: [
                     ClipRRect(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(20),
                       child: Image.memory(_bytes!, width: double.infinity, height: 240, fit: BoxFit.cover),
                     ),
                     Positioned(
@@ -168,12 +175,12 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
               ),
               if (_error != null) ...[
                 const SizedBox(height: 12),
-                Text(_error!, style: const TextStyle(color: Colors.red)),
+                Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
               ],
               const SizedBox(height: 12),
-              const Text(
+              Text(
                 'Posts are public to other residents. Please avoid faces and personal information.',
-                style: TextStyle(color: Colors.grey),
+                style: TextStyle(color: context.colors.muted, fontSize: 12.5),
               ),
             ],
           ),

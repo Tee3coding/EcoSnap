@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:ecosnap/core/network/api_client.dart';
+import 'package:ecosnap/core/theme/app_theme.dart';
+import 'package:ecosnap/shared/widgets/ui.dart';
 
 // Reporting and blocking, shared by posts, comments and profiles
 
@@ -12,37 +14,67 @@ Future<void> reportContent(BuildContext context, ApiClient api, {required String
   final send = await showDialog<bool>(
     context: context,
     builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setLocal) => AlertDialog(
-        title: Text('Report this $type'),
-        content: SizedBox(
-          width: 380,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                RadioGroup<String>(
-                  groupValue: reason,
-                  onChanged: (v) => setLocal(() => reason = v!),
-                  child: Column(
-                    children: [
-                      for (final r in _reasons) RadioListTile<String>(title: Text(r), value: r, dense: true),
-                    ],
+      builder: (ctx, setLocal) {
+        final c = ctx.colors;
+        return AlertDialog(
+          title: Row(
+            children: [
+              const IconTile(Icons.flag_outlined, tone: Tone.danger),
+              const SizedBox(width: 14),
+              Expanded(child: Text('Report this $type')),
+            ],
+          ),
+          content: SizedBox(
+            width: 400,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Why are you reporting it?', style: TextStyle(color: c.muted)),
+                  const SizedBox(height: 8),
+                  RadioGroup<String>(
+                    groupValue: reason,
+                    onChanged: (v) => setLocal(() => reason = v!),
+                    child: Column(
+                      children: [
+                        for (final r in _reasons)
+                          Container(
+                            margin: const EdgeInsets.symmetric(vertical: 2),
+                            decoration: BoxDecoration(
+                              color: reason == r ? c.successSoft : Colors.transparent,
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: RadioListTile<String>(
+                              title: Text(r, style: TextStyle(fontWeight: reason == r ? FontWeight.w700 : FontWeight.w500)),
+                              value: r,
+                              dense: true,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
-                ),
-                TextField(
-                  controller: details,
-                  maxLength: 150,
-                  decoration: const InputDecoration(labelText: 'More details (optional)', border: OutlineInputBorder()),
-                ),
-              ],
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: details,
+                    maxLength: 150,
+                    decoration: const InputDecoration(labelText: 'More details (optional)'),
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Report')),
-        ],
-      ),
+          actions: [
+            OutlinedButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: c.danger, foregroundColor: Colors.white),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Report'),
+            ),
+          ],
+        );
+      },
     ),
   );
   if (send != true || !context.mounted) return;
@@ -63,20 +95,16 @@ Future<void> reportContent(BuildContext context, ApiClient api, {required String
 
 // Confirms, then blocks. Returns true when the person was blocked.
 Future<bool> blockUser(BuildContext context, ApiClient api, {required int userId, required String name}) async {
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      title: Text('Block $name?'),
-      content: const Text(
-          'You will no longer see each other\'s posts and comments, and neither of you can follow or comment on the other. '
-          'You can unblock them later from your profile.'),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-        FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Block')),
-      ],
-    ),
+  final ok = await confirmSheet(
+    context,
+    title: 'Block $name?',
+    message: 'You will no longer see each other\'s posts and comments, and neither of you can follow or comment on the other. '
+        'You can unblock them later from your profile.',
+    confirmLabel: 'Block',
+    danger: true,
+    icon: Icons.block_outlined,
   );
-  if (ok != true || !context.mounted) return false;
+  if (!ok || !context.mounted) return false;
 
   final messenger = ScaffoldMessenger.of(context);
   try {

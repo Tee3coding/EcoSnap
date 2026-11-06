@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
@@ -98,6 +99,51 @@ class _PostCardState extends State<PostCard> {
     }
   }
 
+  // Bottom sheet with what you can do to this post (replaces the small popup menu)
+  Future<void> _openMenu(Map<String, dynamic> author) async {
+    final name = author['name'] as String;
+    final own = widget.post['isOwn'] == true;
+    final c = context.colors;
+    Widget row(IconData icon, String label, String value, {bool danger = false}) {
+      return ListTile(
+        leading: Icon(icon, color: danger ? c.danger : c.muted),
+        title: Text(label, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: danger ? c.danger : null)),
+        onTap: () => Navigator.pop(context, value),
+      );
+    }
+
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (widget.onEdit != null) row(Icons.edit_outlined, 'Edit post', 'edit'),
+              if (widget.onDelete != null) row(Icons.delete_outline, 'Delete post', 'delete', danger: true),
+              if (!own) row(Icons.flag_outlined, 'Report post', 'report'),
+              if (!own) row(Icons.block_outlined, 'Block $name', 'block', danger: true),
+              const SizedBox(height: 4),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.tonal(
+                    style: FilledButton.styleFrom(backgroundColor: c.surfaceAlt, foregroundColor: ctx.scheme.onSurface),
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text('Cancel'),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (choice != null && mounted) await _onMenu(choice, author);
+  }
+
   @override
   Widget build(BuildContext context) {
     final post = widget.post;
@@ -107,7 +153,6 @@ class _PostCardState extends State<PostCard> {
     final imageUrl = post['imageUrl'] as String?;
     final comments = (post['commentCount'] as num?)?.toInt() ?? 0;
     final commentText = comments == 1 ? '1 comment' : '$comments comments';
-    final own = post['isOwn'] == true;
 
     return Card(
       child: Padding(
@@ -142,14 +187,10 @@ class _PostCardState extends State<PostCard> {
                     ),
                   ),
                 ),
-                PopupMenuButton<String>(
-                  onSelected: (v) => _onMenu(v, author),
-                  itemBuilder: (_) => [
-                    if (widget.onEdit != null) const PopupMenuItem(value: 'edit', child: Text('Edit post')),
-                    if (widget.onDelete != null) const PopupMenuItem(value: 'delete', child: Text('Delete post')),
-                    if (!own) const PopupMenuItem(value: 'report', child: Text('Report post')),
-                    if (!own) PopupMenuItem(value: 'block', child: Text('Block $name')),
-                  ],
+                IconButton(
+                  tooltip: 'More',
+                  icon: Icon(Icons.more_vert, color: context.colors.muted),
+                  onPressed: () => _openMenu(author),
                 ),
               ],
             ),

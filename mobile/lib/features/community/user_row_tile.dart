@@ -23,7 +23,10 @@ class UserRowTile extends StatelessWidget {
       subtitle = bio;
     }
 
-    return ListTile(
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+      child: ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
       leading: UserAvatar(url: user['avatarUrl'] as String?, name: name),
       title: Text(isMe ? '$name (you)' : name),
       subtitle: subtitle == null ? null : Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -36,6 +39,6 @@ class UserRowTile extends StatelessWidget {
               followsYou: followsYou,
             ),
       onTap: onTap,
-    );
+    ));
   }
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:http_parser/http_parser.dart' show MediaType;
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
@@ -198,6 +199,19 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           alignment: Alignment.center,
                           children: [
                             UserAvatar(url: _avatarUrl, name: _name.text, radius: 56),
+                            Positioned(
+                              right: 0,
+                              bottom: 0,
+                              child: Container(
+                                padding: const EdgeInsets.all(8),
+                                decoration: BoxDecoration(
+                                  color: context.scheme.primary,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: Theme.of(context).scaffoldBackgroundColor, width: 3),
+                                ),
+                                child: Icon(Icons.photo_camera, size: 16, color: context.scheme.onPrimary),
+                              ),
+                            ),
                             if (_uploading) const CircularProgressIndicator(),
                           ],
                         ),
@@ -206,12 +220,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          TextButton.icon(
+                          FilledButton.tonalIcon(
                             onPressed: _uploading ? null : () => _pickAvatar(ImageSource.camera),
                             icon: const Icon(Icons.photo_camera_outlined),
                             label: const Text('Camera'),
                           ),
-                          TextButton.icon(
+                          const SizedBox(width: 10),
+                          FilledButton.tonalIcon(
                             onPressed: _uploading ? null : () => _pickAvatar(ImageSource.gallery),
                             icon: const Icon(Icons.photo_library_outlined),
                             label: const Text('Gallery'),
@@ -221,7 +236,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       const SizedBox(height: 12),
                       TextFormField(
                         controller: _name,
-                        decoration: const InputDecoration(labelText: 'Name', border: OutlineInputBorder()),
+                        decoration: const InputDecoration(labelText: 'Name'),
                         validator: (v) => (v == null || v.trim().length < 2) ? 'Enter your name' : null,
                       ),
                       const SizedBox(height: 16),
@@ -232,7 +247,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         decoration: const InputDecoration(
                           labelText: 'Email (only you can see this)',
                           prefixIcon: Icon(Icons.email_outlined),
-                          border: OutlineInputBorder(),
                         ),
                         validator: (v) {
                           final t = (v ?? '').trim();
@@ -247,7 +261,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           decoration: const InputDecoration(
                             labelText: 'Current password (needed to change your email)',
                             prefixIcon: Icon(Icons.lock_outline),
-                            border: OutlineInputBorder(),
                           ),
                           validator: (v) => (v == null || v.isEmpty) ? 'Enter your current password' : null,
                         ),
@@ -258,7 +271,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         maxLength: 150,
                         maxLines: 2,
                         decoration: const InputDecoration(
-                            labelText: 'Bio (optional)', border: OutlineInputBorder()),
+                            labelText: 'Bio (optional)'),
                       ),
                       const SizedBox(height: 8),
                       TextFormField(
@@ -267,14 +280,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         decoration: const InputDecoration(
                           labelText: 'Location (optional)',
                           prefixIcon: Icon(Icons.location_on_outlined),
-                          border: OutlineInputBorder(),
                         ),
                       ),
                       const SizedBox(height: 8),
                       InputDecorator(
                         decoration: const InputDecoration(
                           labelText: 'Gender (only you can see this)',
-                          border: OutlineInputBorder(),
                         ),
                         child: DropdownButtonHideUnderline(
                           child: DropdownButton<String?>(
@@ -297,7 +308,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         keyboardType: TextInputType.number,
                         decoration: const InputDecoration(
                           labelText: 'Age (only you can see this)',
-                          border: OutlineInputBorder(),
                         ),
                         validator: (v) {
                           final t = (v ?? '').trim();

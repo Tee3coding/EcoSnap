@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
@@ -200,12 +201,25 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     Navigator.of(context).push(MaterialPageRoute(builder: (_) => UserProfileScreen(userId: id)));
   }
 
+  Widget _action(String label, VoidCallback onTap, {Color? color}) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        child: Text(label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: color ?? context.colors.muted)),
+      ),
+    );
+  }
+
   Widget _commentTile(Map<String, dynamic> c, {required bool reply}) {
+    final colors = context.colors;
     final author = c['author'] as Map<String, dynamic>;
     final name = author['name'] as String;
     final replyTo = c['replyToName'] as String?;
+    final liked = c['likedByMe'] == true;
     return Padding(
-      padding: EdgeInsets.only(left: reply ? 44 : 0, top: 10),
+      padding: EdgeInsets.only(left: reply ? 40 : 0, top: 10),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -219,63 +233,54 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text.rich(TextSpan(children: [
-                  TextSpan(text: '$name ', style: const TextStyle(fontWeight: FontWeight.bold)),
-                  if (replyTo != null)
-                    TextSpan(text: '@$replyTo ', style: const TextStyle(color: Colors.blue)),
-                  TextSpan(text: '${c['content']}'),
-                ])),
-                const SizedBox(height: 4),
+                Container(
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+                  decoration: BoxDecoration(color: context.scheme.surface, borderRadius: BorderRadius.circular(16)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Flexible(child: Text(name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5))),
+                          const SizedBox(width: 8),
+                          Text(timeAgo(c['createdAt'] as String?), style: TextStyle(fontSize: 11.5, color: colors.faint)),
+                          if (c['editedAt'] != null) ...[
+                            const SizedBox(width: 6),
+                            Text('(edited)', style: TextStyle(fontSize: 10, color: colors.faint)),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      Text.rich(TextSpan(children: [
+                        if (replyTo != null) TextSpan(text: '@$replyTo ', style: TextStyle(color: context.scheme.primary, fontWeight: FontWeight.w600)),
+                        TextSpan(text: '${c['content']}'),
+                      ])),
+                    ],
+                  ),
+                ),
                 Wrap(
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Text(timeAgo(c['createdAt'] as String?),
-                        style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                    if (c['editedAt'] != null) ...[
-                      const SizedBox(width: 6),
-                      const Text('(edited)', style: TextStyle(fontSize: 10, color: Colors.grey)),
-                    ],
-                    const SizedBox(width: 16),
+                    _action('Reply', () => _startReply(c)),
+                    if (c['isOwn'] == true) _action('Edit', () => _editComment(c)),
+                    if (c['canDelete'] == true) _action('Delete', () => _deleteComment(c), color: colors.danger),
+                    if (c['isOwn'] != true)
+                      _action('Report', () => reportContent(context, _api, type: 'comment', id: (c['id'] as num).toInt())),
                     InkWell(
                       onTap: () => _likeComment(c),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(c['likedByMe'] == true ? Icons.favorite : Icons.favorite_border,
-                              size: 14, color: c['likedByMe'] == true ? Colors.red : Colors.grey),
-                          const SizedBox(width: 3),
-                          Text('${c['likeCount'] ?? 0}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
-                        ],
+                      borderRadius: BorderRadius.circular(8),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(liked ? Icons.favorite : Icons.favorite_border, size: 16, color: liked ? colors.danger : colors.faint),
+                            const SizedBox(width: 4),
+                            Text('${c['likeCount'] ?? 0}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: liked ? colors.danger : colors.faint)),
+                          ],
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 16),
-                    InkWell(
-                      onTap: () => _startReply(c),
-                      child: const Text('Reply',
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey)),
-                    ),
-                    if (c['isOwn'] == true) ...[
-                      const SizedBox(width: 16),
-                      InkWell(
-                        onTap: () => _editComment(c),
-                        child: const Text('Edit',
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey)),
-                      ),
-                    ],
-                    if (c['canDelete'] == true) ...[
-                      const SizedBox(width: 16),
-                      InkWell(
-                        onTap: () => _deleteComment(c),
-                        child: const Text('Delete', style: TextStyle(fontSize: 12, color: Colors.red)),
-                      ),
-                    ],
-                    if (c['isOwn'] != true) ...[
-                      const SizedBox(width: 16),
-                      InkWell(
-                        onTap: () => reportContent(context, _api, type: 'comment', id: (c['id'] as num).toInt()),
-                        child: const Text('Report', style: TextStyle(fontSize: 12, color: Colors.grey)),
-                      ),
-                    ],
                   ],
                 ),
               ],
@@ -287,17 +292,20 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   }
 
   Widget _composer() {
-    return SafeArea(
+    return Material(
+      color: context.scheme.surface,
+      elevation: 6,
+      child: SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 6, 12, 8),
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (_replyTo != null)
               Row(
                 children: [
-                  Expanded(child: Text('Replying to ${_replyTo!['name']}', style: const TextStyle(color: Colors.grey))),
+                  Expanded(child: Text('Replying to ${_replyTo!['name']}', style: TextStyle(color: context.colors.muted))),
                   IconButton(
                     icon: const Icon(Icons.close, size: 18),
                     onPressed: () => setState(() {
@@ -309,7 +317,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
             if (_sendError != null)
               Align(
                 alignment: Alignment.centerLeft,
-                child: Text(_sendError!, style: const TextStyle(color: Colors.red)),
+                child: Text(_sendError!, style: TextStyle(color: context.scheme.error)),
               ),
             Row(
               children: [
@@ -320,24 +328,31 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                     minLines: 1,
                     maxLines: 4,
                     maxLength: 1000,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       hintText: 'Add a comment...',
-                      border: OutlineInputBorder(),
                       counterText: '',
                       isDense: true,
+                      filled: true,
+                      fillColor: context.colors.surfaceAlt,
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
+                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide.none),
+                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: BorderSide(color: context.scheme.primary, width: 2)),
                     ),
                   ),
                 ),
-                IconButton(
+                const SizedBox(width: 8),
+                IconButton.filled(
                   icon: _sending
-                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.send),
+                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                      : const Icon(Icons.send_rounded, size: 20),
                   onPressed: _sending ? null : _send,
                 ),
               ],
             ),
           ],
         ),
+      ),
       ),
     );
   }

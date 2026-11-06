@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:http_parser/http_parser.dart' show MediaType;
 import 'package:image_picker/image_picker.dart';
 import 'package:ecosnap/core/network/api_client.dart';
@@ -108,15 +109,15 @@ class _EditPostDialogState extends State<_EditPostDialog> {
           errorBuilder: (context, error, stack) => const Center(child: Icon(Icons.broken_image_outlined)));
     }
     return ClipRRect(
-      borderRadius: BorderRadius.circular(12),
-      child: SizedBox(height: 160, width: double.infinity, child: image),
+      borderRadius: BorderRadius.circular(20),
+      child: SizedBox(height: 170, width: double.infinity, child: image),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Edit post'),
+      title: const Text('Edit post', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
       content: SizedBox(
         width: 400,
         child: SingleChildScrollView(
@@ -130,32 +131,35 @@ class _EditPostDialogState extends State<_EditPostDialog> {
                 minLines: 2,
                 maxLines: 8,
                 maxLength: 1000,
-                decoration: const InputDecoration(border: OutlineInputBorder()),
+                decoration: const InputDecoration(),
               ),
               const SizedBox(height: 8),
               if (_hasImage) _preview(),
               Row(
                 children: [
-                  TextButton.icon(
+                  FilledButton.tonalIcon(
                     onPressed: _pick,
                     icon: const Icon(Icons.add_photo_alternate_outlined),
                     label: Text(_hasImage ? 'Change photo' : 'Add photo'),
                   ),
                   if (_hasImage)
-                    TextButton.icon(
+                    const SizedBox(width: 8),
+                  if (_hasImage)
+                    FilledButton.tonalIcon(
+                      style: FilledButton.styleFrom(backgroundColor: context.colors.dangerSoft, foregroundColor: context.colors.danger),
                       onPressed: _removePhoto,
                       icon: const Icon(Icons.delete_outline),
                       label: const Text('Remove'),
                     ),
                 ],
               ),
-              if (_error != null) Text(_error!, style: const TextStyle(color: Colors.red)),
+              if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_error!, style: TextStyle(color: context.scheme.error))),
             ],
           ),
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
         FilledButton(onPressed: _save, child: const Text('Save')),
       ],
     );

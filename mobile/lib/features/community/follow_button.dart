@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
@@ -82,10 +83,16 @@ class _FollowButtonState extends State<FollowButton> {
 
   @override
   Widget build(BuildContext context) {
+    final compact = ButtonStyle(minimumSize: WidgetStateProperty.all(const Size(96, 38)), padding: WidgetStateProperty.all(const EdgeInsets.symmetric(horizontal: 16)));
     if (_following) {
-      return OutlinedButton(onPressed: _busy ? null : _toggle, child: const Text('Following'));
+      return FilledButton.tonal(
+        style: compact.merge(FilledButton.styleFrom(backgroundColor: context.colors.surfaceAlt, foregroundColor: context.scheme.onSurface)),
+        onPressed: _busy ? null : _toggle,
+        child: const Text('Following'),
+      );
     }
     return FilledButton(
+      style: compact,
       onPressed: _busy ? null : _toggle,
       child: Text(widget.followsYou ? 'Follow back' : 'Follow'),
     );
