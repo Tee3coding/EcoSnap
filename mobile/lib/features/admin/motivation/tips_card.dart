@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
@@ -62,12 +63,12 @@ class _TipsCardState extends State<TipsCard> {
                   maxLength: 500,
                   minLines: 2,
                   maxLines: 5,
-                  decoration: const InputDecoration(border: OutlineInputBorder()),
+                  decoration: const InputDecoration(),
                 ),
                 const SizedBox(height: 8),
                 DropdownButtonFormField<String?>(
                   initialValue: category,
-                  decoration: const InputDecoration(labelText: 'Category', border: OutlineInputBorder()),
+                  decoration: const InputDecoration(labelText: 'Category'),
                   items: [
                     const DropdownMenuItem<String?>(value: null, child: Text('General tip')),
                     for (final c in _categories) DropdownMenuItem<String?>(value: c, child: Text(prettyCategory(c))),
@@ -127,7 +128,7 @@ class _TipsCardState extends State<TipsCard> {
                 header,
                 for (final t in tips)
                   ListTile(
-                    title: Text('${t['text']}', style: TextStyle(color: t['isActive'] == true ? null : Colors.grey)),
+                    title: Text('${t['text']}', style: TextStyle(color: t['isActive'] == true ? null : context.colors.muted)),
                     subtitle: Text(t['category'] == null ? 'General' : prettyCategory(t['category'] as String?)),
                     trailing: Row(
                       mainAxisSize: MainAxisSize.min,

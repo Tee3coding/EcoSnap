@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:ecosnap/core/theme/app_theme.dart';
+import 'package:ecosnap/shared/widgets/ui.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/shared/utils/format.dart';
@@ -47,6 +49,13 @@ class _AdminAuditPageState extends State<AdminAuditPage> {
 
   String _label(String action) => action.replaceAll('_', ' ');
 
+  Tone _tone(String action) {
+    if (action.startsWith('approve') || action.startsWith('create')) return Tone.success;
+    if (action.startsWith('reject') || action.startsWith('delete') || action.startsWith('hide')) return Tone.danger;
+    if (action.startsWith('send')) return Tone.accent;
+    return Tone.info;
+  }
+
   String _details(dynamic d) {
     if (d == null) return '';
     if (d is String) return d;
@@ -62,7 +71,7 @@ class _AdminAuditPageState extends State<AdminAuditPage> {
         children: [
           Row(
             children: [
-              Text('Audit log', style: Theme.of(context).textTheme.headlineSmall),
+              const SizedBox.shrink(),
               const Spacer(),
               IconButton(icon: const Icon(Icons.refresh), tooltip: 'Refresh', onPressed: _reload),
             ],
@@ -122,33 +131,54 @@ class _AdminAuditPageState extends State<AdminAuditPage> {
                 final items = (snap.data!['items'] as List).cast<Map<String, dynamic>>();
                 final total = (snap.data!['total'] as num).toInt();
                 final limit = (snap.data!['limit'] as num).toInt();
-                if (items.isEmpty) return const Center(child: Text('Nothing here yet'));
+                if (items.isEmpty) return const EmptyState(icon: Icons.history_edu_outlined, title: 'Nothing here yet');
                 final pages = (total / limit).ceil();
                 return Column(
                   children: [
                     Expanded(
-                      child: ListView.separated(
-                        itemCount: items.length,
-                        separatorBuilder: (context, index) => const SizedBox(height: 6),
-                        itemBuilder: (context, i) {
-                          final e = items[i];
-                          final actor = e['actor'] as Map<String, dynamic>?;
-                          return Card(
-                            child: ListTile(
-                              isThreeLine: true,
-                              title: Text('${_label(e['action'] as String)}  -  ${e['targetType']}'
-                                  '${e['targetId'] != null ? ' #${e['targetId']}' : ''}'),
-                              subtitle: Text(
-                                '${actor == null ? 'System' : actor['name']} - ${formatDate(e['createdAt'] as String?)}\n'
-                                '${_details(e['details'])}',
-                                maxLines: 3,
-                                overflow: TextOverflow.ellipsis,
+                      child: Card(
+                        margin: EdgeInsets.zero,
+                        child: Column(
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
+                              child: Row(
+                                children: [
+                                  for (final h in const [['WHEN', 2], ['ADMIN', 2], ['ACTION', 3], ['TARGET', 2], ['DETAILS', 5]])
+                                    Expanded(flex: h[1] as int, child: Text(h[0] as String, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: context.colors.faint))),
+                                ],
                               ),
                             ),
-                          );
-                        },
+                            const Divider(),
+                            Expanded(
+                              child: ListView.separated(
+                                itemCount: items.length,
+                                separatorBuilder: (context, index) => const Divider(indent: 20, endIndent: 20),
+                                itemBuilder: (context, i) {
+                                  final e = items[i];
+                                  final actor = e['actor'] as Map<String, dynamic>?;
+                                  final action = e['action'] as String;
+                                  return Padding(
+                                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                                    child: Row(
+                                      crossAxisAlignment: CrossAxisAlignment.center,
+                                      children: [
+                                        Expanded(flex: 2, child: Text(formatDate(e['createdAt'] as String?), style: TextStyle(fontSize: 13, color: context.colors.muted))),
+                                        Expanded(flex: 2, child: actor == null ? const Align(alignment: Alignment.centerLeft, child: StatusChip('System')) : Text('${actor['name']}', style: const TextStyle(fontWeight: FontWeight.w600))),
+                                        Expanded(flex: 3, child: Align(alignment: Alignment.centerLeft, child: StatusChip(_label(action), tone: _tone(action)))),
+                                        Expanded(flex: 2, child: Text('${e['targetType']}${e['targetId'] != null ? ' #${e['targetId']}' : ''}', style: TextStyle(fontSize: 13, color: context.colors.muted))),
+                                        Expanded(flex: 5, child: Text(_details(e['details']), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: context.colors.muted))),
+                                      ],
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
+                    const SizedBox(height: 8),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [

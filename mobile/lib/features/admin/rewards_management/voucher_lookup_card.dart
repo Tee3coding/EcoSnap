@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:ecosnap/core/theme/app_theme.dart';
+import 'package:ecosnap/shared/widgets/ui.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
@@ -98,19 +100,6 @@ class _VoucherLookupCardState extends State<VoucherLookupCard> {
     }
   }
 
-  (String, Color) _statusInfo(String s) {
-    switch (s) {
-      case 'issued':
-        return ('Active', Colors.green);
-      case 'used':
-        return ('Used', Colors.grey);
-      case 'expired':
-        return ('Expired', Colors.red);
-      default:
-        return (s, Colors.grey);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final v = _voucher;
@@ -129,7 +118,7 @@ class _VoucherLookupCardState extends State<VoucherLookupCard> {
                     controller: _code,
                     textCapitalization: TextCapitalization.characters,
                     decoration: const InputDecoration(
-                        labelText: 'Voucher code (ECO-XXXX-XXXX)', border: OutlineInputBorder()),
+                        labelText: 'Voucher code (ECO-XXXX-XXXX)'),
                     onSubmitted: (_) => _lookup(),
                   ),
                 ),
@@ -139,7 +128,7 @@ class _VoucherLookupCardState extends State<VoucherLookupCard> {
             ),
             if (_error != null) ...[
               const SizedBox(height: 8),
-              Text(_error!, style: const TextStyle(color: Colors.red)),
+              Text(_error!, style: TextStyle(color: context.colors.danger)),
             ],
             if (v != null) ...[
               const SizedBox(height: 12),
@@ -148,10 +137,7 @@ class _VoucherLookupCardState extends State<VoucherLookupCard> {
                   Expanded(
                     child: Text('${v['rewardName']}', style: Theme.of(context).textTheme.titleMedium),
                   ),
-                  Builder(builder: (context) {
-                    final (label, color) = _statusInfo(v['status'] as String);
-                    return Text(label, style: TextStyle(color: color, fontWeight: FontWeight.bold));
-                  }),
+                  StatusChip.status(v['status'] as String),
                 ],
               ),
               Text('Resident: ${v['userName']} (${v['userEmail']})'),

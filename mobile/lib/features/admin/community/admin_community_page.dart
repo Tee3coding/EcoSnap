@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:ecosnap/core/theme/app_theme.dart';
+import 'package:ecosnap/shared/widgets/ui.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/features/admin/community/admin_post_comments_screen.dart';
@@ -72,7 +74,6 @@ class _AdminCommunityPageState extends State<AdminCommunityPage> {
           maxLength: 255,
           decoration: const InputDecoration(
             labelText: 'Reason (shown to the author)',
-            border: OutlineInputBorder(),
           ),
         ),
         actions: [
@@ -129,14 +130,13 @@ class _AdminCommunityPageState extends State<AdminCommunityPage> {
                         style: const TextStyle(fontWeight: FontWeight.bold, decoration: TextDecoration.underline)),
                   ),
                 ),
-                Text(hidden ? 'Hidden' : 'Visible',
-                    style: TextStyle(color: hidden ? Colors.red : Colors.green, fontWeight: FontWeight.bold)),
+                StatusChip.status(hidden ? 'hidden' : 'visible'),
               ],
             ),
             Row(
               children: [
                 Expanded(
-                  child: Text(formatDate(p['createdAt'] as String?), style: const TextStyle(color: Colors.grey)),
+                  child: Text(formatDate(p['createdAt'] as String?), style: TextStyle(color: context.colors.muted)),
                 ),
                 TextButton.icon(
                   onPressed: () => _openComments(p),
@@ -168,7 +168,7 @@ class _AdminCommunityPageState extends State<AdminCommunityPage> {
             ],
             if (hidden && p['hiddenReason'] != null) ...[
               const SizedBox(height: 8),
-              Text('Reason: ${p['hiddenReason']}', style: const TextStyle(color: Colors.red)),
+              Text('Reason: ${p['hiddenReason']}', style: TextStyle(color: context.colors.danger)),
             ],
             const SizedBox(height: 8),
             Align(
@@ -181,7 +181,7 @@ class _AdminCommunityPageState extends State<AdminCommunityPage> {
                     )
                   : OutlinedButton.icon(
                       onPressed: _busy ? null : () => _hide(p),
-                      style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
+                      style: OutlinedButton.styleFrom(foregroundColor: context.colors.danger),
                       icon: const Icon(Icons.visibility_off),
                       label: const Text('Hide'),
                     ),
@@ -205,13 +205,14 @@ class _AdminCommunityPageState extends State<AdminCommunityPage> {
             children: [
               Row(
                 children: [
-                  Text('Community', style: Theme.of(context).textTheme.headlineSmall),
+                  const SizedBox.shrink(),
                   const Spacer(),
                   IconButton(icon: const Icon(Icons.refresh), tooltip: 'Refresh', onPressed: _reload),
                 ],
               ),
               const SizedBox(height: 12),
               SegmentedButton<String>(
+                showSelectedIcon: false,
                 segments: const [
                   ButtonSegment(value: 'all', label: Text('All')),
                   ButtonSegment(value: 'visible', label: Text('Visible')),

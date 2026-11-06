@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:ecosnap/core/theme/app_theme.dart';
+import 'package:ecosnap/shared/widgets/ui.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/features/admin/users/adjust_points_dialog.dart';
@@ -114,7 +116,6 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
           decoration: const InputDecoration(
             labelText: 'What did they do wrong?',
             helperText: 'The resident receives this as a notification',
-            border: OutlineInputBorder(),
           ),
         ),
         actions: [
@@ -192,16 +193,18 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
     }
   }
 
-  Widget _row(String label, String value) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
+  Widget _row(String label, Widget value) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 7),
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            SizedBox(width: 120, child: Text(label, style: const TextStyle(color: Colors.grey))),
-            Expanded(child: Text(value)),
+            SizedBox(width: 110, child: Text(label, style: TextStyle(color: context.colors.muted))),
+            Expanded(child: Align(alignment: Alignment.centerRight, child: value)),
           ],
         ),
       );
+
+  Widget _text(String v) => Text(v, textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.w600));
 
   @override
   Widget build(BuildContext context) {
@@ -210,128 +213,142 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _user == null
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(_error ?? 'Could not load this user'),
-                      const SizedBox(height: 12),
-                      FilledButton(onPressed: _load, child: const Text('Retry')),
-                    ],
-                  ),
-                )
+              ? ErrorState(_error ?? 'Could not load this user', onRetry: _load)
               : _content(),
     );
   }
 
-  Widget _content() {
+  Widget _profileCard() {
+    final c = context.colors;
     final u = _user!;
     final isResident = u['role'] == 'user';
     final active = u['isActive'] == true;
     final warningCount = (u['warningCount'] as num?)?.toInt() ?? 0;
 
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 720),
-        child: ListView(
-          padding: const EdgeInsets.all(20),
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(22),
+        child: Column(
           children: [
-            Center(child: UserAvatar(url: u['avatarUrl'] as String?, name: '${u['name']}', radius: 48)),
-            const SizedBox(height: 16),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  children: [
-                    _row('Email', '${u['email']}'),
-                    _row('Role', isResident ? 'Resident' : 'Administrator'),
-                    _row('Status', active ? 'Active' : 'Suspended'),
-                    _row('Warnings', '$warningCount'),
-                    _row('Points', '${u['pointsBalance']}'),
-                    _row('Submissions', '${u['submissions']} (${u['approved']} approved)'),
-                    _row('Joined', formatDate(u['createdAt'] as String?)),
-                    _row('Last login', formatDate(u['lastLoginAt'] as String?)),
-                  ],
+            UserAvatar(url: u['avatarUrl'] as String?, name: '${u['name']}', radius: 46),
+            const SizedBox(height: 12),
+            Text('${u['name']}', style: Theme.of(context).textTheme.titleLarge),
+            Text('${u['email']}', style: TextStyle(color: c.muted)),
+            const SizedBox(height: 10),
+            StatusChip.status(active ? 'active' : 'suspended'),
+            const SizedBox(height: 14),
+            _row('Role', _text(isResident ? 'Resident' : 'Administrator')),
+            _row('Warnings', _text('$warningCount')),
+            _row('Points', Text(formatNumber((u['pointsBalance'] as num).toInt()), style: TextStyle(fontWeight: FontWeight.w800, color: c.accentDark))),
+            _row('Submissions', _text('${u['submissions']} (${u['approved']} approved)')),
+            _row('Joined', _text(formatDate(u['createdAt'] as String?))),
+            _row('Last login', _text(formatDate(u['lastLoginAt'] as String?))),
+            if (isResident) ...[
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.tonalIcon(
+                  onPressed: _busy ? null : _adjust,
+                  icon: const Icon(Icons.star_outline_rounded),
+                  label: const Text('Adjust points'),
                 ),
               ),
-            ),
-            if (isResident) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               Row(
                 children: [
                   Expanded(
-                    child: FilledButton.icon(
+                    child: FilledButton.tonalIcon(
                       onPressed: _busy ? null : _warn,
-                      style: FilledButton.styleFrom(backgroundColor: Colors.orange),
+                      style: FilledButton.styleFrom(backgroundColor: c.warnSoft, foregroundColor: c.warn),
                       icon: const Icon(Icons.warning_amber_rounded),
-                      label: const Text('Send warning'),
+                      label: const Text('Warn'),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 10),
                   Expanded(
-                    child: OutlinedButton.icon(
+                    child: FilledButton.tonalIcon(
                       onPressed: _busy ? null : _toggleActive,
-                      style: OutlinedButton.styleFrom(foregroundColor: active ? Colors.red : Colors.green),
+                      style: FilledButton.styleFrom(
+                        backgroundColor: active ? c.dangerSoft : c.successSoft,
+                        foregroundColor: active ? c.danger : c.success,
+                      ),
                       icon: Icon(active ? Icons.block : Icons.check_circle_outline),
                       label: Text(active ? 'Suspend' : 'Reactivate'),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
-              SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  onPressed: _busy ? null : _adjust,
-                  icon: const Icon(Icons.stars),
-                  label: const Text('Adjust points'),
-                ),
-              ),
             ],
-            if (_warnings.isNotEmpty) ...[
-              const SizedBox(height: 20),
-              Text('Warnings', style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 8),
-              for (final w in _warnings)
-                Card(
-                  child: ListTile(
-                    leading: const Icon(Icons.warning_amber_rounded, color: Colors.orange),
-                    title: Text('${w['reason']}'),
-                    subtitle: Text('${formatDate(w['createdAt'] as String?)} - by ${w['adminName'] ?? 'an administrator'}'),
-                  ),
-                ),
-            ],
-            const SizedBox(height: 20),
-            Text('Recent point activity', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 8),
-            if (_tx.isEmpty)
-              const Card(
-                child: Padding(padding: EdgeInsets.all(16), child: Text('No point activity yet')),
-              )
-            else
-              for (final t in _tx)
-                Card(
-                  child: ListTile(
-                    leading: Icon(
-                      (t['amount'] as num) >= 0 ? Icons.add_circle : Icons.remove_circle,
-                      color: (t['amount'] as num) >= 0 ? Colors.green : Colors.red,
-                    ),
-                    title: Text('${t['type']}'),
-                    subtitle: Text(
-                        '${t['note'] ?? ''}\n${formatDate(t['createdAt'] as String?)}  -  Balance ${t['balanceAfter']}'),
-                    isThreeLine: true,
-                    trailing: Text(
-                      '${(t['amount'] as num) >= 0 ? '+' : ''}${t['amount']}',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: (t['amount'] as num) >= 0 ? Colors.green : Colors.red,
-                      ),
-                    ),
-                  ),
-                ),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _activity() {
+    final c = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (_warnings.isNotEmpty) ...[
+          const SectionHeader('Warnings'),
+          for (final w in _warnings)
+            AppRow(
+              leading: const IconTile(Icons.warning_amber_rounded, tone: Tone.warn),
+              title: '${w['reason']}',
+              subtitle: '${formatDate(w['createdAt'] as String?)} - by ${w['adminName'] ?? 'an administrator'}',
+            ),
+        ],
+        const SectionHeader('Recent point activity'),
+        if (_tx.isEmpty)
+          const EmptyState(icon: Icons.star_outline_rounded, title: 'No point activity yet')
+        else
+          for (final t in _tx)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  children: [
+                    IconTile((t['amount'] as num) >= 0 ? Icons.add : Icons.card_giftcard, tone: (t['amount'] as num) >= 0 ? Tone.success : Tone.neutral),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('${t['type']}'.replaceFirst('${t['type']}'[0], '${t['type']}'[0].toUpperCase()), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                          if ((t['note'] as String?)?.isNotEmpty == true) Text('${t['note']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: c.muted)),
+                          Text('${formatDate(t['createdAt'] as String?)}  -  Balance ${t['balanceAfter']}', style: TextStyle(fontSize: 12, color: c.faint)),
+                        ],
+                      ),
+                    ),
+                    Text(
+                      '${(t['amount'] as num) >= 0 ? '+' : ''}${t['amount']}',
+                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: (t['amount'] as num) >= 0 ? c.success : context.scheme.onSurface),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+      ],
+    );
+  }
+
+  Widget _content() {
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        LayoutBuilder(builder: (context, box) {
+          if (box.maxWidth < 820) return Column(children: [_profileCard(), _activity()]);
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(width: 380, child: _profileCard()),
+              const SizedBox(width: 20),
+              Expanded(child: _activity()),
+            ],
+          );
+        }),
+      ],
     );
   }
 }

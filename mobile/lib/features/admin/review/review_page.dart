@@ -3,7 +3,10 @@ import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/features/admin/review/review_detail_screen.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
+import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/shared/utils/format.dart';
+import 'package:ecosnap/shared/widgets/ui.dart';
+import 'package:ecosnap/shared/widgets/user_avatar.dart';
 
 class ReviewPage extends StatefulWidget {
   const ReviewPage({super.key});
@@ -56,7 +59,7 @@ class _ReviewPageState extends State<ReviewPage> {
           controller: c,
           autofocus: true,
           maxLength: 255,
-          decoration: const InputDecoration(labelText: 'Reason (shown to the residents)', border: OutlineInputBorder()),
+          decoration: const InputDecoration(labelText: 'Reason (shown to the residents)'),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
@@ -132,7 +135,7 @@ class _ReviewPageState extends State<ReviewPage> {
         children: [
           Row(
             children: [
-              Text('Submissions', style: Theme.of(context).textTheme.headlineSmall),
+              const SizedBox.shrink(),
               const Spacer(),
               if (canSelect)
                 TextButton.icon(
@@ -148,6 +151,7 @@ class _ReviewPageState extends State<ReviewPage> {
           ),
           const SizedBox(height: 12),
           SegmentedButton<String>(
+                showSelectedIcon: false,
             segments: const [
               ButtonSegment(value: 'pending_review', label: Text('Waiting')),
               ButtonSegment(value: 'approved', label: Text('Approved')),
@@ -233,41 +237,57 @@ class _ReviewPageState extends State<ReviewPage> {
   }
 
   Widget _tile(Map<String, dynamic> s) {
+    final c = context.colors;
     final id = (s['id'] as num).toInt();
     final status = s['status'] as String;
     final confidence = (s['confidence'] as num?)?.toDouble();
     final checkable = _selecting && status == 'pending_review';
-    final Widget icon = checkable
-        ? Checkbox(value: _selected.contains(id), onChanged: (_) => _toggle(id))
-        : status == 'approved'
-            ? const Icon(Icons.check_circle, color: Colors.green)
-            : status == 'rejected'
-                ? const Icon(Icons.cancel, color: Colors.red)
-                : const Icon(Icons.hourglass_top, color: Colors.orange);
+    final selected = _selected.contains(id);
 
-    Widget? trailing;
+    Widget trailing;
     if (status == 'approved') {
-      trailing = Text('+${s['pointsAwarded']} pts');
+      trailing = Row(mainAxisSize: MainAxisSize.min, children: [
+        Text('+${s['pointsAwarded']} pts', style: TextStyle(fontWeight: FontWeight.w800, color: c.success)),
+        const SizedBox(width: 10),
+        StatusChip.status(status),
+      ]);
     } else if (status == 'pending_review' && s['lowConfidence'] == true) {
-      trailing = const Text('Low confidence', style: TextStyle(color: Colors.orange));
+      trailing = const StatusChip('Low confidence', tone: Tone.danger);
+    } else {
+      trailing = StatusChip.status(status);
     }
 
     return Card(
-      child: ListTile(
-        leading: icon,
-        isThreeLine: true,
-        title: Text(
-          '#${s['id']}  ${prettyCategory(s['aiCategory'] as String?)}'
-          '${confidence != null ? '  (${(confidence * 100).round()}%)' : ''}',
-        ),
-        subtitle: Text(
-          '${s['userName']} - ${formatDate(s['submittedAt'] as String?)}\n'
-          '${s['itemDescription'] ?? ''}',
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-        ),
-        trailing: trailing,
+      color: selected ? c.successSoft : null,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
         onTap: checkable ? () => _toggle(id) : () => _open(id),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              if (checkable) ...[Checkbox(value: selected, onChanged: (_) => _toggle(id)), const SizedBox(width: 6)],
+              UserAvatar(url: s['userAvatarUrl'] as String?, name: '${s['userName']}', radius: 22),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '#${s['id']}  ${prettyCategory(s['aiCategory'] as String?)}'
+                      '${confidence != null ? '  (${(confidence * 100).round()}%)' : ''}',
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                    ),
+                    Text('${s['userName']}  -  ${formatDate(s['submittedAt'] as String?)}', style: TextStyle(fontSize: 12.5, color: c.muted)),
+                    if ((s['itemDescription'] as String?)?.isNotEmpty == true)
+                      Text('${s['itemDescription']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: c.faint)),
+                  ],
+                ),
+              ),
+              trailing,
+            ],
+          ),
+        ),
       ),
     );
   }

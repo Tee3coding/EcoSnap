@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:ecosnap/core/theme/app_theme.dart';
+import 'package:ecosnap/shared/widgets/ui.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
@@ -39,7 +41,7 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
             controller: c,
             autofocus: true,
             maxLength: 255,
-            decoration: const InputDecoration(labelText: 'Reason (shown to the author)', border: OutlineInputBorder()),
+            decoration: const InputDecoration(labelText: 'Reason (shown to the author)'),
           ),
         ),
         actions: [
@@ -93,25 +95,24 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
           children: [
             Row(
               children: [
-                Chip(label: Text(type)),
+                StatusChip(type, tone: Tone.neutral),
                 const SizedBox(width: 8),
-                if ((r['reportCount'] as num) > 1) Text('${r['reportCount']} reports', style: const TextStyle(color: Colors.orange)),
+                if ((r['reportCount'] as num) > 1) StatusChip('${r['reportCount']} reports', tone: Tone.warn, icon: Icons.flag_outlined),
                 const Spacer(),
-                Text(open ? 'Open' : '${r['status']}'.toUpperCase(),
-                    style: TextStyle(color: open ? Colors.orange : Colors.grey, fontWeight: FontWeight.bold)),
+                StatusChip.status('${r['status']}'),
               ],
             ),
             const SizedBox(height: 8),
             Text('Reported by ${r['reporterName']} - ${timeAgo(r['createdAt'] as String?)}',
-                style: const TextStyle(color: Colors.grey, fontSize: 12)),
+                style: TextStyle(color: context.colors.muted, fontSize: 12)),
             const SizedBox(height: 4),
             Text('Reason: ${r['reason']}', style: const TextStyle(fontWeight: FontWeight.bold)),
             const SizedBox(height: 8),
             if (owner != null) Text('${type == 'user' ? 'Resident' : 'Author'}: ${owner['name']}'),
             if (preview != null) Text('"$preview"'),
-            if (gone) const Text('The reported content no longer exists.', style: TextStyle(color: Colors.grey)),
-            if (r['contentStatus'] == 'hidden') const Text('Already hidden.', style: TextStyle(color: Colors.red)),
-            if (r['note'] != null) Text('Note: ${r['note']}', style: const TextStyle(color: Colors.grey)),
+            if (gone) Text('The reported content no longer exists.', style: TextStyle(color: context.colors.muted)),
+            if (r['contentStatus'] == 'hidden') Text('Already hidden.', style: TextStyle(color: context.colors.danger)),
+            if (r['note'] != null) Text('Note: ${r['note']}', style: TextStyle(color: context.colors.muted)),
             if (open) ...[
               const SizedBox(height: 12),
               Wrap(
@@ -143,13 +144,14 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
         children: [
           Row(
             children: [
-              Text('Reports', style: Theme.of(context).textTheme.headlineSmall),
+              const SizedBox.shrink(),
               const Spacer(),
               IconButton(icon: const Icon(Icons.refresh), tooltip: 'Refresh', onPressed: _reload),
             ],
           ),
           const SizedBox(height: 12),
           SegmentedButton<String>(
+                showSelectedIcon: false,
             segments: const [
               ButtonSegment(value: 'open', label: Text('Open')),
               ButtonSegment(value: 'resolved', label: Text('Resolved')),

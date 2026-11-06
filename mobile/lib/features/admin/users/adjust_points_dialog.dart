@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:ecosnap/core/theme/app_theme.dart';
+import 'package:ecosnap/shared/utils/format.dart';
 
 class AdjustPointsDialog extends StatefulWidget {
   final String name;
@@ -32,7 +34,7 @@ class _AdjustPointsDialogState extends State<AdjustPointsDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text('Adjust points: ${widget.name}'),
+      title: const Text('Adjust points', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
       content: SizedBox(
         width: 400,
         child: Form(
@@ -42,15 +44,15 @@ class _AdjustPointsDialogState extends State<AdjustPointsDialog> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Current balance: ${widget.balance} points'),
-                const SizedBox(height: 12),
+                Text('${widget.name} has ${formatNumber(widget.balance)} points', style: TextStyle(color: context.colors.muted)),
+                const SizedBox(height: 14),
                 TextFormField(
                   controller: _amount,
                   keyboardType: const TextInputType.numberWithOptions(signed: true),
+                  onChanged: (_) => setState(() {}),
                   decoration: const InputDecoration(
                     labelText: 'Amount',
                     helperText: 'Use a minus sign to remove points, for example -50',
-                    border: OutlineInputBorder(),
                   ),
                   validator: (v) {
                     final n = int.tryParse((v ?? '').trim());
@@ -64,17 +66,29 @@ class _AdjustPointsDialogState extends State<AdjustPointsDialog> {
                 TextFormField(
                   controller: _reason,
                   maxLength: 200,
-                  decoration: const InputDecoration(labelText: 'Reason', border: OutlineInputBorder()),
+                  decoration: const InputDecoration(labelText: 'Reason'),
                   validator: (v) =>
                       (v == null || v.trim().length < 3) ? 'Please give a reason' : null,
                 ),
+                Builder(builder: (context) {
+                  final n = int.tryParse(_amount.text.trim());
+                  if (n == null || n == 0) return const SizedBox.shrink();
+                  final after = widget.balance + n;
+                  final bad = after < 0;
+                  return Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(color: bad ? context.colors.dangerSoft : context.colors.successSoft, borderRadius: BorderRadius.circular(14)),
+                    child: Text('New balance: ${formatNumber(after)} points', style: TextStyle(fontWeight: FontWeight.w800, color: bad ? context.colors.danger : context.colors.success)),
+                  );
+                }),
               ],
             ),
           ),
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
         FilledButton(onPressed: _save, child: const Text('Apply')),
       ],
     );

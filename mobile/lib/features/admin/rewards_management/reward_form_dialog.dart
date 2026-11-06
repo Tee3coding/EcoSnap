@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:image_picker/image_picker.dart';
 
 class RewardFormDialog extends StatefulWidget {
@@ -72,9 +73,9 @@ class _RewardFormDialogState extends State<RewardFormDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: Text(widget.reward == null ? 'Add reward' : 'Edit reward'),
+      title: Text(widget.reward == null ? 'Add reward' : 'Edit reward', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
       content: SizedBox(
-        width: 400,
+        width: 440,
         child: Form(
           key: _formKey,
           child: SingleChildScrollView(
@@ -83,23 +84,25 @@ class _RewardFormDialogState extends State<RewardFormDialog> {
               children: [
                 InkWell(
                   onTap: _pickImage,
-                  borderRadius: BorderRadius.circular(8),
+                  borderRadius: BorderRadius.circular(20),
                   child: Container(
-                    height: 120,
+                    height: 150,
                     width: double.infinity,
                     clipBehavior: Clip.antiAlias,
                     decoration: BoxDecoration(
-                      border: Border.all(color: Colors.grey),
-                      borderRadius: BorderRadius.circular(8),
+                      color: context.colors.surfaceAlt,
+                      border: Border.all(color: context.scheme.primary, width: 2),
+                      borderRadius: BorderRadius.circular(20),
                     ),
                     child: _imageBytes != null
                         ? Image.memory(_imageBytes!, fit: BoxFit.cover)
-                        : const Column(
+                        : Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.add_photo_alternate_outlined, size: 32),
-                              SizedBox(height: 4),
-                              Text('Add a picture (optional)'),
+                              Icon(Icons.upload_outlined, size: 34, color: context.scheme.primary),
+                              const SizedBox(height: 8),
+                              const Text('Click to add a picture', style: TextStyle(fontWeight: FontWeight.w600)),
+                              Text('JPEG, PNG or WebP, up to 8 MB', style: TextStyle(fontSize: 12, color: context.colors.muted)),
                             ],
                           ),
                   ),
@@ -118,7 +121,7 @@ class _RewardFormDialogState extends State<RewardFormDialog> {
                 const SizedBox(height: 12),
                 TextFormField(
                   controller: _name,
-                  decoration: const InputDecoration(labelText: 'Name', border: OutlineInputBorder()),
+                  decoration: const InputDecoration(labelText: 'Name'),
                   validator: (v) => (v == null || v.trim().length < 2) ? 'Enter a name' : null,
                 ),
                 const SizedBox(height: 12),
@@ -126,29 +129,38 @@ class _RewardFormDialogState extends State<RewardFormDialog> {
                   controller: _description,
                   maxLines: 2,
                   decoration: const InputDecoration(
-                      labelText: 'Description (optional)', border: OutlineInputBorder()),
+                      labelText: 'Description (optional)'),
                 ),
                 const SizedBox(height: 12),
-                TextFormField(
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: TextFormField(
                   controller: _cost,
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  decoration: const InputDecoration(labelText: 'Point cost', border: OutlineInputBorder()),
+                  decoration: const InputDecoration(labelText: 'Point cost'),
                   validator: (v) {
                     final n = int.tryParse((v ?? '').trim());
                     return (n == null || n < 1) ? 'Enter 1 or more' : null;
                   },
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextFormField(
                   controller: _stock,
                   keyboardType: TextInputType.number,
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  decoration: const InputDecoration(labelText: 'Stock', border: OutlineInputBorder()),
+                  decoration: const InputDecoration(labelText: 'Stock'),
                   validator: (v) {
                     final n = int.tryParse((v ?? '').trim());
                     return n == null ? 'Enter a number (0 or more)' : null;
                   },
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -156,8 +168,8 @@ class _RewardFormDialogState extends State<RewardFormDialog> {
         ),
       ),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        FilledButton(onPressed: _save, child: const Text('Save')),
+        OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        FilledButton(onPressed: _save, child: const Text('Save reward')),
       ],
     );
   }

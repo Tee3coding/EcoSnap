@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ecosnap/shared/widgets/ui.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/features/admin/users/user_detail_screen.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
@@ -54,7 +55,7 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
         children: [
           Row(
             children: [
-              Text('Users', style: Theme.of(context).textTheme.headlineSmall),
+              const SizedBox.shrink(),
               const Spacer(),
               IconButton(icon: const Icon(Icons.refresh), tooltip: 'Refresh', onPressed: _reload),
             ],
@@ -64,13 +65,13 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
             controller: _search,
             decoration: InputDecoration(
               labelText: 'Search by name or email',
-              border: const OutlineInputBorder(),
               suffixIcon: IconButton(icon: const Icon(Icons.search), onPressed: _reload),
             ),
             onSubmitted: (_) => _reload(),
           ),
           const SizedBox(height: 12),
           SegmentedButton<String>(
+                showSelectedIcon: false,
             segments: const [
               ButtonSegment(value: 'user', label: Text('Residents')),
               ButtonSegment(value: 'admin', label: Text('Admins')),
@@ -103,7 +104,7 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
                   );
                 }
                 final items = (snap.data!['items'] as List).cast<Map<String, dynamic>>();
-                if (items.isEmpty) return const Center(child: Text('No users found'));
+                if (items.isEmpty) return const EmptyState(icon: Icons.people_outline, title: 'No users found');
                 return ListView.separated(
                   itemCount: items.length,
                   separatorBuilder: (_, __) => const SizedBox(height: 8),
@@ -112,9 +113,9 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
                     final name = '${u['name']}';
                     Widget? trailing;
                     if (u['isActive'] != true) {
-                      trailing = const Text('Suspended', style: TextStyle(color: Colors.red));
+                      trailing = StatusChip.status('suspended');
                     } else if (u['role'] == 'admin') {
-                      trailing = const Text('Admin');
+                      trailing = const StatusChip('Admin', tone: Tone.accent, icon: Icons.shield_outlined);
                     }
                     return Card(
                       child: ListTile(

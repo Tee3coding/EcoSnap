@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:ecosnap/shared/widgets/ui.dart';
+import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
@@ -168,7 +170,7 @@ class _ReviewDetailScreenState extends State<ReviewDetailScreen> {
           autofocus: true,
           maxLength: 255,
           decoration: const InputDecoration(
-              labelText: 'Reason (shown to the resident)', border: OutlineInputBorder()),
+              labelText: 'Reason (shown to the resident)'),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
@@ -206,8 +208,8 @@ class _ReviewDetailScreenState extends State<ReviewDetailScreen> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SizedBox(width: 110, child: Text(label, style: const TextStyle(color: Colors.grey))),
-            Expanded(child: Text(value)),
+            SizedBox(width: 110, child: Text(label, style: TextStyle(color: context.colors.muted))),
+            Expanded(child: Text(value, style: const TextStyle(fontWeight: FontWeight.w600))),
           ],
         ),
       );
@@ -219,99 +221,116 @@ class _ReviewDetailScreenState extends State<ReviewDetailScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : _s == null
-              ? Center(
+              ? ErrorState(_error ?? 'Could not load this submission', onRetry: _load)
+              : _content(),
+    );
+  }
+
+  Widget _photoCard() {
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(10),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            color: context.colors.surfaceAlt,
+            child: AuthImage(path: '/admin/submissions/${widget.submissionId}/image', height: 380),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _factsCard(Map<String, dynamic> s) {
+    final c = context.colors;
+    final confidence = (s['confidence'] as num?)?.toDouble();
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                UserAvatar(url: s['userAvatarUrl'] as String?, name: '${s['userName']}'),
+                const SizedBox(width: 12),
+                Expanded(
                   child: Column(
-                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(_error ?? 'Could not load this submission'),
-                      const SizedBox(height: 12),
-                      FilledButton(onPressed: _load, child: const Text('Retry')),
+                      Text('${s['userName']}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                      Text('${s['userEmail']}', style: TextStyle(color: c.muted, fontSize: 12.5)),
                     ],
                   ),
-                )
-              : _content(),
+                ),
+                StatusChip.status(_autoRejected ? 'rejected' : '${s['status']}'),
+              ],
+            ),
+            const SizedBox(height: 10),
+            const Divider(),
+            _row('Submitted', formatDate(s['submittedAt'] as String?)),
+            _row('AI suggestion', '${prettyCategory(s['aiCategory'] as String?)}${confidence != null ? '  (${(confidence * 100).round()}%)' : ''}'),
+            _row('Item', '${s['itemDescription'] ?? '-'}'),
+            _row('Photo quality', '${s['imageQuality'] ?? '-'}'),
+            _row('Contaminated', s['isContaminated'] == true ? 'Yes' : 'No'),
+            if ((s['reason'] as String?)?.isNotEmpty == true) ...[
+              const SizedBox(height: 8),
+              Text('AI note', style: TextStyle(fontSize: 12, color: c.faint)),
+              Text('${s['reason']}', style: TextStyle(color: c.muted)),
+            ],
+          ],
+        ),
+      ),
     );
   }
 
   Widget _content() {
     final s = _s!;
-    final confidence = (s['confidence'] as num?)?.toDouble();
+    final c = context.colors;
 
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 720),
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: Container(
-                color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                child: AuthImage(path: '/admin/submissions/${widget.submissionId}/image', height: 320),
-              ),
-            ),
-            const SizedBox(height: 16),
-            if (_autoRejected)
-              Card(
-                color: Theme.of(context).colorScheme.errorContainer,
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Icon(Icons.smart_toy_outlined),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          'Rejected automatically by the AI: ${s['rejectionReason'] ?? 'no reason saved'}\n'
-                          'If this was a mistake, choose the category below and approve it.',
-                        ),
-                      ),
-                    ],
+    final banner = _autoRejected
+        ? Container(
+            margin: const EdgeInsets.only(bottom: 16),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(color: c.dangerSoft, borderRadius: BorderRadius.circular(20)),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.smart_toy_outlined, color: c.danger),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    'Rejected automatically by the AI: ${s['rejectionReason'] ?? 'no reason saved'}. If this was a mistake, choose the category and approve it.',
+                    style: TextStyle(color: c.danger),
                   ),
                 ),
-              ),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Row(
-                        children: [
-                          UserAvatar(url: s['userAvatarUrl'] as String?, name: '${s['userName']}'),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('${s['userName']}', style: const TextStyle(fontWeight: FontWeight.bold)),
-                                Text('${s['userEmail']}', style: const TextStyle(color: Colors.grey)),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    _row('Submitted', formatDate(s['submittedAt'] as String?)),
-                    _row('Status', _autoRejected ? 'Rejected automatically' : statusLabel(s['status'] as String)),
-                    _row('AI suggestion',
-                        '${prettyCategory(s['aiCategory'] as String?)}'
-                        '${confidence != null ? '  (${(confidence * 100).round()}% confidence)' : ''}'),
-                    _row('Item', '${s['itemDescription'] ?? '-'}'),
-                    _row('AI note', '${s['reason'] ?? '-'}'),
-                    _row('Photo quality', '${s['imageQuality'] ?? '-'}'),
-                    _row('Contaminated', s['isContaminated'] == true ? 'Yes' : 'No'),
-                  ],
-                ),
-              ),
+              ],
             ),
-            const SizedBox(height: 16),
-            if (_canApprove) _decisionCard() else _resultCard(s),
-          ],
-        ),
-      ),
+          )
+        : const SizedBox.shrink();
+
+    final decision = _canApprove ? _decisionCard() : _resultCard(s);
+
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        banner,
+        LayoutBuilder(builder: (context, box) {
+          if (box.maxWidth < 900) {
+            return Column(children: [_photoCard(), const SizedBox(height: 16), _factsCard(s), const SizedBox(height: 16), decision]);
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(flex: 5, child: _photoCard()),
+              const SizedBox(width: 16),
+              Expanded(flex: 4, child: Column(children: [_factsCard(s), const SizedBox(height: 16), decision])),
+            ],
+          );
+        }),
+      ],
     );
   }
 
@@ -328,7 +347,7 @@ class _ReviewDetailScreenState extends State<ReviewDetailScreen> {
                 style: Theme.of(context).textTheme.titleMedium),
             const SizedBox(height: 12),
             InputDecorator(
-              decoration: const InputDecoration(labelText: 'Final category', border: OutlineInputBorder()),
+              decoration: const InputDecoration(labelText: 'Final category'),
               child: DropdownButtonHideUnderline(
                 child: DropdownButton<String>(
                   isExpanded: true,
@@ -381,7 +400,7 @@ class _ReviewDetailScreenState extends State<ReviewDetailScreen> {
               _category == null
                   ? 'Choose a category to see the points'
                   : 'Formula: $_formula points ($_perUnit per item x $_quantity)',
-              style: const TextStyle(color: Colors.grey),
+              style: TextStyle(color: context.colors.muted),
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
@@ -401,7 +420,7 @@ class _ReviewDetailScreenState extends State<ReviewDetailScreen> {
                 keyboardType: TextInputType.number,
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(labelText: 'Points to give', border: OutlineInputBorder()),
+                decoration: const InputDecoration(labelText: 'Points to give'),
               ),
               const SizedBox(height: 12),
               TextField(
@@ -410,18 +429,26 @@ class _ReviewDetailScreenState extends State<ReviewDetailScreen> {
                 decoration: const InputDecoration(
                   labelText: 'Reason for changing the points',
                   helperText: 'Required when the points differ from the formula',
-                  border: OutlineInputBorder(),
                 ),
               ),
             ],
             const SizedBox(height: 4),
-            Text(
-              _category == null ? '' : 'Points to give: ${value ?? '-'}',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
+            if (_category != null)
+              Container(
+                margin: const EdgeInsets.only(top: 6),
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(color: context.colors.successSoft, borderRadius: BorderRadius.circular(18)),
+                child: Row(
+                  children: [
+                    Text('Points to give', style: TextStyle(color: context.colors.muted)),
+                    const Spacer(),
+                    Text('${value ?? '-'} points', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: context.colors.success)),
+                  ],
+                ),
+              ),
             if (_error != null) ...[
               const SizedBox(height: 12),
-              Text(_error!, style: const TextStyle(color: Colors.red)),
+              Text(_error!, style: TextStyle(color: context.scheme.error)),
             ],
             const SizedBox(height: 16),
             FilledButton.icon(
@@ -433,9 +460,9 @@ class _ReviewDetailScreenState extends State<ReviewDetailScreen> {
               const SizedBox(height: 8),
               OutlinedButton.icon(
                 onPressed: _busy ? null : _reject,
-                style: OutlinedButton.styleFrom(foregroundColor: Colors.red),
+                style: OutlinedButton.styleFrom(foregroundColor: context.colors.danger, side: BorderSide(color: context.colors.danger.withValues(alpha: 0.5))),
                 icon: const Icon(Icons.close),
-                label: const Text('Reject'),
+                label: const Text('Reject with a reason'),
               ),
             ],
           ],

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:ecosnap/core/theme/app_theme.dart';
+import 'package:ecosnap/shared/widgets/ui.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/features/admin/users/user_detail_screen.dart';
@@ -72,7 +74,6 @@ class _AdminPostCommentsScreenState extends State<AdminPostCommentsScreen> {
           maxLength: 255,
           decoration: const InputDecoration(
             labelText: 'Reason (shown to the author)',
-            border: OutlineInputBorder(),
           ),
         ),
         actions: [
@@ -168,7 +169,7 @@ class _AdminPostCommentsScreenState extends State<AdminPostCommentsScreen> {
                               children: [
                                 Text('${author['name']}',
                                     style: const TextStyle(fontWeight: FontWeight.bold, decoration: TextDecoration.underline)),
-                                Text('${author['email']}', style: const TextStyle(fontSize: 12, color: Colors.grey)),
+                                Text('${author['email']}', style: TextStyle(fontSize: 12, color: context.colors.muted)),
                               ],
                             ),
                           ),
@@ -177,24 +178,23 @@ class _AdminPostCommentsScreenState extends State<AdminPostCommentsScreen> {
                     ),
                   ),
                   if (author['isActive'] != true)
-                    const Padding(
-                      padding: EdgeInsets.only(right: 8),
-                      child: Text('Suspended', style: TextStyle(color: Colors.red)),
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: StatusChip.status('suspended'),
                     ),
-                  Text(hidden ? 'Hidden' : 'Visible',
-                      style: TextStyle(color: hidden ? Colors.red : Colors.green, fontWeight: FontWeight.bold)),
+                  StatusChip.status(hidden ? 'hidden' : 'visible'),
                 ],
               ),
               const SizedBox(height: 8),
               Text.rich(TextSpan(children: [
                 if (replyTo != null)
-                  TextSpan(text: '@$replyTo ', style: const TextStyle(color: Colors.blue)),
+                  TextSpan(text: '@$replyTo ', style: TextStyle(color: context.scheme.primary)),
                 TextSpan(text: '${c['content']}'),
               ])),
               const SizedBox(height: 4),
-              Text(formatDate(c['createdAt'] as String?), style: const TextStyle(fontSize: 12, color: Colors.grey)),
+              Text(formatDate(c['createdAt'] as String?), style: TextStyle(fontSize: 12, color: context.colors.muted)),
               if (hidden && c['hiddenReason'] != null)
-                Text('Reason: ${c['hiddenReason']}', style: const TextStyle(color: Colors.red, fontSize: 12)),
+                Text('Reason: ${c['hiddenReason']}', style: TextStyle(color: context.colors.danger, fontSize: 12)),
               const SizedBox(height: 4),
               Wrap(
                 spacing: 8,
@@ -218,7 +218,7 @@ class _AdminPostCommentsScreenState extends State<AdminPostCommentsScreen> {
                     ),
                   TextButton.icon(
                     onPressed: _busy ? null : () => _delete(c),
-                    style: TextButton.styleFrom(foregroundColor: Colors.red),
+                    style: TextButton.styleFrom(foregroundColor: context.colors.danger),
                     icon: const Icon(Icons.delete_outline, size: 18),
                     label: const Text('Delete'),
                   ),

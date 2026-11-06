@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ecosnap/core/theme/app_theme.dart';
 
 class KpiCard extends StatelessWidget {
   final IconData icon;
@@ -46,7 +47,7 @@ class SectionCard extends StatelessWidget {
             Text(title, style: Theme.of(context).textTheme.titleMedium),
             if (subtitle != null) ...[
               const SizedBox(height: 4),
-              Text(subtitle!, style: const TextStyle(color: Colors.grey)),
+              Text(subtitle!, style: TextStyle(color: context.colors.muted, fontSize: 12.5)),
             ],
             const SizedBox(height: 12),
             child,
@@ -68,7 +69,7 @@ class InfoRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         children: [
-          Expanded(child: Text(label, style: const TextStyle(color: Colors.grey))),
+          Expanded(child: Text(label, style: TextStyle(color: context.colors.muted))),
           const SizedBox(width: 12),
           Flexible(
             child: Text(value, textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.bold)),
@@ -172,7 +173,7 @@ class DailyChart extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Busiest day: $maxTotal submissions', style: const TextStyle(color: Colors.grey)),
+        Text('Busiest day: $maxTotal submissions', style: TextStyle(color: context.colors.muted)),
         const SizedBox(height: 8),
         SizedBox(
           height: _height,
@@ -189,9 +190,9 @@ class DailyChart extends StatelessWidget {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.end,
                         children: [
-                          Container(height: h(_n(d, 'waiting')), color: Colors.orange),
-                          Container(height: h(_n(d, 'rejected')), color: Colors.red),
-                          Container(height: h(_n(d, 'approved')), color: Colors.green),
+                          Container(height: h(_n(d, 'waiting')), color: context.colors.accent),
+                          Container(height: h(_n(d, 'rejected')), color: context.colors.danger),
+                          ClipRRect(borderRadius: const BorderRadius.vertical(top: Radius.circular(6)), child: Container(height: h(_n(d, 'approved')), color: context.colors.success)),
                         ],
                       ),
                     ),
@@ -223,12 +224,12 @@ class DailyChart extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 8),
-        const Wrap(
+        Wrap(
           spacing: 16,
           children: [
-            _Legend(Colors.green, 'Approved'),
-            _Legend(Colors.red, 'Rejected'),
-            _Legend(Colors.orange, 'Waiting'),
+            _Legend(context.colors.success, 'Approved'),
+            _Legend(context.colors.danger, 'Rejected'),
+            _Legend(context.colors.accent, 'Waiting'),
           ],
         ),
       ],

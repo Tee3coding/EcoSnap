@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/features/admin/motivation/announcement_card.dart';
 import 'package:ecosnap/features/admin/motivation/tips_card.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
+import 'package:ecosnap/shared/widgets/ui.dart';
 
 // Lets an admin edit the motivational lines added to notifications and the daily reminder.
 class AdminMotivationPage extends StatefulWidget {
@@ -66,7 +68,7 @@ class _AdminMotivationPageState extends State<AdminMotivationPage> {
             autofocus: true,
             maxLines: 3,
             maxLength: 255,
-            decoration: const InputDecoration(border: OutlineInputBorder()),
+            decoration: const InputDecoration(),
           ),
         ),
         actions: [
@@ -117,7 +119,7 @@ class _AdminMotivationPageState extends State<AdminMotivationPage> {
   Widget _row(Map<String, dynamic> m) {
     final active = m['isActive'] == true;
     return ListTile(
-      title: Text('${m['message']}', style: TextStyle(color: active ? null : Colors.grey)),
+      title: Text('${m['message']}', style: TextStyle(color: active ? null : context.colors.muted)),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -143,11 +145,16 @@ class _AdminMotivationPageState extends State<AdminMotivationPage> {
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
-        const AnnouncementCard(),
-        const TipsCard(),
+        LayoutBuilder(builder: (context, box) {
+          if (box.maxWidth < 900) return const Column(children: [AnnouncementCard(), TipsCard()]);
+          return const Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [Expanded(child: AnnouncementCard()), SizedBox(width: 16), Expanded(child: TipsCard())],
+          );
+        }),
         Row(
           children: [
-            Text('Motivational messages', style: Theme.of(context).textTheme.headlineSmall),
+            Text('Motivational messages', style: Theme.of(context).textTheme.titleMedium),
             const Spacer(),
             IconButton(icon: const Icon(Icons.refresh), tooltip: 'Refresh', onPressed: _reload),
           ],
@@ -164,21 +171,20 @@ class _AdminMotivationPageState extends State<AdminMotivationPage> {
                 child: Center(child: CircularProgressIndicator()),
               );
             }
-            if (snap.hasError) {
-              return Column(
-                children: [
-                  Text('${snap.error}'),
-                  const SizedBox(height: 8),
-                  FilledButton(onPressed: _reload, child: const Text('Retry')),
-                ],
-              );
-            }
+            if (snap.hasError) return ErrorState('${snap.error}', onRetry: _reload);
             final all = (snap.data!['messages'] as List).cast<Map<String, dynamic>>();
-            return Column(
+            return LayoutBuilder(builder: (context, box) {
+              final cols = box.maxWidth >= 900 ? 2 : 1;
+              final w = (box.maxWidth - 16 * (cols - 1)) / cols;
+              return Wrap(
+              spacing: 16,
+              runSpacing: 16,
               children: [
                 for (final entry in _kinds.entries)
-                  Card(
-                    margin: const EdgeInsets.only(bottom: 16),
+                  SizedBox(
+                    width: w,
+                    child: Card(
+                    margin: EdgeInsets.zero,
                     child: Padding(
                       padding: const EdgeInsets.symmetric(vertical: 8),
                       child: Column(
@@ -197,9 +203,10 @@ class _AdminMotivationPageState extends State<AdminMotivationPage> {
                         ],
                       ),
                     ),
-                  ),
+                  )),
               ],
             );
+            });
           },
         ),
       ],

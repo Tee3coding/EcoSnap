@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:ecosnap/core/theme/app_theme.dart';
+import 'package:ecosnap/shared/widgets/ui.dart';
 import 'package:http_parser/http_parser.dart' show MediaType;
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
@@ -155,67 +157,86 @@ class _AdminRewardsPageState extends State<AdminRewardsPage> {
   }
 
   Widget _thumb(String? url, bool active) {
+    final c = context.colors;
     final placeholder = Container(
-      width: 56,
-      height: 56,
-      color: Colors.black12,
-      child: Icon(Icons.card_giftcard, color: active ? null : Colors.grey),
+      color: c.surfaceAlt,
+      child: Center(child: Icon(Icons.card_giftcard, size: 44, color: c.faint)),
     );
     return ClipRRect(
-      borderRadius: BorderRadius.circular(8),
-      child: url == null
-          ? placeholder
-          : Image.network(url, width: 56, height: 56, fit: BoxFit.cover,
-              errorBuilder: (context, error, stack) => placeholder),
+      borderRadius: BorderRadius.circular(16),
+      child: AspectRatio(
+        aspectRatio: 1.5,
+        child: url == null ? placeholder : Image.network(url, fit: BoxFit.cover, errorBuilder: (context, error, stack) => placeholder),
+      ),
     );
   }
 
   Widget _card(Map<String, dynamic> r) {
+    final c = context.colors;
     final active = r['isActive'] == true;
     final description = (r['description'] as String?) ?? '';
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Row(
-          children: [
-            _thumb(r['imageUrl'] as String?, active),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text('${r['name']}', style: Theme.of(context).textTheme.titleMedium),
-                      ),
-                      if (!active) ...[
-                        const SizedBox(width: 8),
-                        const Text('Hidden', style: TextStyle(color: Colors.red)),
+    final stock = (r['stockQuantity'] as num).toInt();
+    return Opacity(
+      opacity: active ? 1 : 0.65,
+      child: Card(
+        margin: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.all(10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _thumb(r['imageUrl'] as String?, active),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('${r['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
+                    Text('${r['pointCost']} points', style: TextStyle(fontWeight: FontWeight.w800, color: c.success)),
+                    if (description.isNotEmpty) Text(description, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: c.muted)),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Text('Stock $stock', style: TextStyle(fontSize: 12.5, color: c.muted)),
+                        const Spacer(),
+                        Text('${r['redeemed']} redeemed', style: TextStyle(fontSize: 12.5, color: c.muted)),
                       ],
-                    ],
+                    ),
+                    const SizedBox(height: 4),
+                    LinearProgressIndicator(
+                      value: (stock / 60).clamp(0.0, 1.0),
+                      minHeight: 7,
+                      color: stock < 20 ? c.warn : context.scheme.primary,
+                      backgroundColor: c.surfaceAlt,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ],
+                ),
+              ),
+              const Divider(height: 24),
+              Row(
+                children: [
+                  Tooltip(
+                    message: active ? 'Visible to residents' : 'Hidden from residents',
+                    child: Switch(value: active, onChanged: _busy ? null : (_) => _toggle(r)),
                   ),
-                  Text('${r['pointCost']} points - Stock ${r['stockQuantity']} - Redeemed ${r['redeemed']}'),
-                  if (description.isNotEmpty)
-                    Text(description, style: const TextStyle(color: Colors.grey)),
+                  Text(active ? 'Visible' : 'Hidden', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: active ? c.success : c.muted)),
+                  const Spacer(),
+                  IconButton.filledTonal(
+                    icon: const Icon(Icons.add_photo_alternate_outlined, size: 20),
+                    tooltip: 'Set picture',
+                    onPressed: _busy ? null : () => _setImage(r),
+                  ),
+                  const SizedBox(width: 6),
+                  IconButton.filledTonal(
+                    icon: const Icon(Icons.edit_outlined, size: 20),
+                    tooltip: 'Edit',
+                    onPressed: _busy ? null : () => _edit(r),
+                  ),
                 ],
               ),
-            ),
-            IconButton(
-              icon: const Icon(Icons.add_photo_alternate_outlined),
-              tooltip: 'Set picture',
-              onPressed: _busy ? null : () => _setImage(r),
-            ),
-            IconButton(
-              icon: const Icon(Icons.edit_outlined),
-              tooltip: 'Edit',
-              onPressed: _busy ? null : () => _edit(r),
-            ),
-            Tooltip(
-              message: active ? 'Visible to residents' : 'Hidden from residents',
-              child: Switch(value: active, onChanged: _busy ? null : (_) => _toggle(r)),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -228,7 +249,7 @@ class _AdminRewardsPageState extends State<AdminRewardsPage> {
       children: [
         Row(
           children: [
-            Text('Rewards', style: Theme.of(context).textTheme.headlineSmall),
+            const SizedBox.shrink(),
             const Spacer(),
             FilledButton.icon(
               onPressed: _busy ? null : _add,
@@ -261,9 +282,14 @@ class _AdminRewardsPageState extends State<AdminRewardsPage> {
             }
             final rewards = (snap.data!['rewards'] as List).cast<Map<String, dynamic>>();
             if (rewards.isEmpty) {
-              return const Center(child: Text('No rewards yet. Tap "Add reward".'));
+              return const EmptyState(icon: Icons.card_giftcard, title: 'No rewards yet', hint: 'Tap "Add reward" to create the first one.');
             }
-            return Column(children: [for (final r in rewards) _card(r)]);
+            return LayoutBuilder(builder: (context, box) {
+              final cols = box.maxWidth >= 1000 ? 4 : (box.maxWidth >= 700 ? 3 : (box.maxWidth >= 480 ? 2 : 1));
+              const gap = 16.0;
+              final w = (box.maxWidth - gap * (cols - 1)) / cols;
+              return Wrap(spacing: gap, runSpacing: gap, children: [for (final r in rewards) SizedBox(width: w, child: _card(r))]);
+            });
           },
         ),
       ],

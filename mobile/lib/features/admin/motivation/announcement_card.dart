@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
@@ -67,13 +68,13 @@ class _AnnouncementCardState extends State<AnnouncementCard> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('Send an announcement', style: Theme.of(context).textTheme.titleMedium),
-            const Text('Reaches every active resident. Residents who switched announcements off do not get it.',
-                style: TextStyle(color: Colors.grey)),
+            Text('Reaches every active resident. Residents who switched announcements off do not get it.',
+                style: TextStyle(color: context.colors.muted)),
             const SizedBox(height: 12),
             TextField(
               controller: _title,
               maxLength: 100,
-              decoration: const InputDecoration(labelText: 'Title', border: OutlineInputBorder()),
+              decoration: const InputDecoration(labelText: 'Title'),
             ),
             const SizedBox(height: 8),
             TextField(
@@ -81,7 +82,7 @@ class _AnnouncementCardState extends State<AnnouncementCard> {
               maxLength: 400,
               minLines: 2,
               maxLines: 5,
-              decoration: const InputDecoration(labelText: 'Message', border: OutlineInputBorder()),
+              decoration: const InputDecoration(labelText: 'Message'),
             ),
             const SizedBox(height: 8),
             Align(
