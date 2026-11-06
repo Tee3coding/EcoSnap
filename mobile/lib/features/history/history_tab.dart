@@ -3,7 +3,9 @@ import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/features/history/submission_tile.dart';
+import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/shared/utils/format.dart';
+import 'package:ecosnap/shared/widgets/ui.dart';
 
 class HistoryTab extends StatefulWidget {
   final int reloadToken;
@@ -23,6 +25,7 @@ class _HistoryTabState extends State<HistoryTab> {
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
           child: SegmentedButton<String>(
+                showSelectedIcon: false,
             segments: const [
               ButtonSegment(value: 'submissions', label: Text('Submissions')),
               ButtonSegment(value: 'points', label: Text('Points')),
@@ -139,27 +142,16 @@ class _SubmissionsListState extends State<_SubmissionsList> {
 
   @override
   Widget build(BuildContext context) {
-    if (_loading) return const Center(child: CircularProgressIndicator());
-    if (_error != null && _items.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(_error!),
-            const SizedBox(height: 8),
-            FilledButton(onPressed: _loadFirst, child: const Text('Retry')),
-          ],
-        ),
-      );
-    }
+    if (_loading) return const SkeletonList();
+    if (_error != null && _items.isEmpty) return ErrorState(_error!, onRetry: _loadFirst);
     return RefreshIndicator(
       onRefresh: _loadFirst,
       child: _items.isEmpty
           ? ListView(
               physics: const AlwaysScrollableScrollPhysics(),
               children: const [
-                SizedBox(height: 120),
-                Center(child: Text('No submissions yet')),
+                SizedBox(height: 60),
+                EmptyState(icon: Icons.photo_camera_outlined, title: 'No submissions yet', hint: 'Tap Scan to photograph your first item.'),
               ],
             )
           : ListView.builder(
@@ -243,23 +235,8 @@ class _PointsListState extends State<_PointsList> {
       child: FutureBuilder<Map<String, dynamic>>(
         future: _future,
         builder: (context, snap) {
-          if (snap.connectionState != ConnectionState.done) {
-            return ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              children: const [SizedBox(height: 160), Center(child: CircularProgressIndicator())],
-            );
-          }
-          if (snap.hasError) {
-            return ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              children: [
-                const SizedBox(height: 120),
-                Center(child: Text('${snap.error}')),
-                const SizedBox(height: 8),
-                Center(child: FilledButton(onPressed: _refresh, child: const Text('Retry'))),
-              ],
-            );
-          }
+          if (snap.connectionState != ConnectionState.done) return const SkeletonList();
+          if (snap.hasError) return ErrorState('${snap.error}', onRetry: _refresh);
           final balance = (snap.data!['balance'] as num).toInt();
           final tx = (snap.data!['transactions'] as List).cast<Map<String, dynamic>>();
 
@@ -267,38 +244,58 @@ class _PointsListState extends State<_PointsList> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 96),
             children: [
-              Card(
-                child: ListTile(
-                  leading: const Icon(Icons.stars, color: Colors.amber),
-                  title: const Text('Current balance'),
-                  trailing: Text('$balance', style: Theme.of(context).textTheme.titleLarge),
+              Container(
+                padding: const EdgeInsets.all(18),
+                margin: const EdgeInsets.only(bottom: 10),
+                decoration: BoxDecoration(color: context.colors.successSoft, borderRadius: BorderRadius.circular(22)),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Current balance', style: TextStyle(color: context.colors.muted)),
+                          Text('${formatNumber(balance)} points',
+                              style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: context.colors.success)),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
               if (tx.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Center(child: Text('No point activity yet')),
-                )
+                const EmptyState(icon: Icons.stars_outlined, title: 'No point activity yet', hint: 'Your earned and spent points will show up here.')
               else
                 for (final t in tx)
                   Card(
-                    child: ListTile(
-                      leading: Icon(
-                        (t['amount'] as num) >= 0 ? Icons.add_circle : Icons.remove_circle,
-                        color: (t['amount'] as num) >= 0 ? Colors.green : Colors.red,
-                      ),
-                      title: Text(_typeLabel(t['type'] as String)),
-                      subtitle: Text(
-                        '${t['note'] ?? ''}\n${formatDate(t['createdAt'] as String?)}'
-                        '  -  Balance ${t['balanceAfter']}',
-                      ),
-                      isThreeLine: true,
-                      trailing: Text(
-                        '${(t['amount'] as num) >= 0 ? '+' : ''}${t['amount']}',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          color: (t['amount'] as num) >= 0 ? Colors.green : Colors.red,
-                        ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Row(
+                        children: [
+                          IconTile((t['amount'] as num) >= 0 ? Icons.add : Icons.card_giftcard,
+                              tone: (t['amount'] as num) >= 0 ? Tone.success : Tone.neutral),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(_typeLabel(t['type'] as String), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                                if ((t['note'] as String?)?.isNotEmpty == true)
+                                  Text('${t['note']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: context.colors.muted)),
+                                Text('${formatDate(t['createdAt'] as String?)}  -  Balance ${t['balanceAfter']}',
+                                    style: TextStyle(fontSize: 12, color: context.colors.faint)),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            '${(t['amount'] as num) >= 0 ? '+' : ''}${t['amount']}',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 17,
+                              color: (t['amount'] as num) >= 0 ? context.colors.success : context.scheme.onSurface,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),

@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:http_parser/http_parser.dart' show MediaType;
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
@@ -94,34 +95,38 @@ class _SubmitScreenState extends State<SubmitScreen> {
             ListView(
               padding: const EdgeInsets.all(20),
               children: [
-                Card(
-                  color: Theme.of(context).colorScheme.secondaryContainer,
-                  child: const Padding(
-                    padding: EdgeInsets.all(14),
-                    child: Row(
-                      children: [
-                        Icon(Icons.lightbulb_outline),
-                        SizedBox(width: 12),
-                        Expanded(
-                          child: Text(
-                              'One item per photo, in good light, against a plain background. '
-                              'Avoid faces and personal information.'),
-                        ),
-                      ],
-                    ),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(color: context.colors.infoSoft, borderRadius: BorderRadius.circular(18)),
+                  child: Row(
+                    children: [
+                      Icon(Icons.lightbulb_outline, color: context.colors.info),
+                      const SizedBox(width: 12),
+                      const Expanded(
+                        child: Text(
+                            'One item per photo, in good light, against a plain background. '
+                            'Avoid faces and personal information.',
+                            style: TextStyle(fontSize: 13)),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 16),
                 AspectRatio(
                   aspectRatio: 4 / 3,
                   child: ClipRRect(
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(26),
                     child: hasPhoto
                         ? Image.memory(_bytes!, fit: BoxFit.cover)
                         : Container(
-                            color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                            child: const Center(
-                              child: Icon(Icons.photo_camera_outlined, size: 64),
+                            color: context.colors.surfaceAlt,
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.photo_camera_outlined, size: 56, color: context.colors.faint),
+                                const SizedBox(height: 8),
+                                Text('Take or choose a photo', style: TextStyle(color: context.colors.muted)),
+                              ],
                             ),
                           ),
                   ),
@@ -132,8 +137,8 @@ class _SubmitScreenState extends State<SubmitScreen> {
                     Expanded(
                       child: OutlinedButton.icon(
                         onPressed: _uploading ? null : () => _pick(ImageSource.camera),
-                        icon: const Icon(Icons.photo_camera),
-                        label: Text(hasPhoto ? 'Retake' : 'Take photo'),
+                        icon: const Icon(Icons.photo_camera_outlined),
+                        label: Text(hasPhoto ? 'Retake' : 'Camera'),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -148,13 +153,14 @@ class _SubmitScreenState extends State<SubmitScreen> {
                 ),
                 if (_error != null) ...[
                   const SizedBox(height: 12),
-                  Text(_error!, style: const TextStyle(color: Colors.red)),
+                  Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
                 ],
                 const SizedBox(height: 20),
                 FilledButton.icon(
+                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54), textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                   onPressed: (hasPhoto && !_uploading) ? _submit : null,
-                  icon: const Icon(Icons.send),
-                  label: const Text('Submit photo'),
+                  icon: const Icon(Icons.upload_outlined),
+                  label: const Text('Send photo'),
                 ),
               ],
             ),
@@ -170,9 +176,9 @@ class _SubmitScreenState extends State<SubmitScreen> {
                         children: [
                           CircularProgressIndicator(),
                           SizedBox(height: 16),
-                          Text('Classifying your photo...'),
+                          Text('Checking your photo', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
                           SizedBox(height: 4),
-                          Text('This can take a few seconds.'),
+                          Text('This usually takes a few seconds'),
                         ],
                       ),
                     ),

@@ -4,7 +4,9 @@ import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/features/notifications/notification_router.dart';
 import 'package:ecosnap/features/notifications/notification_settings_screen.dart';
+import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/shared/utils/format.dart';
+import 'package:ecosnap/shared/widgets/ui.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
@@ -83,23 +85,22 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
   }
 
-  Color _color(String type) {
+  Tone _tone(String type) {
     switch (type) {
       case 'points_earned':
-        return Colors.green;
+        return Tone.success;
       case 'review_result':
-        return Colors.red;
+        return Tone.danger;
       case 'redemption':
-        return Colors.purple;
+        return Tone.accent;
       case 'new_follower':
-        return Colors.blue;
-      case 'new_post':
-        return Colors.teal;
       case 'post_comment':
       case 'comment_reply':
-        return Colors.indigo;
+        return Tone.info;
+      case 'new_post':
+        return Tone.success;
       default:
-        return Colors.blueGrey;
+        return Tone.neutral;
     }
   }
 
@@ -123,28 +124,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         child: FutureBuilder<Map<String, dynamic>>(
           future: _future,
           builder: (context, snap) {
-            if (snap.connectionState != ConnectionState.done) {
-              return ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                children: const [SizedBox(height: 160), Center(child: CircularProgressIndicator())],
-              );
-            }
-            if (snap.hasError) {
-              return ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                children: [
-                  const SizedBox(height: 120),
-                  Center(child: Text('${snap.error}')),
-                  const SizedBox(height: 8),
-                  Center(child: FilledButton(onPressed: _reload, child: const Text('Retry'))),
-                ],
-              );
-            }
+            if (snap.connectionState != ConnectionState.done) return const SkeletonList(rowHeight: 84);
+            if (snap.hasError) return ErrorState('${snap.error}', onRetry: _reload);
             final items = (snap.data!['items'] as List).cast<Map<String, dynamic>>();
             if (items.isEmpty) {
               return ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
-                children: const [SizedBox(height: 120), Center(child: Text('No notifications yet'))],
+                children: const [SizedBox(height: 60), EmptyState(icon: Icons.notifications_none, title: 'No notifications yet', hint: 'Updates about your points, vouchers and community show up here.')],
               );
             }
             return ListView.builder(
@@ -155,16 +141,35 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 final n = items[i];
                 final unread = n['isRead'] != true;
                 final type = n['type'] as String;
+                final c = context.colors;
                 return Card(
-                  color: unread ? Theme.of(context).colorScheme.primaryContainer : null,
-                  child: ListTile(
-                    leading: Icon(_icon(type), color: _color(type)),
-                    isThreeLine: true,
-                    title: Text('${n['title']}',
-                        style: TextStyle(fontWeight: unread ? FontWeight.bold : FontWeight.normal)),
-                    subtitle: Text('${n['body']}\n${timeAgo(n['createdAt'] as String?)}'),
-                    trailing: unread ? const Icon(Icons.circle, size: 10, color: Colors.red) : null,
+                  color: unread ? c.successSoft.withValues(alpha: 0.5) : null,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(AppTheme.cardRadius),
                     onTap: () => _open(n),
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          IconTile(_icon(type), tone: _tone(type)),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('${n['title']}', style: TextStyle(fontSize: 15, fontWeight: unread ? FontWeight.w800 : FontWeight.w600)),
+                                const SizedBox(height: 2),
+                                Text('${n['body']}', style: TextStyle(fontSize: 13, color: c.muted)),
+                                const SizedBox(height: 4),
+                                Text(timeAgo(n['createdAt'] as String?), style: TextStyle(fontSize: 11.5, color: c.faint)),
+                              ],
+                            ),
+                          ),
+                          if (unread) Padding(padding: const EdgeInsets.only(left: 8, top: 4), child: Icon(Icons.circle, size: 10, color: c.danger)),
+                        ],
+                      ),
+                    ),
                   ),
                 );
               },

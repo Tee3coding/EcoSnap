@@ -2,11 +2,12 @@ import 'dart:async';
 import 'package:firebase_messaging/firebase_messaging.dart' show RemoteMessage;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/features/community/community_tab.dart';
 import 'package:ecosnap/features/community/create_post_screen.dart';
 import 'package:ecosnap/features/community/leaderboard_screen.dart';
-import 'package:ecosnap/features/history/history_tab.dart';
+import 'package:ecosnap/features/history/history_screen.dart';
 import 'package:ecosnap/features/home/dashboard_tab.dart';
 import 'package:ecosnap/features/notifications/notification_router.dart';
 import 'package:ecosnap/features/notifications/notifications_screen.dart';
@@ -14,6 +15,7 @@ import 'package:ecosnap/features/notifications/push_service.dart';
 import 'package:ecosnap/features/profile/profile_tab.dart';
 import 'package:ecosnap/features/rewards/rewards_tab.dart';
 import 'package:ecosnap/features/submission/presentation/submit_screen.dart';
+import 'package:ecosnap/shared/widgets/app_bottom_bar.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -23,10 +25,11 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
-  static const _titles = ['EcoSnap', 'Community', 'Rewards', 'History', 'Profile'];
+  // Tabs: 0 Home, 1 Community, 2 Rewards, 3 Profile. Scan is the button in the middle of the bar.
+  static const _titles = ['EcoSnap', 'Community', 'Rewards', 'Profile'];
   static const _home = 0;
   static const _community = 1;
-  static const _history = 3;
+  static const _rewards = 2;
 
   int _index = 0;
   int _reload = 0; // changing this makes the tabs reload their data
@@ -140,18 +143,44 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
+  void _openHistory() {
+    Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HistoryScreen()));
+  }
+
+  Widget _bell() {
+    return IconButton(
+      tooltip: 'Notifications',
+      onPressed: _openNotifications,
+      style: IconButton.styleFrom(backgroundColor: context.scheme.surface, minimumSize: const Size(46, 46)),
+      icon: Badge(
+        isLabelVisible: _unread > 0,
+        label: Text(_unread > 9 ? '9+' : '$_unread'),
+        child: const Icon(Icons.notifications_outlined),
+      ),
+    );
+  }
+
+  Widget _headerActions() {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          tooltip: 'Leaderboard',
+          style: IconButton.styleFrom(backgroundColor: context.scheme.surface, minimumSize: const Size(46, 46)),
+          icon: const Icon(Icons.emoji_events_outlined),
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LeaderboardScreen())),
+        ),
+        const SizedBox(width: 8),
+        _bell(),
+      ],
+    );
+  }
+
   Widget? _fab() {
-    if (_index == _home || _index == _history) {
-      return FloatingActionButton.extended(
-        onPressed: _scan,
-        icon: const Icon(Icons.photo_camera),
-        label: const Text('Scan waste'),
-      );
-    }
     if (_index == _community) {
       return FloatingActionButton.extended(
         onPressed: _newPost,
-        icon: const Icon(Icons.edit),
+        icon: const Icon(Icons.edit_outlined),
         label: const Text('New post'),
       );
     }
@@ -161,54 +190,34 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_titles[_index]),
-        actions: [
-          IconButton(
-            tooltip: 'Leaderboard',
-            icon: const Icon(Icons.emoji_events_outlined),
-            onPressed: () =>
-                Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LeaderboardScreen())),
-          ),
-          IconButton(
-            tooltip: 'Notifications',
-            onPressed: _openNotifications,
-            icon: Badge(
-              isLabelVisible: _unread > 0,
-              label: Text(_unread > 9 ? '9+' : '$_unread'),
-              child: const Icon(Icons.notifications_outlined),
+      // Home draws its own greeting row; the other tabs get a normal app bar
+      appBar: _index == _home
+          ? null
+          : AppBar(
+              title: Text(_titles[_index], style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
+              toolbarHeight: 64,
+              actions: [_bell(), const SizedBox(width: 12)],
             ),
-          ),
-        ],
-      ),
       body: IndexedStack(
         index: _index,
         children: [
           DashboardTab(
             reloadToken: _reload,
-            onSeeAll: () => setState(() {
-              _index = _history;
-            }),
+            onSeeAll: _openHistory,
+            onScan: _scan,
+            onRewards: () => setState(() => _index = _rewards),
+            headerActions: _headerActions(),
           ),
           CommunityTab(reloadToken: _reload),
           RewardsTab(reloadToken: _reload, onRedeemed: _bump),
-          HistoryTab(reloadToken: _reload),
           ProfileTab(reloadToken: _reload),
         ],
       ),
       floatingActionButton: _fab(),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() {
-          _index = i;
-        }),
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Home'),
-          NavigationDestination(icon: Icon(Icons.forum_outlined), selectedIcon: Icon(Icons.forum), label: 'Community'),
-          NavigationDestination(icon: Icon(Icons.card_giftcard), label: 'Rewards'),
-          NavigationDestination(icon: Icon(Icons.history), label: 'History'),
-          NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profile'),
-        ],
+      bottomNavigationBar: AppBottomBar(
+        selected: _index,
+        onTab: (i) => setState(() => _index = i),
+        onScan: _scan,
       ),
     );
   }

@@ -4,6 +4,7 @@ import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/features/auth/presentation/forgot_password_screen.dart';
 import 'package:ecosnap/features/auth/presentation/register_screen.dart';
+import 'package:ecosnap/shared/widgets/brand.dart';
 
 class LoginScreen extends StatefulWidget {
   // true = administrator-only login (used on the website)
@@ -61,23 +62,15 @@ class _LoginScreenState extends State<LoginScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(
-                    widget.adminOnly ? Icons.admin_panel_settings : Icons.recycling,
-                    size: 64,
-                    color: Colors.green,
+                  BrandHeader(
+                    title: widget.adminOnly ? 'Admin log in' : 'Welcome back',
+                    subtitle: widget.adminOnly ? 'Use your administrator account' : 'Log in to keep recycling and earning',
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    widget.adminOnly ? 'EcoSnap Admin' : 'EcoSnap',
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.headlineMedium,
-                  ),
-                  const SizedBox(height: 32),
                   TextFormField(
                     controller: _email,
                     keyboardType: TextInputType.emailAddress,
                     decoration: const InputDecoration(
-                        labelText: 'Email', border: OutlineInputBorder()),
+                        labelText: 'Email', prefixIcon: Icon(Icons.mail_outline)),
                     validator: (v) =>
                         (v == null || !v.contains('@')) ? 'Enter a valid email' : null,
                   ),
@@ -86,17 +79,18 @@ class _LoginScreenState extends State<LoginScreen> {
                     controller: _password,
                     obscureText: true,
                     decoration: const InputDecoration(
-                        labelText: 'Password', border: OutlineInputBorder()),
+                        labelText: 'Password', prefixIcon: Icon(Icons.lock_outline)),
                     validator: (v) =>
                         (v == null || v.isEmpty) ? 'Enter your password' : null,
                     onFieldSubmitted: (_) => _submit(),
                   ),
                   if (_error != null) ...[
                     const SizedBox(height: 12),
-                    Text(_error!, style: const TextStyle(color: Colors.red)),
+                    Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
                   ],
                   const SizedBox(height: 24),
                   FilledButton(
+                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54), textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                     onPressed: _loading ? null : _submit,
                     child: _loading
                         ? const SizedBox(
@@ -120,7 +114,8 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                   // Registration is only for residents, so hide it on the admin site
                 if (!widget.adminOnly)
-                  TextButton(
+                  OutlinedButton(
+                    style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(54), textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                     onPressed: () async {
                       final email = await Navigator.of(context).push<String>(
                         MaterialPageRoute(builder: (_) => const RegisterScreen()));

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
+import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 
 // Choose which optional notifications to receive. Points, rejections, redemptions and
@@ -79,20 +80,41 @@ class _NotificationSettingsScreenState extends State<NotificationSettingsScreen>
                     ]),
             )
           : ListView(
+              padding: const EdgeInsets.all(16),
               children: [
-                for (final o in _options)
-                  SwitchListTile(
-                    title: Text(o.$2),
-                    subtitle: Text(o.$3),
-                    value: _prefs![o.$1] == true,
-                    onChanged: _saving ? null : (v) => _set(o.$1, v),
+                Card(
+                  child: Column(
+                    children: [
+                      for (var i = 0; i < _options.length; i++) ...[
+                        SwitchListTile(
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+                          title: Text(_options[i].$2, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                          subtitle: Text(_options[i].$3),
+                          value: _prefs![_options[i].$1] == true,
+                          onChanged: _saving ? null : (v) => _set(_options[i].$1, v),
+                        ),
+                        if (i < _options.length - 1) const Divider(indent: 20, endIndent: 20),
+                      ],
+                    ],
                   ),
-                const Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Text(
-                    'You will always get notifications about points you earn, photos that were not accepted, '
-                    'rewards you redeem and messages from an administrator about your account.',
-                    style: TextStyle(color: Colors.grey),
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(color: context.colors.infoSoft, borderRadius: BorderRadius.circular(20)),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.shield_outlined, color: context.colors.info),
+                      const SizedBox(width: 12),
+                      const Expanded(
+                        child: Text(
+                          'You will always get notifications about points you earn, photos that were not accepted, '
+                          'rewards you redeem and messages from an administrator about your account.',
+                          style: TextStyle(fontSize: 13),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
