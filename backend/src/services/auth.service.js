@@ -86,7 +86,9 @@ export async function requestPasswordReset(email) {
   });
 }
 
-export async function resetPassword({ email, code, newPassword }) {
+// Finds the open code for an email and checks it. Wrong guesses are counted (5 at most);
+// a right code is not used up, so it can be checked first and used again for the new password.
+async function checkResetCode(email, code) {
   const [users] = await pool.query('SELECT user_id FROM users WHERE email = ?', [email]);
   const bad = () => new AppError('That code is not valid or has expired', 400);
   if (!users.length) throw bad();
@@ -103,7 +105,17 @@ export async function resetPassword({ email, code, newPassword }) {
     await pool.query('UPDATE password_resets SET attempts = attempts + 1 WHERE reset_id = ?', [reset.reset_id]);
     throw bad();
   }
+  return userId;
+}
 
+// Step 2 of the reset: the app checks the code before it shows the new-password page
+export async function verifyResetCode({ email, code }) {
+  await checkResetCode(email, code);
+  return { ok: true };
+}
+
+export async function resetPassword({ email, code, newPassword }) {
+  const userId = await checkResetCode(email, code);
   const hash = await bcrypt.hash(newPassword, 10);
   await pool.query('UPDATE users SET password_hash = ? WHERE user_id = ?', [hash, userId]);
   await pool.query('UPDATE password_resets SET used = 1 WHERE user_id = ?', [userId]);

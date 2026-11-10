@@ -29,6 +29,9 @@ router.get('/posts', asyncHandler(async (req, res) =>
 router.post('/posts', communityLimiter, uploadPhoto, asyncHandler(async (req, res) =>
   res.status(201).json({ post: await community.createPost(req.user.id, req.file, req.body?.content) })));
 
+router.get('/trending', asyncHandler(async (req, res) =>
+  res.json({ hashtags: await community.trendingHashtags(req.query.limit) })));
+
 router.get('/posts/:id', asyncHandler(async (req, res) =>
   res.json({ post: await community.getPost(req.user.id, idParam(req)) })));
 

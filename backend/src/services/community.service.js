@@ -69,8 +69,8 @@ export function listFeed(viewerId, { filter = 'all', before, limit, search }) {
   const where = [];
   const params = [];
   if (filter === 'following') {
-    where.push('(p.user_id = ? OR p.user_id IN (SELECT following_id FROM follows WHERE follower_id = ?))');
-    params.push(viewerId, viewerId);
+    where.push('p.user_id IN (SELECT following_id FROM follows WHERE follower_id = ?)'); // only people you follow, not your own posts
+    params.push(viewerId);
   }
   const term = String(search ?? '').trim().slice(0, 60);
   if (term) {
@@ -474,4 +474,25 @@ export async function adminDeleteComment(adminId, commentId, reason) {
     data: { screen: 'community' },
   });
   return { id: commentId };
+}
+
+// ---------------------------------------------------------------- trending hashtags
+// The most used #hashtags in visible posts from the last 30 days (counted from the post text)
+export async function trendingHashtags(limit = 8) {
+  const [rows] = await pool.query(
+    `SELECT content FROM posts
+     WHERE status = 'visible' AND content IS NOT NULL AND content LIKE '%#%'
+       AND created_at > (NOW() - INTERVAL 30 DAY)
+     ORDER BY post_id DESC LIMIT 500`);
+  const counts = new Map();
+  for (const r of rows) {
+    // one count per post, even if the tag is repeated
+    for (const tag of new Set(String(r.content).toLowerCase().match(/#[\p{L}\p{N}_]+/gu) ?? [])) {
+      counts.set(tag, (counts.get(tag) ?? 0) + 1);
+    }
+  }
+  return [...counts.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .slice(0, clamp(Number(limit) || 8, 1, 20))
+    .map(([tag, posts]) => ({ tag, posts }));
 }

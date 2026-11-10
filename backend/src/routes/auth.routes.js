@@ -41,6 +41,9 @@ router.post('/forgot-password', authLimiter, validate(forgotSchema), asyncHandle
   res.json({ message: 'If that email is registered, a reset code has been sent.' });
 }));
 
+router.post('/verify-reset-code', authLimiter, validate(resetSchema.pick({ email: true, code: true })),
+  asyncHandler(async (req, res) => res.json(await auth.verifyResetCode(req.body))));
+
 router.post('/reset-password', authLimiter, validate(resetSchema),
   asyncHandler(async (req, res) => res.json(await auth.resetPassword(req.body))));
 

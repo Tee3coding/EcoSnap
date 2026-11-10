@@ -6,6 +6,8 @@ import { uploadPhoto } from '../middleware/upload.js';
 import { communityLimiter } from '../middleware/rateLimit.js';
 import { asyncHandler, AppError } from '../utils/error.js';
 import * as me from '../services/me.service.js';
+import * as review from '../services/review.service.js';
+import { pool } from '../config/db.js';
 import * as notifications from '../services/notification.service.js';
 import * as profiles from '../services/profile.service.js';
 
@@ -15,6 +17,16 @@ router.use(requireAuth);
 router.get('/points', asyncHandler(async (req, res) => res.json(await me.getPoints(req.user.id))));
 router.get('/submissions', asyncHandler(async (req, res) =>
   res.json(await me.listSubmissions(req.user.id, req.query))));
+// The photo of one of the resident's own submissions (for the History thumbnails)
+router.get('/submissions/:id/image', asyncHandler(async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id < 1) throw new AppError('Invalid id', 400);
+  const [rows] = await pool.query('SELECT 1 FROM submissions WHERE submission_id = ? AND user_id = ?', [id, req.user.id]);
+  if (!rows.length) throw new AppError('Submission not found', 404);
+  res.set('Content-Type', 'image/jpeg');
+  res.set('Cache-Control', 'private, max-age=300');
+  res.send(await review.getSubmissionImage(id));
+}));
 router.get('/impact', asyncHandler(async (req, res) => res.json(await me.getImpact(req.user.id))));
 router.get('/redemptions', asyncHandler(async (req, res) =>
   res.json(await me.listRedemptions(req.user.id))));
