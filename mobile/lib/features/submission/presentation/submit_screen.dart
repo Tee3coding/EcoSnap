@@ -86,81 +86,79 @@ class _SubmitScreenState extends State<SubmitScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final hasPhoto = _bytes != null;
+    Widget soft(IconData icon, String label, VoidCallback? onTap) => Expanded(
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: c.surfaceAlt, foregroundColor: context.scheme.onSurface, minimumSize: const Size(64, 50)),
+            onPressed: onTap,
+            icon: Icon(icon, size: 20),
+            label: Text(label),
+          ),
+        );
     return Scaffold(
       appBar: AppBar(title: const Text('Scan waste')),
       body: SafeArea(
         child: Stack(
           children: [
             ListView(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
               children: [
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(color: context.colors.infoSoft, borderRadius: BorderRadius.circular(18)),
-                  child: Row(
+                AspectRatio(
+                  aspectRatio: 1.06,
+                  child: Stack(
+                    fit: StackFit.expand,
                     children: [
-                      Icon(Icons.lightbulb_outline, color: context.colors.info),
-                      const SizedBox(width: 12),
-                      const Expanded(
-                        child: Text(
-                            'One item per photo, in good light, against a plain background. '
-                            'Avoid faces and personal information.',
-                            style: TextStyle(fontSize: 13)),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(30),
+                        child: hasPhoto
+                            ? Image.memory(_bytes!, fit: BoxFit.cover)
+                            : Container(
+                                color: c.surfaceAlt,
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(Icons.photo_camera_outlined, size: 56, color: c.faint),
+                                    const SizedBox(height: 8),
+                                    Text('Take or choose a photo', style: TextStyle(color: c.muted)),
+                                  ],
+                                ),
+                              ),
                       ),
+                      if (hasPhoto)
+                        Positioned(
+                          top: 14,
+                          right: 14,
+                          child: Material(
+                            color: context.scheme.surface,
+                            shape: const CircleBorder(),
+                            elevation: 2,
+                            child: IconButton(icon: const Icon(Icons.refresh), tooltip: 'Retake', onPressed: _uploading ? null : () => _pick(ImageSource.camera)),
+                          ),
+                        ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 16),
-                AspectRatio(
-                  aspectRatio: 4 / 3,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(26),
-                    child: hasPhoto
-                        ? Image.memory(_bytes!, fit: BoxFit.cover)
-                        : Container(
-                            color: context.colors.surfaceAlt,
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(Icons.photo_camera_outlined, size: 56, color: context.colors.faint),
-                                const SizedBox(height: 8),
-                                Text('Take or choose a photo', style: TextStyle(color: context.colors.muted)),
-                              ],
-                            ),
-                          ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: _uploading ? null : () => _pick(ImageSource.camera),
-                        icon: const Icon(Icons.photo_camera_outlined),
-                        label: Text(hasPhoto ? 'Retake' : 'Camera'),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: _uploading ? null : () => _pick(ImageSource.gallery),
-                        icon: const Icon(Icons.photo_library_outlined),
-                        label: const Text('Gallery'),
-                      ),
-                    ),
-                  ],
-                ),
+                const SizedBox(height: 18),
+                Text('Tip: one clear item, good light, no filters.', style: TextStyle(color: c.muted)),
                 if (_error != null) ...[
                   const SizedBox(height: 12),
-                  Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                  Text(_error!, style: TextStyle(color: c.danger)),
                 ],
-                const SizedBox(height: 20),
+                const SizedBox(height: 22),
                 FilledButton.icon(
-                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54), textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(58), textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
                   onPressed: (hasPhoto && !_uploading) ? _submit : null,
                   icon: const Icon(Icons.upload_outlined),
                   label: const Text('Send photo'),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    soft(Icons.photo_camera_outlined, hasPhoto ? 'Retake' : 'Camera', _uploading ? null : () => _pick(ImageSource.camera)),
+                    const SizedBox(width: 12),
+                    soft(Icons.photo_library_outlined, 'Gallery', _uploading ? null : () => _pick(ImageSource.gallery)),
+                  ],
                 ),
               ],
             ),

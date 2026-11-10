@@ -7,6 +7,10 @@ import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/features/community/community_tab.dart';
 import 'package:ecosnap/features/community/create_post_screen.dart';
 import 'package:ecosnap/features/community/leaderboard_screen.dart';
+import 'package:ecosnap/features/community/post_search_screen.dart';
+import 'package:ecosnap/features/community/user_search_screen.dart';
+import 'package:ecosnap/features/rewards/vouchers_screen.dart';
+import 'package:ecosnap/core/theme/appearance_widgets.dart';
 import 'package:ecosnap/features/history/history_screen.dart';
 import 'package:ecosnap/features/home/dashboard_tab.dart';
 import 'package:ecosnap/features/notifications/notification_router.dart';
@@ -114,6 +118,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       SnackBar(
         content: Text(n == null ? 'New notification' : '${n.title ?? ''}: ${n.body ?? ''}'),
         action: SnackBarAction(label: 'View', onPressed: _openNotifications),
+        persist: false, // a snackbar with an action stays until dismissed unless this is false
+        duration: const Duration(seconds: 5),
       ),
     );
     _refreshAll();
@@ -160,6 +166,62 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
+  // Round buttons at the right of each tab's title (Community: search; Rewards: vouchers; Profile: appearance)
+  List<Widget> _tabActions() {
+    final style = IconButton.styleFrom(backgroundColor: context.scheme.surface, minimumSize: const Size(46, 46));
+    switch (_index) {
+      case _community:
+        return [
+          IconButton(
+            tooltip: 'Search posts and #hashtags',
+            style: style,
+            icon: const Icon(Icons.search),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PostSearchScreen())),
+          ),
+          const SizedBox(width: 8),
+          IconButton(
+            tooltip: 'Find people',
+            style: style,
+            icon: const Icon(Icons.people_outline),
+            onPressed: () async {
+              await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UserSearchScreen()));
+              if (mounted) _bump();
+            },
+          ),
+        ];
+      case _rewards:
+        return [
+          IconButton(
+            tooltip: 'My vouchers',
+            style: style,
+            icon: const Icon(Icons.sell_outlined),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const VouchersScreen())),
+          ),
+        ];
+      case 3:
+        return [
+          IconButton(
+            tooltip: 'Appearance',
+            style: style,
+            icon: const Icon(Icons.tune),
+            onPressed: () => showModalBottomSheet<void>(
+              context: context,
+              builder: (_) => const SafeArea(child: Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 16), child: AppearanceCard())),
+            ),
+          ),
+          const SizedBox(width: 8),
+          IconButton(
+            tooltip: 'Log out',
+            style: style,
+            icon: const Icon(Icons.logout),
+            onPressed: () => context.read<AuthProvider>().logout(),
+          ),
+        ];
+      default:
+        return [_bell()];
+    }
+  }
+
   Widget _headerActions() {
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -196,7 +258,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           : AppBar(
               title: Text(_titles[_index], style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
               toolbarHeight: 64,
-              actions: [_bell(), const SizedBox(width: 12)],
+              actions: [..._tabActions(), const SizedBox(width: 12)],
             ),
       body: IndexedStack(
         index: _index,

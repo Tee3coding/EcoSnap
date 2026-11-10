@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
-import 'package:ecosnap/shared/utils/format.dart';
+import 'package:ecosnap/shared/utils/format_history.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 
 class VouchersScreen extends StatefulWidget {
@@ -38,13 +38,20 @@ class _VouchersScreenState extends State<VouchersScreen> {
     final c = context.colors;
     final placeholder = Container(color: c.surfaceAlt, child: Icon(Icons.card_giftcard, color: c.faint));
     return ClipRRect(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(18),
       child: SizedBox(
-        width: 64,
-        height: 64,
+        width: 74,
+        height: 74,
         child: url == null ? placeholder : Image.network(url, fit: BoxFit.cover, errorBuilder: (context, error, stack) => placeholder),
       ),
     );
+  }
+
+  // Days until the voucher expires (negative when it already has)
+  int? _daysLeft(String? iso) {
+    final d = DateTime.tryParse(iso ?? '')?.toLocal();
+    if (d == null) return null;
+    return d.difference(DateTime.now()).inDays;
   }
 
   Widget _ticket(Map<String, dynamic> v) {
@@ -52,59 +59,83 @@ class _VouchersScreenState extends State<VouchersScreen> {
     final status = v['status'] as String;
     final active = status == 'issued';
     final code = v['voucherCode'] as String;
+    final left = _daysLeft(v['expiresAt'] as String?);
+    final soon = active && left != null && left <= 7;
+
+    // second line: "Expires in 3 days" / "Expires 20 Dec" / "Used on 2 Nov"
+    String when;
+    Color whenColor = c.muted;
+    if (status == 'used') {
+      when = 'Used';
+    } else if (status == 'expired') {
+      when = 'Expired ${formatRelativeDay(v['expiresAt'] as String?, withTime: false)}';
+    } else if (soon) {
+      when = left <= 0 ? 'Expires today' : 'Expires in $left ${left == 1 ? 'day' : 'days'}';
+      whenColor = c.warn;
+    } else {
+      when = 'Expires ${formatRelativeDay(v['expiresAt'] as String?, withTime: false)}'.replaceFirst('Today', 'today');
+    }
 
     return Opacity(
       opacity: active ? 1 : 0.6,
       child: Card(
         child: Padding(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.fromLTRB(16, 16, 12, 10),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _thumb(v['imageUrl'] as String?),
                   const SizedBox(width: 14),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(v['rewardName'] as String, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-                        const SizedBox(height: 2),
-                        Text('Valid until ${formatDate(v['expiresAt'] as String?)}', style: TextStyle(fontSize: 12.5, color: c.muted)),
-                        Text('${v['pointsSpent']} points spent', style: TextStyle(fontSize: 12, color: c.faint)),
-                      ],
-                    ),
-                  ),
-                  StatusChip.status(status),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Container(
-                padding: const EdgeInsets.fromLTRB(14, 4, 4, 4),
-                decoration: BoxDecoration(color: active ? c.successSoft : c.surfaceAlt, borderRadius: BorderRadius.circular(14)),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: SelectableText(
-                        code,
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: 1.5, color: active ? c.success : c.muted),
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(v['rewardName'] as String, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                          const SizedBox(height: 4),
+                          Text(when, style: TextStyle(fontSize: 14, color: whenColor)),
+                        ],
                       ),
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.copy, size: 20),
-                      tooltip: 'Copy code',
-                      onPressed: () async {
-                        final messenger = ScaffoldMessenger.of(context);
-                        await Clipboard.setData(ClipboardData(text: code));
-                        messenger.showSnackBar(const SnackBar(content: Text('Code copied')));
-                      },
-                    ),
-                  ],
-                ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(right: 4),
+                    child: active ? StatusChip('Active', tone: soon ? Tone.warn : Tone.success) : StatusChip(status == 'used' ? 'Used' : 'Expired', tone: status == 'used' ? Tone.neutral : Tone.danger),
+                  ),
+                ],
               ),
-              const SizedBox(height: 8),
-              Text('Redeemed ${formatDate(v['redeemedAt'] as String?)}', style: TextStyle(fontSize: 12, color: c.faint)),
+              const SizedBox(height: 14),
+              // dashed tear-off line, then the code and the copy button
+              LayoutBuilder(builder: (context, box) {
+                final n = (box.maxWidth / 9).floor();
+                return Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [for (var i = 0; i < n; i++) Container(width: 5, height: 1.5, color: c.line)],
+                );
+              }),
+              Row(
+                children: [
+                  Expanded(
+                    child: SelectableText(
+                      code,
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, letterSpacing: 0.5, color: active ? c.success : c.faint),
+                    ),
+                  ),
+                  IconButton(
+                    icon: Icon(Icons.copy_outlined, size: 22, color: c.muted),
+                    tooltip: 'Copy code',
+                    onPressed: () async {
+                      final messenger = ScaffoldMessenger.of(context);
+                      await Clipboard.setData(ClipboardData(text: code));
+                      messenger.showSnackBar(const SnackBar(content: Text('Code copied')));
+                    },
+                  ),
+                ],
+              ),
             ],
           ),
         ),

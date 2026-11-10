@@ -5,7 +5,7 @@ import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/features/notifications/notification_router.dart';
 import 'package:ecosnap/features/notifications/notification_settings_screen.dart';
 import 'package:ecosnap/core/theme/app_theme.dart';
-import 'package:ecosnap/shared/utils/format.dart';
+import 'package:ecosnap/shared/utils/format_history.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 
 class NotificationsScreen extends StatefulWidget {
@@ -63,9 +63,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   IconData _icon(String type) {
     switch (type) {
       case 'points_earned':
-        return Icons.stars;
+        return Icons.star_outline_rounded;
       case 'review_result':
-        return Icons.cancel;
+        return Icons.close_rounded;
       case 'redemption':
         return Icons.card_giftcard;
       case 'tip':
@@ -104,6 +104,42 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
   }
 
+  Widget _tile(Map<String, dynamic> n) {
+    final unread = n['isRead'] != true;
+    final type = n['type'] as String;
+    final c = context.colors;
+    return Card(
+      color: unread ? c.successSoft.withValues(alpha: 0.6) : null,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
+        onTap: () => _open(n),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              IconTile(_icon(type), tone: _tone(type), size: 52),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('${n['title']}', style: TextStyle(fontSize: 16, fontWeight: unread ? FontWeight.w800 : FontWeight.w700)),
+                    const SizedBox(height: 2),
+                    Text('${n['body']}', style: TextStyle(fontSize: 14, color: c.muted, height: 1.35)),
+                    const SizedBox(height: 4),
+                    Text(formatRelativeDay(n['createdAt'] as String?).replaceFirst('Today, ', ''), style: TextStyle(fontSize: 12.5, color: c.faint)),
+                  ],
+                ),
+              ),
+              if (unread) Padding(padding: const EdgeInsets.only(left: 8, top: 4), child: Icon(Icons.circle, size: 11, color: c.danger)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -112,11 +148,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         actions: [
           IconButton(
             tooltip: 'Notification settings',
-            icon: const Icon(Icons.settings_outlined),
+            icon: const Icon(Icons.tune),
             onPressed: () => Navigator.of(context)
                 .push(MaterialPageRoute(builder: (_) => const NotificationSettingsScreen())),
           ),
-          TextButton(onPressed: _markAll, child: const Text('Mark all read')),
+          const SizedBox(width: 8),
         ],
       ),
       body: RefreshIndicator(
@@ -133,46 +169,28 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 children: const [SizedBox(height: 60), EmptyState(icon: Icons.notifications_none, title: 'No notifications yet', hint: 'Updates about your points, vouchers and community show up here.')],
               );
             }
-            return ListView.builder(
+            final c = context.colors;
+            final now = DateTime.now();
+            bool isToday(Map<String, dynamic> n) {
+              final d = DateTime.tryParse('${n['createdAt']}')?.toLocal();
+              return d != null && d.year == now.year && d.month == now.month && d.day == now.day;
+            }
+            final today = [for (final n in items) if (isToday(n)) n];
+            final earlier = [for (final n in items) if (!isToday(n)) n];
+            Widget group(String label, List<Map<String, dynamic>> list) => list.isEmpty
+                ? const SizedBox.shrink()
+                : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Padding(padding: const EdgeInsets.fromLTRB(4, 12, 4, 6), child: Text(label, style: TextStyle(fontWeight: FontWeight.w800, color: c.muted))),
+                    for (final n in list) _tile(n),
+                  ]);
+            return ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.all(16),
-              itemCount: items.length,
-              itemBuilder: (context, i) {
-                final n = items[i];
-                final unread = n['isRead'] != true;
-                final type = n['type'] as String;
-                final c = context.colors;
-                return Card(
-                  color: unread ? c.successSoft.withValues(alpha: 0.5) : null,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-                    onTap: () => _open(n),
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          IconTile(_icon(type), tone: _tone(type)),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('${n['title']}', style: TextStyle(fontSize: 15, fontWeight: unread ? FontWeight.w800 : FontWeight.w600)),
-                                const SizedBox(height: 2),
-                                Text('${n['body']}', style: TextStyle(fontSize: 13, color: c.muted)),
-                                const SizedBox(height: 4),
-                                Text(timeAgo(n['createdAt'] as String?), style: TextStyle(fontSize: 11.5, color: c.faint)),
-                              ],
-                            ),
-                          ),
-                          if (unread) Padding(padding: const EdgeInsets.only(left: 8, top: 4), child: Icon(Icons.circle, size: 10, color: c.danger)),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              },
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+              children: [
+                Align(alignment: Alignment.centerRight, child: TextButton(onPressed: _markAll, child: const Text('Mark all read', style: TextStyle(fontWeight: FontWeight.w800)))),
+                group('Today', today),
+                group('Earlier', earlier),
+              ],
             );
           },
         ),

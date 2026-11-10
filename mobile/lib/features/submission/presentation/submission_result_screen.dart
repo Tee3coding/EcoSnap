@@ -53,28 +53,36 @@ class SubmissionResultScreen extends StatelessWidget {
             const SizedBox(height: 8),
             Text(result.message, textAlign: TextAlign.center, style: TextStyle(color: c.muted, fontSize: 14.5)),
             const SizedBox(height: 24),
-            if (rejected)
+            if (rejected) ...[
+              Card(
+                margin: EdgeInsets.zero,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(22, 14, 22, 14),
+                  child: Column(
+                    children: [
+                      if ((result.reason ?? '').isNotEmpty && result.reason != result.message) _fact(context, 'Reason', result.reason!),
+                      _fact(context, 'Item', (result.itemDescription ?? '').isNotEmpty ? result.itemDescription! : 'Not recognised'),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
               Container(
                 padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(color: c.infoSoft, borderRadius: BorderRadius.circular(20)),
+                decoration: BoxDecoration(color: c.infoSoft, borderRadius: BorderRadius.circular(22)),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(children: [Icon(Icons.lightbulb_outline, color: c.info, size: 20), const SizedBox(width: 8), Text('Tips for a good photo', style: TextStyle(fontWeight: FontWeight.w800, color: c.info))]),
-                    const SizedBox(height: 10),
-                    for (final tip in const [
-                      'Take a real photo, not a screenshot or drawing',
-                      'One type of item per photo',
-                      'Good light, with the item in focus',
-                      'A plain background, and no faces or personal information',
-                    ])
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 3),
-                        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [Icon(Icons.check, size: 16, color: c.info), const SizedBox(width: 8), Expanded(child: Text(tip))]),
-                      ),
+                    Row(children: [Icon(Icons.info_outline, color: c.info, size: 22), const SizedBox(width: 10), Text('Photo tips', style: TextStyle(fontWeight: FontWeight.w800, color: c.info, fontSize: 16))]),
+                    const SizedBox(height: 6),
+                    const Padding(
+                      padding: EdgeInsets.only(left: 32),
+                      child: Text('Show one item at a time, fill the frame, use daylight.', style: TextStyle(height: 1.4)),
+                    ),
                   ],
                 ),
-              )
+              ),
+            ]
             else
               Card(
                 child: Padding(
@@ -105,8 +113,8 @@ class SubmissionResultScreen extends StatelessWidget {
             FilledButton.icon(
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
               onPressed: () => Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const SubmitScreen())),
-              icon: const Icon(Icons.photo_camera_outlined),
-              label: Text(rejected ? 'Take another photo' : 'Scan another'),
+              icon: const Icon(Icons.photo_camera_outlined, size: 20),
+              label: Text(rejected ? 'Try again' : 'Scan another'),
             ),
             const SizedBox(height: 6),
             TextButton(

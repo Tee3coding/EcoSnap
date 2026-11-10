@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ecosnap/shared/widgets/dashed_box.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
@@ -114,27 +115,28 @@ class _RewardsTabState extends State<RewardsTab> {
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(vertical: 20),
-                decoration: BoxDecoration(
-                  color: c.successSoft,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: c.success, width: 1.5),
-                ),
-                child: SelectableText(
-                  code,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: 2, color: c.success),
+                child: DashedBox(
+                  color: c.success,
+                  radius: 20,
+                  fill: c.successSoft,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 24),
+                    child: SelectableText(
+                      code,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, letterSpacing: 1.5, color: c.success),
+                    ),
+                  ),
                 ),
               ),
               const SizedBox(height: 14),
-              Text('Valid until ${formatDate(red['expiresAt'] as String?)}', style: TextStyle(color: c.muted)),
-              Text('New balance: ${red['newBalance']} points', style: TextStyle(color: c.muted)),
-              const SizedBox(height: 6),
-              Text('This is a simulated voucher for the prototype.', style: TextStyle(color: c.faint, fontSize: 12)),
-              const SizedBox(height: 18),
+              Text('Valid until ${formatLongDate(red['expiresAt'] as String?)}', style: TextStyle(color: c.muted)),
+              const SizedBox(height: 20),
               Row(
                 children: [
                   Expanded(
-                    child: OutlinedButton.icon(
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(backgroundColor: c.successSoft, foregroundColor: c.success, padding: const EdgeInsets.symmetric(horizontal: 12)),
                       onPressed: () async {
                         await Clipboard.setData(ClipboardData(text: code));
                         messenger.showSnackBar(const SnackBar(content: Text('Code copied')));
@@ -176,7 +178,6 @@ class _RewardsTabState extends State<RewardsTab> {
     final cost = (r['pointCost'] as num).toInt();
     final inStock = r['inStock'] == true;
     final canAfford = balance >= cost;
-    final description = (r['description'] as String?) ?? '';
 
     String status;
     Color statusColor;
@@ -187,7 +188,7 @@ class _RewardsTabState extends State<RewardsTab> {
       status = 'Need ${cost - balance} more';
       statusColor = c.warn;
     } else {
-      status = 'In stock: ${r['stockQuantity']}';
+      status = 'In stock';
       statusColor = c.muted;
     }
     final enabled = inStock && canAfford && !_busy;
@@ -206,9 +207,8 @@ class _RewardsTabState extends State<RewardsTab> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(r['name'] as String, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                  if (description.isNotEmpty) Text(description, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: c.muted)),
                   const SizedBox(height: 2),
-                  Text(status, style: TextStyle(fontSize: 12, color: statusColor, fontWeight: FontWeight.w600)),
+                  Text(status, style: TextStyle(fontSize: 13, color: statusColor, fontWeight: FontWeight.w600)),
                 ],
               ),
             ),

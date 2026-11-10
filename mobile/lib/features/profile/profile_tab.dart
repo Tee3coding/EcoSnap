@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/theme/app_theme.dart';
-import 'package:ecosnap/core/theme/appearance_widgets.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/features/community/blocked_users_screen.dart';
 import 'package:ecosnap/features/community/leaderboard_screen.dart';
@@ -56,35 +55,30 @@ class ProfileTab extends StatelessWidget {
       userId: user.id,
       own: true,
       reloadToken: reloadToken,
-      extra: [
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                const IconTile(Icons.star_rounded, tone: Tone.accent),
-                const SizedBox(width: 14),
-                const Expanded(child: Text('Points', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600))),
-                Text(formatNumber(user.pointsBalance), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: c.accentDark)),
-              ],
-            ),
-          ),
+      // points sit next to the Edit profile button
+      headerExtra: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(color: c.accentSoft, borderRadius: BorderRadius.circular(99)),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.star_rounded, size: 18, color: c.accentDark),
+            const SizedBox(width: 6),
+            Text(formatNumber(user.pointsBalance), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: c.accentDark)),
+          ],
         ),
-        _menu(context, [
-          (Icons.history, 'History', Tone.neutral, () => const HistoryScreen()),
-          (Icons.menu_book_outlined, 'Recycling guide', Tone.info, () => const RecyclingGuideScreen()),
-          (Icons.emoji_events_outlined, 'Leaderboard', Tone.accent, () => const LeaderboardScreen()),
-          (Icons.notifications_active_outlined, 'Notification settings', Tone.success, () => const NotificationSettingsScreen()),
-          (Icons.block_outlined, 'Blocked people', Tone.danger, () => const BlockedUsersScreen()),
-        ]),
-        const AppearanceCard(),
-        OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(side: BorderSide(color: c.line), foregroundColor: context.scheme.onSurface),
-          onPressed: auth.logout,
-          icon: const Icon(Icons.logout),
-          label: const Text('Log out'),
-        ),
-      ],
+      ),
+      menu: Column(
+        children: [
+          _menu(context, [
+            (Icons.history, 'History', Tone.neutral, () => const HistoryScreen()),
+            (Icons.menu_book_outlined, 'Recycling guide', Tone.info, () => const RecyclingGuideScreen()),
+            (Icons.emoji_events_outlined, 'Leaderboard', Tone.accent, () => const LeaderboardScreen()),
+            (Icons.notifications_active_outlined, 'Notification settings', Tone.success, () => const NotificationSettingsScreen()),
+            (Icons.block_outlined, 'Blocked people', Tone.danger, () => const BlockedUsersScreen()),
+          ]),
+        ],
+      ),
     );
   }
 }

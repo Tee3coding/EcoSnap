@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/shared/utils/format.dart';
+import 'package:ecosnap/shared/utils/format_history.dart';
+import 'package:ecosnap/shared/widgets/auth_image.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 
+// One row of the Submissions history: the photo, what it was, when, and one status chip
 class SubmissionTile extends StatelessWidget {
   final Map<String, dynamic> s;
   const SubmissionTile({super.key, required this.s});
@@ -10,31 +13,27 @@ class SubmissionTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final id = (s['id'] as num).toInt();
     final status = s['status'] as String;
     final qty = (s['quantity'] as num?)?.toInt() ?? 1;
     final points = (s['pointsAwarded'] as num?)?.toInt() ?? 0;
     final category = (s['finalCategory'] ?? s['aiCategory']) as String?;
 
-    IconData icon;
-    Tone tone;
     String title;
-    String? reason;
+    Widget chip;
     switch (status) {
       case 'approved':
-        icon = Icons.check_rounded;
-        tone = Tone.success;
         title = '${prettyCategory(category)} x$qty';
+        chip = const StatusChip('Approved', tone: Tone.success);
         break;
       case 'rejected':
-        icon = Icons.close_rounded;
-        tone = Tone.danger;
-        title = 'Photo not accepted';
-        reason = (s['rejectionReason'] as String?) ?? 'Rejected';
+        title = 'Item not clear';
+        final reason = (s['rejectionReason'] as String?)?.trim();
+        chip = StatusChip(reason == null || reason.isEmpty ? 'Rejected' : 'Rejected: $reason', tone: Tone.danger);
         break;
       default:
-        icon = Icons.schedule;
-        tone = Tone.warn;
-        title = category == null ? 'Photo #${s['id']}' : '${prettyCategory(category)} x$qty';
+        title = category == null ? 'Photo #$id' : '${prettyCategory(category)} x$qty';
+        chip = const StatusChip('Waiting', tone: Tone.warn);
     }
 
     return Card(
@@ -42,22 +41,24 @@ class SubmissionTile extends StatelessWidget {
         padding: const EdgeInsets.all(14),
         child: Row(
           children: [
-            IconTile(icon, tone: tone),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(18),
+              child: Container(color: c.surfaceAlt, child: AuthImage(key: ValueKey('hist-$id'), path: '/me/submissions/$id/image', width: 64, height: 64, fit: BoxFit.cover)),
+            ),
             const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                  if (reason != null) Text(reason, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: c.danger)),
-                  Text(formatDate(s['submittedAt'] as String?), style: TextStyle(fontSize: 12, color: c.muted)),
+                  Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 2),
+                  Text(formatRelativeDay(s['submittedAt'] as String?), style: TextStyle(fontSize: 13.5, color: c.muted)),
+                  const SizedBox(height: 6),
+                  Align(alignment: Alignment.centerLeft, child: chip),
                 ],
               ),
             ),
-            if (status == 'approved')
-              Text('+$points', style: TextStyle(color: c.success, fontWeight: FontWeight.w800, fontSize: 17))
-            else
-              StatusChip.status(status),
+            if (status == 'approved') Text('+$points', style: TextStyle(color: c.success, fontWeight: FontWeight.w800, fontSize: 18)),
           ],
         ),
       ),
