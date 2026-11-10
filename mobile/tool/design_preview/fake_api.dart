@@ -338,8 +338,8 @@ class FakeApi extends ApiClient {
     if (p == '/admin/community/posts') {
       return {
         'items': [
-          {'id': 1, 'content': 'Sorted two weeks of plastic today! The bottle bank is open late.', 'imageUrl': photoUrl, 'status': 'visible', 'hiddenReason': null, 'createdAt': _ago(3), 'commentCount': 6, 'author': _author(2, 'Aisha Rahman')},
-          {'id': 2, 'content': 'Selling old electronics, message me for a cheap deal!!', 'imageUrl': null, 'status': 'hidden', 'hiddenReason': 'Spam', 'createdAt': _ago(30), 'commentCount': 1, 'author': _author(3, 'Daniel Wong')}
+          {'id': 1, 'content': 'Sorted two weeks of plastic today! The bottle bank is open late.', 'imageUrl': photoUrl, 'status': 'visible', 'hiddenReason': null, 'createdAt': _ago(3), 'commentCount': 6, 'reportCount': 0, 'author': _author(2, 'Aisha Rahman')},
+          {'id': 2, 'content': 'Selling old electronics, message me for a cheap deal!!', 'imageUrl': null, 'status': 'hidden', 'hiddenReason': 'Spam', 'createdAt': _ago(30), 'commentCount': 1, 'reportCount': 3, 'author': _author(3, 'Daniel Wong')}
         ],
         'page': 1,
         'limit': 20,
