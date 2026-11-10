@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/features/community/user_profile_screen.dart';
 import 'package:ecosnap/features/community/user_row_tile.dart';
+import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 
 // Followers or following of a resident. Each row has Follow / Follow back / Following.
@@ -10,7 +11,8 @@ class FollowListScreen extends StatefulWidget {
   final int userId;
   final String mode; // 'followers' or 'following'
   final String title;
-  const FollowListScreen({super.key, required this.userId, required this.mode, required this.title});
+  final String? name; // whose lists these are, shown in the app bar
+  const FollowListScreen({super.key, required this.userId, required this.mode, required this.title, this.name});
 
   @override
   State<FollowListScreen> createState() => _FollowListScreenState();
@@ -18,6 +20,7 @@ class FollowListScreen extends StatefulWidget {
 
 class _FollowListScreenState extends State<FollowListScreen> {
   late Future<Map<String, dynamic>> _future;
+  late String _mode = widget.mode;
 
   @override
   void initState() {
@@ -28,7 +31,7 @@ class _FollowListScreenState extends State<FollowListScreen> {
   Future<Map<String, dynamic>> _load() => context
       .read<AuthProvider>()
       .api
-      .get('/community/users/${widget.userId}/${widget.mode}?limit=100');
+      .get('/community/users/${widget.userId}/$_mode?limit=100');
 
   Future<void> _reload() async {
     final f = _load();
@@ -43,8 +46,37 @@ class _FollowListScreenState extends State<FollowListScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(widget.title)),
-      body: RefreshIndicator(
+      appBar: AppBar(title: Text(widget.name ?? widget.title)),
+      body: Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 6),
+          child: Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(color: context.colors.surfaceAlt, borderRadius: BorderRadius.circular(99)),
+            child: Row(children: [
+              for (final e in const [('followers', 'Followers'), ('following', 'Following')])
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () => setState(() {
+                      _mode = e.$1;
+                      _future = _load();
+                    }),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: _mode == e.$1 ? context.scheme.surface : Colors.transparent,
+                        borderRadius: BorderRadius.circular(99),
+                        boxShadow: _mode == e.$1 ? [BoxShadow(color: context.scheme.shadow.withValues(alpha: 0.10), blurRadius: 8, offset: const Offset(0, 2))] : null,
+                      ),
+                      child: Text(e.$2, style: TextStyle(fontWeight: _mode == e.$1 ? FontWeight.w800 : FontWeight.w500, color: _mode == e.$1 ? context.scheme.primary : context.colors.muted)),
+                    ),
+                  ),
+                ),
+            ]),
+          ),
+        ),
+        Expanded(child: RefreshIndicator(
         onRefresh: _reload,
         child: FutureBuilder<Map<String, dynamic>>(
           future: _future,
@@ -57,7 +89,7 @@ class _FollowListScreenState extends State<FollowListScreen> {
                 physics: const AlwaysScrollableScrollPhysics(),
                 children: [
                   const SizedBox(height: 60),
-                  EmptyState(icon: Icons.people_outline, title: widget.mode == 'followers' ? 'No followers yet' : 'Not following anyone yet'),
+                  EmptyState(icon: Icons.people_outline, title: _mode == 'followers' ? 'No followers yet' : 'Not following anyone yet'),
                 ],
               );
             }
@@ -77,7 +109,7 @@ class _FollowListScreenState extends State<FollowListScreen> {
             );
           },
         ),
-      ),
+      ))]),
     );
   }
 }

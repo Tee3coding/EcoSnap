@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
+import 'package:ecosnap/shared/widgets/user_avatar.dart';
 
 class CreatePostScreen extends StatefulWidget {
   const CreatePostScreen({super.key});
@@ -101,14 +102,37 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
+    final user = context.watch<AuthProvider>().user;
+    final name = user?.name ?? '';
+    Widget tool(IconData icon, String label, VoidCallback? onTap) => Expanded(
+          child: InkWell(
+            borderRadius: BorderRadius.circular(18),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(icon, color: context.scheme.primary, size: 22),
+                  const SizedBox(width: 8),
+                  Text(label, style: TextStyle(color: context.scheme.primary, fontWeight: FontWeight.w700)),
+                ],
+              ),
+            ),
+          ),
+        );
+
     return Scaffold(
       appBar: AppBar(
-        title: const Text('New post'),
+        leading: IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.of(context).maybePop()),
+        centerTitle: true,
+        title: const Text('New post', style: TextStyle(fontWeight: FontWeight.w800)),
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 16),
             child: FilledButton(
-              style: FilledButton.styleFrom(minimumSize: const Size(84, 40)),
+              style: FilledButton.styleFrom(minimumSize: const Size(84, 42)),
               onPressed: _busy ? null : _post,
               child: const Text('Share'),
             ),
@@ -117,70 +141,96 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       ),
       body: Stack(
         children: [
-          ListView(
-            padding: const EdgeInsets.all(20),
+          Column(
             children: [
-              TextField(
-                controller: _text,
-                minLines: 4,
-                maxLines: 10,
-                maxLength: 1000,
-                enabled: !_busy,
-                decoration: const InputDecoration(
-                  hintText: 'Share a recycling tip, a result, or a question...',
-                ),
-              ),
-              const SizedBox(height: 12),
-              if (_bytes != null)
-                Stack(
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
                   children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(20),
-                      child: Image.memory(_bytes!, width: double.infinity, height: 240, fit: BoxFit.cover),
+                    Row(
+                      children: [
+                        UserAvatar(url: null, name: name, radius: 22),
+                        const SizedBox(width: 12),
+                        Text(name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                      ],
                     ),
-                    Positioned(
-                      top: 4,
-                      right: 4,
-                      child: IconButton.filledTonal(
-                        icon: const Icon(Icons.close),
-                        onPressed: _busy
-                            ? null
-                            : () => setState(() {
-                                  _photo = null;
-                                  _bytes = null;
-                                }),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: _text,
+                      minLines: 4,
+                      maxLines: 12,
+                      maxLength: 1000,
+                      enabled: !_busy,
+                      onChanged: (_) => setState(() {}),
+                      style: const TextStyle(fontSize: 18, height: 1.4),
+                      decoration: InputDecoration(
+                        hintText: 'Share a recycling tip, a result, or a question...',
+                        counterText: '',
+                        filled: false,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        contentPadding: EdgeInsets.zero,
+                        hintStyle: TextStyle(color: c.faint, fontSize: 18),
                       ),
                     ),
+                    if (_bytes != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Stack(
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(22),
+                              child: Image.memory(_bytes!, width: double.infinity, height: 260, fit: BoxFit.cover),
+                            ),
+                            Positioned(
+                              top: 10,
+                              right: 10,
+                              child: Material(
+                                color: Colors.black54,
+                                shape: const CircleBorder(),
+                                child: IconButton(
+                                  icon: const Icon(Icons.close, color: Colors.white),
+                                  onPressed: _busy ? null : () => setState(() {
+                                    _photo = null;
+                                    _bytes = null;
+                                  }),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    if (_error != null) ...[
+                      const SizedBox(height: 12),
+                      Text(_error!, style: TextStyle(color: c.danger)),
+                    ],
+                    const SizedBox(height: 12),
+                    Text('Posts are public to other residents. Please avoid faces and personal information.', style: TextStyle(color: c.muted, fontSize: 12.5)),
                   ],
                 ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: _busy ? null : () => _pick(ImageSource.camera),
-                      icon: const Icon(Icons.photo_camera),
-                      label: const Text('Camera'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: _busy ? null : () => _pick(ImageSource.gallery),
-                      icon: const Icon(Icons.photo_library_outlined),
-                      label: const Text('Gallery'),
-                    ),
-                  ),
-                ],
               ),
-              if (_error != null) ...[
-                const SizedBox(height: 12),
-                Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-              ],
-              const SizedBox(height: 12),
-              Text(
-                'Posts are public to other residents. Please avoid faces and personal information.',
-                style: TextStyle(color: context.colors.muted, fontSize: 12.5),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Padding(padding: const EdgeInsets.only(right: 24, bottom: 8), child: Text('${_text.text.length} / 1000', style: TextStyle(fontSize: 13, color: c.faint))),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+                child: Card(
+                  margin: EdgeInsets.zero,
+                  child: Row(
+                    children: [
+                      tool(Icons.image_outlined, 'Photo', _busy ? null : () => _pick(ImageSource.gallery)),
+                      tool(Icons.photo_camera_outlined, 'Camera', _busy ? null : () => _pick(ImageSource.camera)),
+                      tool(Icons.tag, 'Hashtag', _busy ? null : () {
+                        final t = _text.text;
+                        final sep = t.isEmpty || t.endsWith(' ') || t.endsWith('\n') ? '' : ' ';
+                        _text.value = TextEditingValue(text: '$t$sep#', selection: TextSelection.collapsed(offset: t.length + sep.length + 1));
+                        setState(() {});
+                      }),
+                    ],
+                  ),
+                ),
               ),
             ],
           ),

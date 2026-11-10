@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/features/community/post_card.dart';
 import 'package:ecosnap/features/community/post_detail_screen.dart';
-import 'package:ecosnap/features/community/post_search_screen.dart';
 import 'package:ecosnap/features/community/user_profile_screen.dart';
 import 'package:ecosnap/features/community/user_search_screen.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
@@ -148,33 +148,34 @@ class _CommunityTabState extends State<CommunityTab> {
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 8, 4),
-          child: Row(
-            children: [
-              Expanded(
-                child: SegmentedButton<String>(
-                showSelectedIcon: false,
-                  segments: const [
-                    ButtonSegment(value: 'all', label: Text('Everyone')),
-                    ButtonSegment(value: 'following', label: Text('Following')),
-                  ],
-                  selected: {_filter},
-                  onSelectionChanged: (s) {
-                    setState(() {
-                      _filter = s.first;
-                    });
-                    _loadFirst();
-                  },
-                ),
-              ),
-              IconButton(
-                icon: const Icon(Icons.search),
-                tooltip: 'Search posts and #hashtags',
-                onPressed: () => Navigator.of(context)
-                    .push(MaterialPageRoute(builder: (_) => const PostSearchScreen())),
-              ),
-              IconButton(icon: const Icon(Icons.person_search), tooltip: 'Find people', onPressed: _openSearch),
-            ],
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 4),
+          child: Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(color: context.colors.surfaceAlt, borderRadius: BorderRadius.circular(99)),
+            child: Row(
+              children: [
+                for (final e in const [('all', 'Everyone'), ('following', 'Following')])
+                  Expanded(
+                    child: GestureDetector(
+                      onTap: () {
+                        setState(() => _filter = e.$1);
+                        _loadFirst();
+                      },
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 150),
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: _filter == e.$1 ? context.scheme.surface : Colors.transparent,
+                          borderRadius: BorderRadius.circular(99),
+                          boxShadow: _filter == e.$1 ? [BoxShadow(color: context.scheme.shadow.withValues(alpha: 0.10), blurRadius: 8, offset: const Offset(0, 2))] : null,
+                        ),
+                        child: Text(e.$2, style: TextStyle(fontWeight: _filter == e.$1 ? FontWeight.w800 : FontWeight.w500, color: _filter == e.$1 ? context.scheme.primary : context.colors.muted)),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
         Expanded(child: _body()),

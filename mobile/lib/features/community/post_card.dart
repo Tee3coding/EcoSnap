@@ -218,25 +218,35 @@ class _PostCardState extends State<PostCard> {
                 ),
               ),
             ],
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
+            Divider(color: context.colors.line, height: 1),
+            const SizedBox(height: 4),
             Row(
               children: [
                 TextButton.icon(
                   onPressed: _toggleLike,
-                  icon: Icon(_liked ? Icons.favorite : Icons.favorite_border, color: _liked ? Colors.red : null),
-                  label: Text('$_likes'),
+                  icon: Icon(_liked ? Icons.favorite : Icons.favorite_border, color: _liked ? context.colors.danger : context.colors.muted),
+                  label: Text('$_likes', style: TextStyle(color: _liked ? context.colors.danger : context.colors.muted)),
                 ),
                 const SizedBox(width: 4),
                 if (widget.onOpen != null)
                   TextButton.icon(
+                    style: TextButton.styleFrom(foregroundColor: context.colors.muted),
                     onPressed: widget.onOpen,
                     icon: const Icon(Icons.chat_bubble_outline),
-                    label: Text(commentText),
+                    label: Text('$comments'), // the feed shows only the count, as in the design
                   )
                 else
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Text(commentText, style: const TextStyle(color: Colors.grey)),
+                    child: Text(commentText, style: TextStyle(color: context.colors.muted)),
+                  ),
+                const Spacer(),
+                if (widget.post['isOwn'] != true)
+                  IconButton(
+                    tooltip: 'Report',
+                    icon: Icon(Icons.flag_outlined, color: context.colors.faint),
+                    onPressed: () => reportContent(context, _api, type: 'post', id: (widget.post['id'] as num).toInt()),
                   ),
               ],
             ),

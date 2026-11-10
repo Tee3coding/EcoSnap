@@ -116,52 +116,73 @@ class _EditPostDialogState extends State<_EditPostDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Edit post', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-      content: SizedBox(
-        width: 400,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              TextField(
-                controller: _text,
-                autofocus: true,
-                minLines: 2,
-                maxLines: 8,
-                maxLength: 1000,
-                decoration: const InputDecoration(),
+    final c = context.colors;
+    return Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(22, 24, 22, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Edit post', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 14),
+            TextField(
+              controller: _text,
+              autofocus: true,
+              minLines: 4,
+              maxLines: 8,
+              maxLength: 1000,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                counterText: '',
+                filled: true,
+                fillColor: c.surfaceAlt,
+                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide(color: c.line)),
+                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(18), borderSide: BorderSide(color: context.scheme.primary, width: 2)),
               ),
-              const SizedBox(height: 8),
-              if (_hasImage) _preview(),
-              Row(
-                children: [
-                  FilledButton.tonalIcon(
-                    onPressed: _pick,
-                    icon: const Icon(Icons.add_photo_alternate_outlined),
-                    label: Text(_hasImage ? 'Change photo' : 'Add photo'),
+            ),
+            Align(alignment: Alignment.centerRight, child: Padding(padding: const EdgeInsets.only(top: 4, right: 4), child: Text('${_text.text.length} / 1000', style: TextStyle(fontSize: 12.5, color: c.faint)))),
+            const SizedBox(height: 10),
+            if (_hasImage) ...[_preview(), const SizedBox(height: 12)],
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(backgroundColor: c.successSoft, foregroundColor: context.scheme.primary, minimumSize: const Size(64, 44)),
+                  onPressed: _pick,
+                  icon: const Icon(Icons.image_outlined, size: 20),
+                  label: Text(_hasImage ? 'Change photo' : 'Add photo'),
+                ),
+                if (_hasImage)
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(backgroundColor: c.dangerSoft, foregroundColor: c.danger, minimumSize: const Size(64, 44)),
+                    onPressed: _removePhoto,
+                    icon: const Icon(Icons.delete_outline, size: 20),
+                    label: const Text('Remove'),
                   ),
-                  if (_hasImage)
-                    const SizedBox(width: 8),
-                  if (_hasImage)
-                    FilledButton.tonalIcon(
-                      style: FilledButton.styleFrom(backgroundColor: context.colors.dangerSoft, foregroundColor: context.colors.danger),
-                      onPressed: _removePhoto,
-                      icon: const Icon(Icons.delete_outline),
-                      label: const Text('Remove'),
-                    ),
-                ],
-              ),
-              if (_error != null) Padding(padding: const EdgeInsets.only(top: 8), child: Text(_error!, style: TextStyle(color: context.scheme.error))),
-            ],
-          ),
+              ],
+            ),
+            if (_error != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(_error!, style: TextStyle(color: context.scheme.error))),
+            const SizedBox(height: 22),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(backgroundColor: c.surfaceAlt, foregroundColor: context.scheme.onSurface),
+                    onPressed: () => Navigator.pop(context),
+                    child: const Text('Cancel'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(child: FilledButton(onPressed: _save, child: const Text('Save'))),
+              ],
+            ),
+          ],
         ),
       ),
-      actions: [
-        OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        FilledButton(onPressed: _save, child: const Text('Save')),
-      ],
     );
   }
 }

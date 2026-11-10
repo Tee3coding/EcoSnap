@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
+import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/features/community/post_card.dart';
 import 'package:ecosnap/features/community/post_detail_screen.dart';
 import 'package:ecosnap/features/community/user_profile_screen.dart';
+import 'package:ecosnap/shared/utils/recent_searches.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 
 // Search post text, including #hashtags. Opened from the search icon or by tapping a hashtag.
+// Before typing it shows the recent searches (newest first, at most 8) and trending hashtags.
 class PostSearchScreen extends StatefulWidget {
   final String initialQuery;
   const PostSearchScreen({super.key, this.initialQuery = ''});
@@ -17,8 +20,12 @@ class PostSearchScreen extends StatefulWidget {
 }
 
 class _PostSearchScreenState extends State<PostSearchScreen> {
+  late final RecentSearches _recent = RecentSearches('recent_post_searches_${context.read<AuthProvider>().user?.id}'); // one list per account
+
   late final TextEditingController _query = TextEditingController(text: widget.initialQuery);
   final List<Map<String, dynamic>> _items = [];
+  List<String> _recents = [];
+  List<String> _trending = [];
   bool _loading = false;
   bool _searched = false;
   bool _hasMore = false;
@@ -31,6 +38,12 @@ class _PostSearchScreenState extends State<PostSearchScreen> {
   @override
   void initState() {
     super.initState();
+    _recent.load().then((v) {
+      if (mounted) setState(() => _recents = v);
+    });
+    _api.get('/community/trending').then((d) {
+      if (mounted) setState(() => _trending = [for (final h in (d['hashtags'] as List)) '${(h as Map)['tag']}']);
+    }).catchError((_) {});
     if (widget.initialQuery.trim().isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _search());
     }
@@ -54,6 +67,9 @@ class _PostSearchScreenState extends State<PostSearchScreen> {
         _searched = true;
       }
     });
+    if (!more) _recent.add(term).then((v) {
+      if (mounted) setState(() => _recents = v);
+    });
     try {
       final q = 'search=${Uri.encodeQueryComponent(term)}&limit=15${more && _next != null ? '&before=$_next' : ''}';
       final data = await _api.get('/community/posts?$q');
@@ -70,25 +86,100 @@ class _PostSearchScreenState extends State<PostSearchScreen> {
     }
   }
 
+  void _use(String term) {
+    _query.text = term;
+    _query.selection = TextSelection.collapsed(offset: term.length);
+    _search();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     return Scaffold(
       appBar: AppBar(
-        title: TextField(
-          controller: _query,
-          autofocus: widget.initialQuery.isEmpty,
-          textInputAction: TextInputAction.search,
-          decoration: const InputDecoration(hintText: 'Search posts or #hashtags', border: InputBorder.none),
-          onSubmitted: (_) => _search(),
+        titleSpacing: 0,
+        title: Padding(
+          padding: const EdgeInsets.only(right: 16),
+          child: TextField(
+            controller: _query,
+            autofocus: widget.initialQuery.isEmpty,
+            textInputAction: TextInputAction.search,
+            onChanged: (v) => setState(() {
+              if (v.trim().isEmpty) _searched = false; // back to recent searches
+            }),
+            onSubmitted: (_) => _search(),
+            decoration: InputDecoration(
+              hintText: 'Search posts or #hashtags',
+              filled: true,
+              fillColor: c.surfaceAlt,
+              prefixIcon: Icon(Icons.search, color: c.muted),
+              contentPadding: const EdgeInsets.symmetric(vertical: 12),
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(99), borderSide: BorderSide.none),
+              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(99), borderSide: BorderSide.none),
+              focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(99), borderSide: BorderSide(color: context.scheme.primary, width: 1.5)),
+            ),
+          ),
         ),
-        actions: [IconButton(icon: const Icon(Icons.search), onPressed: () => _search())],
       ),
       body: _body(),
     );
   }
 
+  // Recent searches and trending hashtags, shown before anything is typed
+  Widget _start() {
+    final c = context.colors;
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+      children: [
+        if (_recents.isNotEmpty) ...[
+          const Padding(padding: EdgeInsets.only(top: 8, bottom: 4), child: Text('Recent', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+          for (final r in _recents)
+            InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => _use(r),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    Icon(Icons.history, color: c.faint),
+                    const SizedBox(width: 16),
+                    Expanded(child: Text(r, style: const TextStyle(fontSize: 16))),
+                    IconButton(
+                      icon: Icon(Icons.close, color: c.faint),
+                      tooltip: 'Remove',
+                      onPressed: () => _recent.remove(r).then((v) {
+                        if (mounted) setState(() => _recents = v);
+                      }),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          const SizedBox(height: 16),
+        ],
+        const Padding(padding: EdgeInsets.only(top: 8, bottom: 12), child: Text('Trending', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+        if (_trending.isEmpty)
+          Text('Hashtags people use in posts show up here.', style: TextStyle(color: c.muted))
+        else
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              for (final t in _trending)
+                ActionChip(
+                  label: Text(t, style: TextStyle(color: context.scheme.primary, fontWeight: FontWeight.w700)),
+                  backgroundColor: context.scheme.primaryContainer,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  onPressed: () => _use(t),
+                ),
+            ],
+          ),
+      ],
+    );
+  }
+
   Widget _body() {
-    if (!_searched) return const EmptyState(icon: Icons.tag, title: 'Search posts', hint: 'Type a word or a #hashtag.');
+    if (!_searched) return _start();
     if (_items.isEmpty && _loading) return const SkeletonList(rowHeight: 120);
     if (_error != null && _items.isEmpty) return ErrorState(_error!, onRetry: _search);
     if (_items.isEmpty) return EmptyState(icon: Icons.search_off, title: 'No posts found', hint: 'Nothing matches "$_term".');

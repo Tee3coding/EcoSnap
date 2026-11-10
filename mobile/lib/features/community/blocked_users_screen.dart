@@ -14,25 +14,51 @@ class BlockedUsersScreen extends StatefulWidget {
 }
 
 class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
-  late Future<Map<String, dynamic>> _future;
+  List<Map<String, dynamic>> _items = [];
+  bool _loading = true;
+  String? _error;
 
   ApiClient get _api => context.read<AuthProvider>().api;
 
   @override
   void initState() {
     super.initState();
-    _future = _api.get('/community/blocked');
+    _load();
   }
 
-  void _reload() => setState(() => _future = _api.get('/community/blocked'));
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final data = await _api.get('/community/blocked');
+      if (!mounted) return;
+      setState(() {
+        _items = (data['items'] as List).cast<Map<String, dynamic>>();
+        _loading = false;
+      });
+    } on ApiException catch (e) {
+      if (mounted) {
+        setState(() {
+          _error = e.message;
+          _loading = false;
+        });
+      }
+    }
+  }
 
+  // The row disappears at once; it comes back only if the server says no
   Future<void> _unblock(Map<String, dynamic> u) async {
     final messenger = ScaffoldMessenger.of(context);
+    final index = _items.indexOf(u);
+    setState(() => _items.remove(u));
+    messenger.showSnackBar(SnackBar(content: Text('${u['name']} is unblocked.')));
     try {
       await _api.post('/community/users/${u['id']}/unblock', {});
-      messenger.showSnackBar(SnackBar(content: Text('${u['name']} is unblocked.')));
-      if (mounted) _reload();
     } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => _items.insert(index.clamp(0, _items.length), u));
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
     }
   }
@@ -41,29 +67,36 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Blocked people')),
-      body: FutureBuilder<Map<String, dynamic>>(
-        future: _future,
-        builder: (context, snap) {
-          if (snap.connectionState != ConnectionState.done) return const SkeletonList(rowHeight: 64);
-          if (snap.hasError) return ErrorState('${snap.error}', onRetry: _reload);
-          final items = (snap.data!['items'] as List).cast<Map<String, dynamic>>();
-          if (items.isEmpty) return const EmptyState(icon: Icons.block_outlined, title: 'Nobody blocked', hint: 'People you block will appear here.');
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              for (final u in items)
-                Card(
-                  child: ListTile(
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-                    leading: UserAvatar(url: u['avatarUrl'] as String?, name: '${u['name']}'),
-                    title: Text('${u['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                    trailing: OutlinedButton(style: OutlinedButton.styleFrom(minimumSize: const Size(96, 38)), onPressed: () => _unblock(u), child: const Text('Unblock')),
-                  ),
-                ),
-            ],
-          );
-        },
-      ),
+      body: _loading
+          ? const SkeletonList(rowHeight: 64)
+          : _error != null
+              ? ErrorState(_error!, onRetry: _load)
+              : _items.isEmpty
+                  ? const EmptyState(icon: Icons.block_outlined, title: 'Nobody blocked', hint: 'People you block will appear here.')
+                  : ListView(
+                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                      children: [
+                        for (final u in _items)
+                          Card(
+                            key: ValueKey(u['id']),
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                              child: Row(
+                                children: [
+                                  UserAvatar(url: u['avatarUrl'] as String?, name: '${u['name']}', radius: 26),
+                                  const SizedBox(width: 16),
+                                  Expanded(child: Text('${u['name']}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
+                                  OutlinedButton(
+                                    style: OutlinedButton.styleFrom(minimumSize: const Size(104, 44)),
+                                    onPressed: () => _unblock(u),
+                                    child: const Text('Unblock'),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
     );
   }
 }

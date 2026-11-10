@@ -402,7 +402,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                   onBlocked: () => Navigator.of(context).pop(true), // leave a post by someone you blocked
                 ),
                 const SizedBox(height: 8),
-                Text('Comments', style: Theme.of(context).textTheme.titleMedium),
+                Text('Comments (${_comments.length})', style: Theme.of(context).textTheme.titleMedium),
                 if (_comments.isEmpty)
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 16),

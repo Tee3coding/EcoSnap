@@ -56,17 +56,25 @@ Future<void> reportContent(BuildContext context, ApiClient api, {required String
                     ),
                   ),
                   const SizedBox(height: 10),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 4, bottom: 6),
+                    child: Text('More details (optional)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: c.muted)),
+                  ),
                   TextField(
                     controller: details,
                     maxLength: 150,
-                    decoration: const InputDecoration(labelText: 'More details (optional)'),
+                    decoration: const InputDecoration(hintText: 'Tell us more', counterText: ''),
                   ),
                 ],
               ),
             ),
           ),
           actions: [
-            OutlinedButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: c.surfaceAlt, foregroundColor: ctx.scheme.onSurface),
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
             FilledButton(
               style: FilledButton.styleFrom(backgroundColor: c.danger, foregroundColor: Colors.white),
               onPressed: () => Navigator.pop(ctx, true),
