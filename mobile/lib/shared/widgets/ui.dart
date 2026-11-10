@@ -312,24 +312,33 @@ class AppRow extends StatelessWidget {
   }
 }
 
-// Shows a message in a bottom sheet with Cancel / confirm buttons; returns true if confirmed
+// Asks a yes/no question in a centred dialog (icon, title, text, Cancel and a confirm button).
+// The confirm button is red when [danger] is true. Returns true if confirmed.
 Future<bool> confirmSheet(BuildContext context, {required String title, String? message, required String confirmLabel, bool danger = false, IconData? icon}) async {
-  final ok = await showModalBottomSheet<bool>(
+  final ok = await showDialog<bool>(
     context: context,
-    builder: (ctx) => SafeArea(
+    builder: (ctx) => Dialog(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 24),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+        padding: const EdgeInsets.fromLTRB(24, 24, 24, 22),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (icon != null) ...[IconTile(icon, tone: danger ? Tone.danger : Tone.success), const SizedBox(height: 14)],
+            if (icon != null) ...[IconTile(icon, tone: danger ? Tone.danger : Tone.success, size: 52), const SizedBox(height: 16)],
             Text(title, style: Theme.of(ctx).textTheme.titleLarge),
-            if (message != null) ...[const SizedBox(height: 6), Text(message, style: TextStyle(color: ctx.colors.muted))],
-            const SizedBox(height: 20),
+            if (message != null) ...[const SizedBox(height: 8), Text(message, style: TextStyle(color: ctx.colors.muted, height: 1.4))],
+            const SizedBox(height: 22),
             Row(
               children: [
-                Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel'))),
+                Expanded(
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(backgroundColor: ctx.colors.surfaceAlt, foregroundColor: ctx.scheme.onSurface),
+                    onPressed: () => Navigator.pop(ctx, false),
+                    child: const Text('Cancel'),
+                  ),
+                ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: FilledButton(

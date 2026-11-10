@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/features/admin/widgets/admin_widgets.dart';
-import 'package:ecosnap/features/admin/widgets/dashed_box.dart';
+import 'package:ecosnap/shared/widgets/dashed_box.dart';
 
 // Add or edit a reward: picture on top, then the fields, one Save
 class RewardFormDialog extends StatefulWidget {

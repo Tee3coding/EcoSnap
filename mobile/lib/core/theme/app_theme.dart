@@ -75,7 +75,7 @@ class AppColors extends ThemeExtension<AppColors> {
     accentSoft: Color(0xFF3A2D12),
     accentDark: Color(0xFFF5B83D),
     dangerSoft: Color(0xFF3D1F1F),
-    danger: Color(0xFFFF7B7B),
+    danger: Color(0xFFE5484D),
     surfaceAlt: Color(0xFF1E3027),
     line: Color(0xFF2A3D33),
     muted: Color(0xFF9DB0A5),
