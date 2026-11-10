@@ -26,8 +26,12 @@ class AuthProvider extends ChangeNotifier {
       try {
         final data = await api.get('/auth/me');
         user = AppUser.fromJson(data['user']);
-        status = AuthStatus.signedIn;
-        PushService.instance.start(api);
+        if (!kIsWeb && user!.isAdmin) {
+          await _clear(); // an old admin session on a phone is closed
+        } else {
+          status = AuthStatus.signedIn;
+          PushService.instance.start(api);
+        }
       } on ApiException {
         await _clear();
       }
@@ -48,6 +52,10 @@ class AuthProvider extends ChangeNotifier {
 
 Future<void> login(String email, String password, {bool adminOnly = false}) async {
   final data = await api.post('/auth/login', {'email': email, 'password': password});
+  // Administrators work on the website only; the phone app is for residents
+  if (!kIsWeb && data['user']['role'] == 'admin') {
+    throw ApiException('Administrators log in on the website, not in the phone app', 403);
+  }
   if (adminOnly && data['user']['role'] != 'admin') {
     throw ApiException('This account is not an administrator', 403);
   }

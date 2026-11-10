@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
+import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/features/auth/presentation/forgot_password_screen.dart';
 import 'package:ecosnap/features/auth/presentation/register_screen.dart';
+import 'package:ecosnap/shared/widgets/auth_field.dart';
 import 'package:ecosnap/shared/widgets/brand.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -36,11 +38,7 @@ class _LoginScreenState extends State<LoginScreen> {
       _error = null;
     });
     try {
-      await context.read<AuthProvider>().login(
-            _email.text.trim(),
-            _password.text,
-            adminOnly: widget.adminOnly,
-          );
+      await context.read<AuthProvider>().login(_email.text.trim(), _password.text, adminOnly: widget.adminOnly);
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {
@@ -48,8 +46,26 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  Future<void> _forgot() async {
+    final email = await Navigator.of(context).push<String>(MaterialPageRoute(builder: (_) => ForgotPasswordScreen(initialEmail: _email.text.trim())));
+    if (email != null && mounted) {
+      _email.text = email;
+      _password.clear();
+    }
+  }
+
+  Future<void> _register() async {
+    final email = await Navigator.of(context).push<String>(MaterialPageRoute(builder: (_) => const RegisterScreen()));
+    if (email != null && mounted) {
+      _email.text = email;
+      _password.clear();
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Account created. Please log in.')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     return Scaffold(
       body: Center(
         child: SingleChildScrollView(
@@ -66,69 +82,51 @@ class _LoginScreenState extends State<LoginScreen> {
                     title: widget.adminOnly ? 'Admin log in' : 'Welcome back',
                     subtitle: widget.adminOnly ? 'Use your administrator account' : 'Log in to keep recycling and earning',
                   ),
-                  TextFormField(
+                  AuthField(
+                    label: 'Email',
                     controller: _email,
+                    icon: Icons.mail_outline,
                     keyboardType: TextInputType.emailAddress,
-                    decoration: const InputDecoration(
-                        labelText: 'Email', prefixIcon: Icon(Icons.mail_outline)),
-                    validator: (v) =>
-                        (v == null || !v.contains('@')) ? 'Enter a valid email' : null,
+                    textInputAction: TextInputAction.next,
+                    validator: (v) => (v == null || !v.contains('@')) ? 'Enter a valid email' : null,
                   ),
-                  const SizedBox(height: 16),
-                  TextFormField(
+                  const SizedBox(height: 14),
+                  AuthField(
+                    label: 'Password',
                     controller: _password,
-                    obscureText: true,
-                    decoration: const InputDecoration(
-                        labelText: 'Password', prefixIcon: Icon(Icons.lock_outline)),
-                    validator: (v) =>
-                        (v == null || v.isEmpty) ? 'Enter your password' : null,
-                    onFieldSubmitted: (_) => _submit(),
+                    icon: Icons.lock_outline,
+                    password: true,
+                    validator: (v) => (v == null || v.isEmpty) ? 'Enter your password' : null,
+                    onSubmitted: (_) => _submit(),
+                    errorText: _error,
                   ),
-                  if (_error != null) ...[
-                    const SizedBox(height: 12),
-                    Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-                  ],
-                  const SizedBox(height: 24),
+                  // Administrators cannot reset their password here, so the link is for residents only
+                  if (!widget.adminOnly)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(onPressed: _loading ? null : _forgot, child: const Text('Forgot password?', style: TextStyle(fontWeight: FontWeight.w700))),
+                    ),
+                  const SizedBox(height: 8),
                   FilledButton(
-                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54), textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                    style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(58), textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
                     onPressed: _loading ? null : _submit,
-                    child: _loading
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Text('Log in'),
-                  ),
-                  TextButton(
-                    onPressed: _loading
-                        ? null
-                        : () async {
-                            final email = await Navigator.of(context).push<String>(MaterialPageRoute(
-                                builder: (_) => ForgotPasswordScreen(initialEmail: _email.text.trim())));
-                            if (email != null && mounted) {
-                              _email.text = email;
-                              _password.clear();
-                            }
-                          },
-                    child: const Text('Forgot password?'),
+                    child: _loading ? const SizedBox(height: 22, width: 22, child: CircularProgressIndicator(strokeWidth: 2.5)) : const Text('Log in'),
                   ),
                   // Registration is only for residents, so hide it on the admin site
-                if (!widget.adminOnly)
-                  OutlinedButton(
-                    style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(54), textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-                    onPressed: () async {
-                      final email = await Navigator.of(context).push<String>(
-                        MaterialPageRoute(builder: (_) => const RegisterScreen()));
-                        if (email != null && mounted) {
-                        _email.text = email;
-                        _password.clear();
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Account created. Please log in.')),
-                        );
-                      }
-                    },
-                    child: const Text('Create an account'),
-                  ),
+                  if (!widget.adminOnly) ...[
+                    const SizedBox(height: 14),
+                    Row(children: [
+                      Expanded(child: Divider(color: c.line)),
+                      Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: Text('or', style: TextStyle(color: c.faint))),
+                      Expanded(child: Divider(color: c.line)),
+                    ]),
+                    const SizedBox(height: 14),
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(58), textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                      onPressed: _register,
+                      child: const Text('Create an account'),
+                    ),
+                  ],
                 ],
               ),
             ),
