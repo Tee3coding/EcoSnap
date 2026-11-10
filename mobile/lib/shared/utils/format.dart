@@ -50,3 +50,44 @@ String formatNumber(int n) {
   }
   return '${n < 0 ? '-' : ''}$b';
 }
+
+const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+// "6 Nov, 09:12"
+String formatShort(String? iso) {
+  final d = DateTime.tryParse(iso ?? '')?.toLocal();
+  if (d == null) return '-';
+  String t(int n) => n.toString().padLeft(2, '0');
+  return '${d.day} ${_months[d.month - 1]}, ${t(d.hour)}:${t(d.minute)}';
+}
+
+// "Today, 9:02", "Yesterday", or "6 Nov"
+String formatDay(String? iso) {
+  final d = DateTime.tryParse(iso ?? '')?.toLocal();
+  if (d == null) return '-';
+  final now = DateTime.now();
+  final days = DateTime(now.year, now.month, now.day).difference(DateTime(d.year, d.month, d.day)).inDays;
+  if (days == 0) return 'Today, ${d.hour}:${d.minute.toString().padLeft(2, '0')}';
+  if (days == 1) return 'Yesterday';
+  return '${d.day} ${_months[d.month - 1]}';
+}
+
+// "3 Oct 2026"
+String formatLongDate(String? iso) {
+  final d = DateTime.tryParse(iso ?? '')?.toLocal();
+  if (d == null) return '-';
+  return '${d.day} ${_months[d.month - 1]} ${d.year}';
+}
+
+// "Today", "Yesterday", "5 days ago", "Last week", or the date
+String formatLastSeen(String? iso) {
+  final d = DateTime.tryParse(iso ?? '')?.toLocal();
+  if (d == null) return 'Never';
+  final now = DateTime.now();
+  final days = DateTime(now.year, now.month, now.day).difference(DateTime(d.year, d.month, d.day)).inDays;
+  if (days <= 0) return 'Today';
+  if (days == 1) return 'Yesterday';
+  if (days < 7) return '$days days ago';
+  if (days < 14) return 'Last week';
+  return formatLongDate(iso);
+}

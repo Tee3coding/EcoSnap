@@ -7,7 +7,9 @@ import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 class AuthImage extends StatefulWidget {
   final String path;
   final double height;
-  const AuthImage({super.key, required this.path, this.height = 300});
+  final double width;
+  final BoxFit fit;
+  const AuthImage({super.key, required this.path, this.height = 300, this.width = double.infinity, this.fit = BoxFit.contain});
 
   @override
   State<AuthImage> createState() => _AuthImageState();
@@ -26,17 +28,17 @@ class _AuthImageState extends State<AuthImage> {
   Widget build(BuildContext context) {
     return SizedBox(
       height: widget.height,
-      width: double.infinity,
+      width: widget.width,
       child: FutureBuilder<Uint8List>(
         future: _future,
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
+            return Center(child: SizedBox(width: widget.height < 100 ? 18 : 36, height: widget.height < 100 ? 18 : 36, child: const CircularProgressIndicator(strokeWidth: 2.5)));
           }
           if (snap.hasError || snap.data == null) {
-            return const Center(child: Icon(Icons.broken_image_outlined, size: 48));
+            return Center(child: Icon(Icons.broken_image_outlined, size: widget.height < 100 ? 22 : 48));
           }
-          return Image.memory(snap.data!, fit: BoxFit.contain);
+          return Image.memory(snap.data!, fit: widget.fit);
         },
       ),
     );
