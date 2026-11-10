@@ -350,7 +350,8 @@ export async function adminListPosts({ status = 'all', page: pageParam = 1, limi
 
   const [rows] = await pool.query(
     `SELECT p.post_id, p.user_id, p.content, p.image_path, p.status, p.hidden_reason, p.created_at,
-            u.name, u.email, u.avatar_path, (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.post_id) AS comment_count
+            u.name, u.email, u.avatar_path, (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.post_id) AS comment_count,
+            (SELECT COUNT(*) FROM reports rp WHERE rp.target_type = 'post' AND rp.target_id = p.post_id) AS report_count
      FROM posts p JOIN users u ON u.user_id = p.user_id
      ${where} ORDER BY p.post_id DESC LIMIT ? OFFSET ?`,
     [...params, l, (p - 1) * l]
@@ -365,6 +366,7 @@ export async function adminListPosts({ status = 'all', page: pageParam = 1, limi
       hiddenReason: r.hidden_reason,
       createdAt: r.created_at,
       commentCount: Number(r.comment_count),
+      reportCount: Number(r.report_count ?? 0),
       author: { id: r.user_id, name: r.name, email: r.email, avatarUrl: publicUrl(r.avatar_path, 96) },
     })),
     page: p, limit: l, total: Number(count[0].n),
