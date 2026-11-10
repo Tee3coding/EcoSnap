@@ -193,6 +193,11 @@ class FakeApi extends ApiClient {
     }
 
     // ---------------- community
+    if (p == '/community/trending') {
+      return {
+        'hashtags': [for (final t in ['#plastic', '#tips', '#glass', '#ewaste', '#compost', '#sunday']) {'tag': t, 'posts': 3}]
+      };
+    }
     if (p == '/community/posts') return {'items': _posts, 'hasMore': false, 'nextBefore': null};
     final postMatch = RegExp(r'^/community/posts/(\d+)$').firstMatch(p);
     if (postMatch != null) {
