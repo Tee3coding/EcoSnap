@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
+import 'package:ecosnap/features/admin/widgets/admin_widgets.dart';
 import 'package:http_parser/http_parser.dart' show MediaType;
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
@@ -19,6 +20,7 @@ class AdminRewardsPage extends StatefulWidget {
 class _AdminRewardsPageState extends State<AdminRewardsPage> {
   late Future<Map<String, dynamic>> _future;
   bool _busy = false;
+  String _query = '';
 
   @override
   void initState() {
@@ -156,56 +158,65 @@ class _AdminRewardsPageState extends State<AdminRewardsPage> {
     }
   }
 
-  Widget _thumb(String? url, bool active) {
+  Widget _thumb(String? url) {
     final c = context.colors;
     final placeholder = Container(
       color: c.surfaceAlt,
       child: Center(child: Icon(Icons.card_giftcard, size: 44, color: c.faint)),
     );
     return ClipRRect(
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(18),
       child: AspectRatio(
-        aspectRatio: 1.5,
+        aspectRatio: 1.6,
         child: url == null ? placeholder : Image.network(url, fit: BoxFit.cover, errorBuilder: (context, error, stack) => placeholder),
       ),
+    );
+  }
+
+  Widget _roundIcon(IconData icon, String tip, VoidCallback? onTap) {
+    final c = context.colors;
+    return IconButton.filled(
+      style: IconButton.styleFrom(backgroundColor: c.surfaceAlt, foregroundColor: context.scheme.onSurface, minimumSize: const Size(46, 46)),
+      icon: Icon(icon, size: 21),
+      tooltip: tip,
+      onPressed: onTap,
     );
   }
 
   Widget _card(Map<String, dynamic> r) {
     final c = context.colors;
     final active = r['isActive'] == true;
-    final description = (r['description'] as String?) ?? '';
     final stock = (r['stockQuantity'] as num).toInt();
     return Opacity(
-      opacity: active ? 1 : 0.65,
+      opacity: active ? 1 : 0.6,
       child: Card(
         margin: EdgeInsets.zero,
         child: Padding(
-          padding: const EdgeInsets.all(10),
+          padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _thumb(r['imageUrl'] as String?, active),
+              _thumb(r['imageUrl'] as String?),
               Padding(
-                padding: const EdgeInsets.fromLTRB(8, 12, 8, 0),
+                padding: const EdgeInsets.fromLTRB(4, 16, 4, 0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('${r['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
-                    Text('${r['pointCost']} points', style: TextStyle(fontWeight: FontWeight.w800, color: c.success)),
-                    if (description.isNotEmpty) Text(description, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: c.muted)),
-                    const SizedBox(height: 10),
+                    Text('${r['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 4),
+                    Text('${r['pointCost']} points', style: TextStyle(fontWeight: FontWeight.w800, color: c.success, fontSize: 15)),
+                    const SizedBox(height: 14),
                     Row(
                       children: [
-                        Text('Stock $stock', style: TextStyle(fontSize: 12.5, color: c.muted)),
+                        Text('Stock $stock', style: TextStyle(fontSize: 13.5, color: c.muted)),
                         const Spacer(),
-                        Text('${r['redeemed']} redeemed', style: TextStyle(fontSize: 12.5, color: c.muted)),
+                        Text('${r['redeemed']} redeemed', style: TextStyle(fontSize: 13.5, color: c.muted)),
                       ],
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 6),
                     LinearProgressIndicator(
                       value: (stock / 60).clamp(0.0, 1.0),
-                      minHeight: 7,
+                      minHeight: 8,
                       color: stock < 20 ? c.warn : context.scheme.primary,
                       backgroundColor: c.surfaceAlt,
                       borderRadius: BorderRadius.circular(4),
@@ -213,28 +224,21 @@ class _AdminRewardsPageState extends State<AdminRewardsPage> {
                   ],
                 ),
               ),
-              const Divider(height: 24),
+              const SizedBox(height: 14),
+              Divider(color: c.line),
+              const SizedBox(height: 8),
               Row(
                 children: [
-                  Tooltip(
-                    message: active ? 'Visible to residents' : 'Hidden from residents',
-                    child: Switch(value: active, onChanged: _busy ? null : (_) => _toggle(r)),
-                  ),
-                  Text(active ? 'Visible' : 'Hidden', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: active ? c.success : c.muted)),
-                  const Spacer(),
-                  IconButton.filledTonal(
-                    icon: const Icon(Icons.add_photo_alternate_outlined, size: 20),
-                    tooltip: 'Set picture',
-                    onPressed: _busy ? null : () => _setImage(r),
-                  ),
+                  Switch(value: active, onChanged: _busy ? null : (_) => _toggle(r)),
                   const SizedBox(width: 6),
-                  IconButton.filledTonal(
-                    icon: const Icon(Icons.edit_outlined, size: 20),
-                    tooltip: 'Edit',
-                    onPressed: _busy ? null : () => _edit(r),
-                  ),
+                  Text(active ? 'Visible' : 'Hidden', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: active ? c.success : c.muted)),
+                  const Spacer(),
+                  _roundIcon(Icons.image_outlined, 'Set picture', _busy ? null : () => _setImage(r)),
+                  const SizedBox(width: 8),
+                  _roundIcon(Icons.edit_outlined, 'Edit', _busy ? null : () => _edit(r)),
                 ],
               ),
+              const SizedBox(height: 10),
             ],
           ),
         ),
@@ -244,55 +248,36 @@ class _AdminRewardsPageState extends State<AdminRewardsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(24),
-      children: [
-        Row(
-          children: [
-            const SizedBox.shrink(),
-            const Spacer(),
-            FilledButton.icon(
-              onPressed: _busy ? null : _add,
-              icon: const Icon(Icons.add),
-              label: const Text('Add reward'),
-            ),
-            IconButton(icon: const Icon(Icons.refresh), tooltip: 'Refresh', onPressed: _reload),
-          ],
-        ),
-        const SizedBox(height: 16),
-        const VoucherLookupCard(),
-        const SizedBox(height: 16),
-        FutureBuilder<Map<String, dynamic>>(
-          future: _future,
-          builder: (context, snap) {
-            if (snap.connectionState != ConnectionState.done) {
-              return const Padding(
-                padding: EdgeInsets.all(32),
-                child: Center(child: CircularProgressIndicator()),
-              );
-            }
-            if (snap.hasError) {
-              return Column(
-                children: [
-                  Text('${snap.error}'),
-                  const SizedBox(height: 8),
-                  FilledButton(onPressed: _reload, child: const Text('Retry')),
-                ],
-              );
-            }
-            final rewards = (snap.data!['rewards'] as List).cast<Map<String, dynamic>>();
-            if (rewards.isEmpty) {
-              return const EmptyState(icon: Icons.card_giftcard, title: 'No rewards yet', hint: 'Tap "Add reward" to create the first one.');
-            }
-            return LayoutBuilder(builder: (context, box) {
-              final cols = box.maxWidth >= 1000 ? 4 : (box.maxWidth >= 700 ? 3 : (box.maxWidth >= 480 ? 2 : 1));
-              const gap = 16.0;
-              final w = (box.maxWidth - gap * (cols - 1)) / cols;
-              return Wrap(spacing: gap, runSpacing: gap, children: [for (final r in rewards) SizedBox(width: w, child: _card(r))]);
-            });
-          },
-        ),
-      ],
+    return AdminPage(
+      onSearch: (v) => setState(() => _query = v.trim().toLowerCase()),
+      actions: [AdminActionButton('Add reward', icon: Icons.add, filled: true, onPressed: _busy ? null : _add)],
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(24, 6, 24, 32),
+        children: [
+          const VoucherLookupCard(),
+          const SizedBox(height: 20),
+          FutureBuilder<Map<String, dynamic>>(
+            future: _future,
+            builder: (context, snap) {
+              if (snap.connectionState != ConnectionState.done) {
+                return const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()));
+              }
+              if (snap.hasError) return ErrorState('${snap.error}', onRetry: _reload);
+              final all = (snap.data!['rewards'] as List).cast<Map<String, dynamic>>();
+              final rewards = all.where((r) => _query.isEmpty || '${r['name']}'.toLowerCase().contains(_query)).toList();
+              if (all.isEmpty) {
+                return const EmptyState(icon: Icons.card_giftcard, title: 'No rewards yet', hint: 'Tap "Add reward" to create the first one.');
+              }
+              return LayoutBuilder(builder: (context, box) {
+                final cols = box.maxWidth >= 1000 ? 4 : (box.maxWidth >= 700 ? 3 : (box.maxWidth >= 480 ? 2 : 1));
+                const gap = 20.0;
+                final w = (box.maxWidth - gap * (cols - 1)) / cols;
+                return Wrap(spacing: gap, runSpacing: gap, children: [for (final r in rewards) SizedBox(width: w, child: _card(r))]);
+              });
+            },
+          ),
+        ],
+      ),
     );
   }
 }

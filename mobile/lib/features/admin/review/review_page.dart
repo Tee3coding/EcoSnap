@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
-import 'package:ecosnap/features/admin/review/review_detail_screen.dart';
-import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/core/theme/app_theme.dart';
+import 'package:ecosnap/features/admin/review/review_detail_screen.dart';
+import 'package:ecosnap/features/admin/widgets/admin_widgets.dart';
+import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/shared/utils/format.dart';
+import 'package:ecosnap/shared/widgets/auth_image.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
-import 'package:ecosnap/shared/widgets/user_avatar.dart';
 
 class ReviewPage extends StatefulWidget {
   const ReviewPage({super.key});
@@ -21,7 +22,9 @@ class _ReviewPageState extends State<ReviewPage> {
   bool _selecting = false; // bulk mode: tick several waiting submissions, then approve or reject them
   final Set<int> _selected = {};
   List<int> _visibleIds = [];
+  String _query = '';
   bool _busy = false;
+  int? _total;
 
   @override
   void initState() {
@@ -31,7 +34,11 @@ class _ReviewPageState extends State<ReviewPage> {
 
   ApiClient get _api => context.read<AuthProvider>().api;
 
-  Future<Map<String, dynamic>> _load() => _api.get('/admin/submissions?status=$_status&limit=50');
+  Future<Map<String, dynamic>> _load() async {
+    final res = await _api.get('/admin/submissions?status=$_status&limit=50');
+    if (mounted) setState(() => _total = (res['total'] as num?)?.toInt());
+    return res;
+  }
 
   void _reload() => setState(() {
         _selected.clear();
@@ -40,7 +47,7 @@ class _ReviewPageState extends State<ReviewPage> {
 
   Future<void> _open(int id) async {
     final changed = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => ReviewDetailScreen(submissionId: id)),
+      MaterialPageRoute(builder: (_) => ColoredBox(color: Theme.of(context).scaffoldBackgroundColor, child: ReviewDetailScreen(submissionId: id))),
     );
     if (changed == true && mounted) _reload();
   }
@@ -49,55 +56,27 @@ class _ReviewPageState extends State<ReviewPage> {
         if (!_selected.remove(id)) _selected.add(id);
       });
 
-  Future<String?> _askReason() {
-    final c = TextEditingController();
-    return showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Reject ${_selected.length} submissions'),
-        content: TextField(
-          controller: c,
-          autofocus: true,
-          maxLength: 255,
-          decoration: const InputDecoration(labelText: 'Reason (shown to the residents)'),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          FilledButton(
-            onPressed: () {
-              if (c.text.trim().length >= 3) Navigator.pop(ctx, c.text.trim());
-            },
-            child: const Text('Reject'),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<bool> _confirmApprove() async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Approve ${_selected.length} submissions?'),
-        content: const Text(
-            'Each one is approved with the AI category and the quantity the resident entered, and the points are given. '
-            'Open a submission on its own if you need to change the category or quantity.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Approve all')),
-        ],
-      ),
-    );
-    return ok == true;
-  }
-
   Future<void> _bulk(String action) async {
     String? reason;
+    final n = _selected.length;
     if (action == 'reject') {
-      reason = await _askReason();
+      reason = await askReason(
+        context,
+        title: 'Reject $n submissions',
+        subtitle: 'The residents will see this reason',
+        confirmLabel: 'Reject',
+        quick: const ['Blurry photo', 'Not recyclable', 'Duplicate'],
+      );
       if (reason == null || !mounted) return;
-    } else if (!await _confirmApprove() || !mounted) {
-      return;
+    } else {
+      final ok = await askConfirm(
+        context,
+        title: 'Approve $n submissions?',
+        message: 'Each one is approved with the AI category and the quantity the resident entered, and the points are given. '
+            'Open a submission on its own if you need to change the category or quantity.',
+        confirmLabel: 'Approve all',
+      );
+      if (!ok || !mounted) return;
     }
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
@@ -125,169 +104,181 @@ class _ReviewPageState extends State<ReviewPage> {
     }
   }
 
+  bool _matches(Map<String, dynamic> s) {
+    if (_query.isEmpty) return true;
+    final hay = '${s['userName']} ${s['userEmail']} ${s['aiCategory']} ${s['itemDescription']}'.toLowerCase();
+    return hay.contains(_query);
+  }
+
   @override
   Widget build(BuildContext context) {
     final canSelect = _status == 'pending_review';
-    return Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const SizedBox.shrink(),
-              const Spacer(),
-              if (canSelect)
-                TextButton.icon(
-                  onPressed: () => setState(() {
-                    _selecting = !_selecting;
-                    _selected.clear();
-                  }),
-                  icon: Icon(_selecting ? Icons.close : Icons.checklist),
-                  label: Text(_selecting ? 'Cancel' : 'Select'),
-                ),
-              IconButton(icon: const Icon(Icons.refresh), tooltip: 'Refresh', onPressed: _reload),
-            ],
-          ),
-          const SizedBox(height: 12),
-          SegmentedButton<String>(
-                showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(value: 'pending_review', label: Text('Waiting')),
-              ButtonSegment(value: 'approved', label: Text('Approved')),
-              ButtonSegment(value: 'rejected', label: Text('Rejected')),
-            ],
-            selected: {_status},
-            onSelectionChanged: (s) => setState(() {
-              _status = s.first;
-              _selecting = false;
+    final waitingLabel = _status == 'pending_review' && _total != null ? 'Waiting ($_total)' : 'Waiting';
+    return AdminPage(
+      onSearch: (v) => setState(() => _query = v.trim().toLowerCase()),
+      actions: [
+        if (canSelect)
+          AdminActionButton(
+            _selecting ? 'Cancel' : 'Select',
+            icon: _selecting ? Icons.close : Icons.checklist,
+            onPressed: () => setState(() {
+              _selecting = !_selecting;
               _selected.clear();
-              _future = _load();
             }),
           ),
-          if (_selecting && canSelect) ...[
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text('${_selected.length} selected'),
-                TextButton(
-                  onPressed: () => setState(() {
-                    if (_selected.length == _visibleIds.length) {
-                      _selected.clear();
-                    } else {
-                      _selected
-                        ..clear()
-                        ..addAll(_visibleIds);
-                    }
-                  }),
-                  child: Text(_selected.length == _visibleIds.length && _visibleIds.isNotEmpty ? 'Clear' : 'Select all'),
-                ),
-                FilledButton.icon(
-                  onPressed: _busy || _selected.isEmpty ? null : () => _bulk('approve'),
-                  icon: const Icon(Icons.check),
-                  label: const Text('Approve'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: _busy || _selected.isEmpty ? null : () => _bulk('reject'),
-                  icon: const Icon(Icons.close),
-                  label: const Text('Reject'),
-                ),
-              ],
-            ),
-          ],
-          const SizedBox(height: 16),
-          Expanded(
-            child: FutureBuilder<Map<String, dynamic>>(
-              future: _future,
-              builder: (context, snap) {
-                if (snap.connectionState != ConnectionState.done) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                if (snap.hasError) {
-                  return Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text('${snap.error}'),
-                        const SizedBox(height: 12),
-                        FilledButton(onPressed: _reload, child: const Text('Retry')),
-                      ],
-                    ),
-                  );
-                }
-                final items = (snap.data!['items'] as List).cast<Map<String, dynamic>>();
-                _visibleIds = [for (final s in items) (s['id'] as num).toInt()];
-                if (items.isEmpty) {
-                  return const Center(child: Text('No submissions here'));
-                }
-                return ListView.separated(
-                  itemCount: items.length,
-                  separatorBuilder: (context, index) => const SizedBox(height: 8),
-                  itemBuilder: (context, i) => _tile(items[i]),
-                );
-              },
-            ),
+      ],
+      child: Stack(
+        children: [
+          FutureBuilder<Map<String, dynamic>>(
+            future: _future,
+            builder: (context, snap) {
+              final items = snap.hasData ? (snap.data!['items'] as List).cast<Map<String, dynamic>>() : <Map<String, dynamic>>[];
+              final shown = items.where(_matches).toList();
+              _visibleIds = [for (final s in shown) (s['id'] as num).toInt()];
+              return ListView(
+                padding: const EdgeInsets.fromLTRB(24, 6, 24, 110),
+                children: [
+                  Wrap(
+                    spacing: 16,
+                    runSpacing: 10,
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      PillTabs<String>(
+                        items: [('pending_review', waitingLabel), ('approved', 'Approved'), ('rejected', 'Rejected')],
+                        value: _status,
+                        onChanged: (v) => setState(() {
+                          _status = v;
+                          _selecting = false;
+                          _selected.clear();
+                          _total = null;
+                          _future = _load();
+                        }),
+                      ),
+                      if (snap.hasData && _total != null)
+                        Text('Showing ${shown.length} of $_total', style: TextStyle(color: context.colors.muted)),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
+                  if (snap.connectionState != ConnectionState.done)
+                    const Padding(padding: EdgeInsets.all(56), child: Center(child: CircularProgressIndicator()))
+                  else if (snap.hasError)
+                    ErrorState('${snap.error}', onRetry: _reload)
+                  else if (shown.isEmpty)
+                    const Padding(padding: EdgeInsets.all(40), child: EmptyState(icon: Icons.inbox_outlined, title: 'No submissions here'))
+                  else
+                    _table(shown),
+                ],
+              );
+            },
           ),
+          if (_selecting && canSelect) Positioned(left: 0, right: 0, bottom: 24, child: Center(child: _bulkBar())),
         ],
       ),
     );
   }
 
-  Widget _tile(Map<String, dynamic> s) {
+  Widget _table(List<Map<String, dynamic>> items) {
     final c = context.colors;
+    final checkable = _selecting && _status == 'pending_review';
+    return AdminTable(
+      headers: [if (checkable) '', 'PHOTO', 'RESIDENT', 'AI SUGGESTION', 'QTY', 'STATUS', 'SUBMITTED'],
+      flex: [if (checkable) 1, 2, 5, 3, 1, 3, 3],
+      minWidth: 840,
+      onTap: [
+        for (final s in items)
+          () {
+            final id = (s['id'] as num).toInt();
+            checkable ? _toggle(id) : _open(id);
+          },
+      ],
+      rows: [
+        for (final s in items) _row(s, checkable, c),
+      ],
+    );
+  }
+
+  List<Widget> _row(Map<String, dynamic> s, bool checkable, AppColors c) {
     final id = (s['id'] as num).toInt();
     final status = s['status'] as String;
     final confidence = (s['confidence'] as num?)?.toDouble();
-    final checkable = _selecting && status == 'pending_review';
-    final selected = _selected.contains(id);
 
-    Widget trailing;
-    if (status == 'approved') {
-      trailing = Row(mainAxisSize: MainAxisSize.min, children: [
-        Text('+${s['pointsAwarded']} pts', style: TextStyle(fontWeight: FontWeight.w800, color: c.success)),
+    Widget statusCell;
+    if (status == 'pending_review' && s['lowConfidence'] == true) {
+      statusCell = const StatusChip('Low confidence', tone: Tone.danger);
+    } else if (status == 'approved') {
+      statusCell = Row(mainAxisSize: MainAxisSize.min, children: [
+        adminChip(context, status),
         const SizedBox(width: 10),
-        StatusChip.status(status),
+        Text('+${s['pointsAwarded']} pts', style: TextStyle(fontWeight: FontWeight.w800, color: c.success)),
       ]);
-    } else if (status == 'pending_review' && s['lowConfidence'] == true) {
-      trailing = const StatusChip('Low confidence', tone: Tone.danger);
     } else {
-      trailing = StatusChip.status(status);
+      statusCell = adminChip(context, status);
     }
 
-    return Card(
-      color: selected ? c.successSoft : null,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppTheme.cardRadius),
-        onTap: checkable ? () => _toggle(id) : () => _open(id),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
-            children: [
-              if (checkable) ...[Checkbox(value: selected, onChanged: (_) => _toggle(id)), const SizedBox(width: 6)],
-              UserAvatar(url: s['userAvatarUrl'] as String?, name: '${s['userName']}', radius: 22),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '#${s['id']}  ${prettyCategory(s['aiCategory'] as String?)}'
-                      '${confidence != null ? '  (${(confidence * 100).round()}%)' : ''}',
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                    ),
-                    Text('${s['userName']}  -  ${formatDate(s['submittedAt'] as String?)}', style: TextStyle(fontSize: 12.5, color: c.muted)),
-                    if ((s['itemDescription'] as String?)?.isNotEmpty == true)
-                      Text('${s['itemDescription']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: c.faint)),
-                  ],
-                ),
-              ),
-              trailing,
-            ],
-          ),
+    return [
+      if (checkable)
+        Checkbox(
+          value: _selected.contains(id),
+          onChanged: (_) => _toggle(id),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
         ),
+      ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Container(color: c.surfaceAlt, child: AuthImage(key: ValueKey('thumb-$id'), path: '/admin/submissions/$id/image', width: 84, height: 60, fit: BoxFit.cover)),
+      ),
+      NameCell(name: '${s['userName']}', email: s['userEmail'] as String?, avatarUrl: s['userAvatarUrl'] as String?),
+      Text('${prettyCategory(s['aiCategory'] as String?)}${confidence != null ? ' (${(confidence * 100).round()}%)' : ''}',
+          style: TextStyle(color: c.muted, fontSize: 15)),
+      Text('x${s['quantity']}', style: TextStyle(color: c.muted, fontSize: 15)),
+      statusCell,
+      Text(formatDay(s['submittedAt'] as String?), style: TextStyle(color: c.muted, fontSize: 15)),
+    ];
+  }
+
+  // Dark floating bar: "3 selected | Select all | Reject | Approve"
+  Widget _bulkBar() {
+    final all = _selected.length == _visibleIds.length && _visibleIds.isNotEmpty;
+    final c = context.colors;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(26, 12, 12, 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFF16251C),
+        borderRadius: BorderRadius.circular(99),
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 24, offset: const Offset(0, 8))],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('${_selected.length} selected', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15)),
+          const SizedBox(width: 18),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: const Color(0xFF7FE0AE)),
+            onPressed: () => setState(() {
+              if (all) {
+                _selected.clear();
+              } else {
+                _selected
+                  ..clear()
+                  ..addAll(_visibleIds);
+              }
+            }),
+            child: Text(all ? 'Clear' : 'Select all'),
+          ),
+          const SizedBox(width: 18),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: c.dangerSoft, foregroundColor: c.danger),
+            onPressed: _busy || _selected.isEmpty ? null : () => _bulk('reject'),
+            icon: const Icon(Icons.close, size: 18),
+            label: const Text('Reject'),
+          ),
+          const SizedBox(width: 10),
+          FilledButton.icon(
+            onPressed: _busy || _selected.isEmpty ? null : () => _bulk('approve'),
+            icon: const Icon(Icons.check, size: 18),
+            label: const Text('Approve'),
+          ),
+        ],
       ),
     );
   }

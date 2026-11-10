@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
+import 'package:ecosnap/core/theme/app_theme.dart';
+import 'package:ecosnap/features/admin/widgets/admin_widgets.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/shared/utils/file_download.dart';
 
@@ -21,13 +23,14 @@ class _ExportCardState extends State<ExportCard> {
     'points': 'Points ledger',
     'users': 'Users',
   };
+  static const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
   String _kind = 'submissions';
   DateTimeRange? _range;
   bool _busy = false;
 
-  String _date(DateTime d) =>
-      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+  String _date(DateTime d) => '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+  String _nice(DateTime d) => '${d.day} ${_months[d.month - 1]} ${d.year}';
 
   Future<void> _pickRange() async {
     final now = DateTime.now();
@@ -54,8 +57,7 @@ class _ExportCardState extends State<ExportCard> {
       } else {
         // Not on the website: copy the CSV text instead
         await Clipboard.setData(ClipboardData(text: utf8.decode(bytes, allowMalformed: true)));
-        messenger.showSnackBar(
-            const SnackBar(content: Text('CSV copied to the clipboard. Paste it into a spreadsheet.')));
+        messenger.showSnackBar(const SnackBar(content: Text('CSV copied to the clipboard. Paste it into a spreadsheet.')));
       }
     } on ApiException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
@@ -66,46 +68,50 @@ class _ExportCardState extends State<ExportCard> {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Export a report (CSV)', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                DropdownButton<String>(
-                  value: _kind,
-                  items: [for (final e in _kinds.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
-                  onChanged: _busy ? null : (v) => setState(() => _kind = v!),
-                ),
-                OutlinedButton.icon(
-                  onPressed: _busy ? null : _pickRange,
-                  icon: const Icon(Icons.date_range),
-                  label: Text(_range == null ? 'All dates' : '${_date(_range!.start)} to ${_date(_range!.end)}'),
-                ),
-                if (_range != null)
-                  IconButton(
-                    tooltip: 'Clear dates',
-                    icon: const Icon(Icons.close),
-                    onPressed: _busy ? null : () => setState(() => _range = null),
-                  ),
-                FilledButton.icon(
-                  onPressed: _busy ? null : _download,
-                  icon: _busy
-                      ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                      : const Icon(Icons.download),
-                  label: const Text('Download'),
-                ),
-              ],
+    final c = context.colors;
+    return AdminCard(
+      padding: const EdgeInsets.fromLTRB(28, 26, 28, 28),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text('Export a report', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          Text('Download as CSV for Excel or Sheets', style: TextStyle(fontSize: 13.5, color: c.muted)),
+          const SizedBox(height: 22),
+          LabeledField(
+            'Report',
+            child: DropdownButtonFormField<String>(
+              initialValue: _kind,
+              isExpanded: true,
+              icon: const Icon(Icons.keyboard_arrow_down),
+              items: [for (final e in _kinds.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
+              onChanged: _busy ? null : (v) => setState(() => _kind = v!),
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 16),
+          LabeledField(
+            'Dates',
+            child: InkWell(
+              borderRadius: BorderRadius.circular(AppTheme.inputRadius),
+              onTap: _busy ? null : _pickRange,
+              child: InputDecorator(
+                decoration: InputDecoration(
+                  prefixIcon: Icon(Icons.calendar_today_outlined, color: c.muted, size: 20),
+                  suffixIcon: _range == null
+                      ? null
+                      : IconButton(tooltip: 'Clear dates', icon: const Icon(Icons.close, size: 18), onPressed: _busy ? null : () => setState(() => _range = null)),
+                ),
+                child: Text(_range == null ? 'All dates' : '${_nice(_range!.start)} to ${_nice(_range!.end)}'),
+              ),
+            ),
+          ),
+          const SizedBox(height: 36),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(minimumSize: const Size(64, 56)),
+            onPressed: _busy ? null : _download,
+            icon: _busy ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : const Icon(Icons.download, size: 20),
+            label: const Text('Download CSV'),
+          ),
+        ],
       ),
     );
   }

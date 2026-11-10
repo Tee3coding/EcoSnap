@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:ecosnap/core/theme/app_theme.dart';
-import 'package:ecosnap/shared/widgets/ui.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
+import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/features/admin/users/user_detail_screen.dart';
+import 'package:ecosnap/features/admin/widgets/admin_widgets.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
-import 'package:ecosnap/shared/utils/format.dart';
-import 'package:ecosnap/shared/widgets/user_avatar.dart';
+import 'package:ecosnap/shared/widgets/ui.dart';
 
 // Admin view of every comment on one post: read, hide, delete, and open the author's account
 class AdminPostCommentsScreen extends StatefulWidget {
@@ -58,43 +57,12 @@ class _AdminPostCommentsScreenState extends State<AdminPostCommentsScreen> {
 
   void _openUser(Map<String, dynamic> author) {
     Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) => UserDetailScreen(userId: (author['id'] as num).toInt()),
+      builder: (_) => ColoredBox(color: Theme.of(context).scaffoldBackgroundColor, child: UserDetailScreen(userId: (author['id'] as num).toInt())),
     ));
   }
 
-  Future<String?> _askReason(String title, String action) async {
-    final controller = TextEditingController();
-    final reason = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(title),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          maxLength: 255,
-          decoration: const InputDecoration(
-            labelText: 'Reason (shown to the author)',
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: Text(action)),
-        ],
-      ),
-    );
-    if (reason == null || !mounted) return null;
-    if (reason.length < 3) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Please give a reason (at least 3 characters).')));
-      return null;
-    }
-    return reason;
-  }
-
   Future<void> _run(Future<Map<String, dynamic>> Function() action, String okMessage) async {
-    setState(() {
-      _busy = true;
-    });
+    setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
     try {
       await action();
@@ -107,17 +75,13 @@ class _AdminPostCommentsScreenState extends State<AdminPostCommentsScreen> {
         messenger.showSnackBar(SnackBar(content: Text(e.message)));
       }
     } finally {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-        });
-      }
+      if (mounted) setState(() => _busy = false);
     }
   }
 
   Future<void> _hide(Map<String, dynamic> c) async {
-    final reason = await _askReason('Hide this comment', 'Hide');
-    if (reason == null) return;
+    final reason = await askReason(context, title: 'Hide this comment', subtitle: 'The author is told the reason', confirmLabel: 'Hide');
+    if (reason == null || !mounted) return;
     await _run(() => _api.post('/admin/community/comments/${c['id']}/hide', {'reason': reason}), 'Comment hidden.');
   }
 
@@ -125,107 +89,76 @@ class _AdminPostCommentsScreenState extends State<AdminPostCommentsScreen> {
       _run(() => _api.post('/admin/community/comments/${c['id']}/unhide', {}), 'Comment is visible again.');
 
   Future<void> _delete(Map<String, dynamic> c) async {
-    final reason = await _askReason('Delete this comment', 'Delete');
+    final reason = await askReason(context, title: 'Delete this comment', subtitle: 'The author is told the reason', confirmLabel: 'Delete');
     if (reason == null || !mounted) return;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete for good?'),
-        content: const Text('The comment and its replies are removed and cannot be restored.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Delete')),
-        ],
-      ),
+    final ok = await askConfirm(
+      context,
+      title: 'Delete for good?',
+      message: 'The comment and its replies are removed and cannot be restored.',
+      confirmLabel: 'Delete',
+      danger: true,
     );
-    if (ok != true) return;
+    if (!ok) return;
     await _run(() => _api.post('/admin/community/comments/${c['id']}/delete', {'reason': reason}), 'Comment deleted.');
   }
 
   Widget _tile(Map<String, dynamic> c, {required bool reply}) {
+    final colors = context.colors;
     final author = c['author'] as Map<String, dynamic>;
     final hidden = c['status'] == 'hidden';
     final replyTo = c['replyToName'] as String?;
     return Padding(
-      padding: EdgeInsets.only(left: reply ? 32 : 0),
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: InkWell(
-                      onTap: () => _openUser(author),
-                      child: Row(
+      padding: EdgeInsets.only(left: reply ? 44 : 0, bottom: 14),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(22, 16, 18, 16),
+        decoration: BoxDecoration(
+          color: hidden ? colors.dangerSoft : context.scheme.surface,
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: hidden ? null : [BoxShadow(color: context.scheme.shadow.withValues(alpha: 0.08), blurRadius: 10, offset: const Offset(0, 2))],
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              flex: 5,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => _openUser(author),
+                child: Row(
+                  children: [
+                    LetterAvatar(name: '${author['name']}', url: author['avatarUrl'] as String?, radius: 26),
+                    const SizedBox(width: 14),
+                    Flexible(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          UserAvatar(url: author['avatarUrl'] as String?, name: author['name'] as String, radius: 16),
-                          const SizedBox(width: 8),
-                          Flexible(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('${author['name']}',
-                                    style: const TextStyle(fontWeight: FontWeight.bold, decoration: TextDecoration.underline)),
-                                Text('${author['email']}', style: TextStyle(fontSize: 12, color: context.colors.muted)),
-                              ],
-                            ),
+                          Row(
+                            children: [
+                              Flexible(child: Text('${author['name']}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5))),
+                              if (author['isActive'] != true) ...[const SizedBox(width: 8), adminChip(context, 'suspended')],
+                            ],
                           ),
+                          const SizedBox(height: 2),
+                          Text.rich(TextSpan(children: [
+                            if (replyTo != null) TextSpan(text: '@$replyTo ', style: TextStyle(color: context.scheme.primary)),
+                            TextSpan(text: '${c['content']}'),
+                          ]), style: TextStyle(color: colors.muted)),
                         ],
                       ),
                     ),
-                  ),
-                  if (author['isActive'] != true)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: StatusChip.status('suspended'),
-                    ),
-                  StatusChip.status(hidden ? 'hidden' : 'visible'),
-                ],
+                  ],
+                ),
               ),
-              const SizedBox(height: 8),
-              Text.rich(TextSpan(children: [
-                if (replyTo != null)
-                  TextSpan(text: '@$replyTo ', style: TextStyle(color: context.scheme.primary)),
-                TextSpan(text: '${c['content']}'),
-              ])),
-              const SizedBox(height: 4),
-              Text(formatDate(c['createdAt'] as String?), style: TextStyle(fontSize: 12, color: context.colors.muted)),
-              if (hidden && c['hiddenReason'] != null)
-                Text('Reason: ${c['hiddenReason']}', style: TextStyle(color: context.colors.danger, fontSize: 12)),
-              const SizedBox(height: 4),
-              Wrap(
-                spacing: 8,
-                children: [
-                  TextButton.icon(
-                    onPressed: () => _openUser(author),
-                    icon: const Icon(Icons.person_outline, size: 18),
-                    label: const Text('View user'),
-                  ),
-                  if (hidden)
-                    TextButton.icon(
-                      onPressed: _busy ? null : () => _unhide(c),
-                      icon: const Icon(Icons.visibility, size: 18),
-                      label: const Text('Show again'),
-                    )
-                  else
-                    TextButton.icon(
-                      onPressed: _busy ? null : () => _hide(c),
-                      icon: const Icon(Icons.visibility_off, size: 18),
-                      label: const Text('Hide'),
-                    ),
-                  TextButton.icon(
-                    onPressed: _busy ? null : () => _delete(c),
-                    style: TextButton.styleFrom(foregroundColor: context.colors.danger),
-                    icon: const Icon(Icons.delete_outline, size: 18),
-                    label: const Text('Delete'),
-                  ),
-                ],
-              ),
-            ],
-          ),
+            ),
+            if (hidden && c['hiddenReason'] != null)
+              Expanded(flex: 3, child: Text('Hidden: ${c['hiddenReason']}', style: TextStyle(color: colors.danger, fontSize: 13.5)))
+            else
+              const Spacer(flex: 3),
+            SoftButton('Delete', tone: SoftTone.danger, onPressed: _busy ? null : () => _delete(c)),
+            const SizedBox(width: 10),
+            hidden
+                ? SoftButton('Unhide', tone: SoftTone.success, onPressed: _busy ? null : () => _unhide(c))
+                : SoftButton('Hide', onPressed: _busy ? null : () => _hide(c)),
+          ],
         ),
       ),
     );
@@ -233,64 +166,50 @@ class _AdminPostCommentsScreenState extends State<AdminPostCommentsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('Comments on post #${widget.postId}'),
-        actions: [IconButton(icon: const Icon(Icons.refresh), onPressed: () => _load())],
-      ),
-      body: _loading
+    final author = (_data?['post'] as Map<String, dynamic>?)?['author'] as Map<String, dynamic>?;
+    return AdminPage(
+      title: 'Comments',
+      subtitle: author == null ? null : 'on a post by ${author['name']}',
+      child: _loading
           ? const Center(child: CircularProgressIndicator())
           : _data == null
-              ? Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(_error ?? 'Could not load the comments'),
-                      const SizedBox(height: 12),
-                      FilledButton(onPressed: _load, child: const Text('Retry')),
-                    ],
-                  ),
-                )
+              ? ErrorState(_error ?? 'Could not load the comments', onRetry: _load)
               : _content(),
     );
   }
 
   Widget _content() {
     final post = _data!['post'] as Map<String, dynamic>;
-    final author = post['author'] as Map<String, dynamic>;
     final comments = (_data!['comments'] as List).cast<Map<String, dynamic>>();
     final tops = comments.where((c) => c['parentId'] == null).toList();
     final repliesOf = <int, List<Map<String, dynamic>>>{};
     for (final c in comments.where((c) => c['parentId'] != null)) {
       repliesOf.putIfAbsent((c['parentId'] as num).toInt(), () => []).add(c);
     }
+    final content = (post['content'] as String?)?.isNotEmpty == true ? '${post['content']}' : '(photo only)';
 
-    return Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 760),
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            Card(
-              child: ListTile(
-                leading: const Icon(Icons.article_outlined),
-                title: Text('Post by ${author['name']}'),
-                subtitle: Text((post['content'] as String?)?.isNotEmpty == true
-                    ? '${post['content']}'
-                    : '(photo only)', maxLines: 3, overflow: TextOverflow.ellipsis),
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text('${comments.length} comments', style: Theme.of(context).textTheme.titleMedium),
-            if (comments.isEmpty)
-              const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('No comments on this post'))),
-            for (final c in tops) ...[
-              _tile(c, reply: false),
-              for (final r in repliesOf[(c['id'] as num).toInt()] ?? <Map<String, dynamic>>[]) _tile(r, reply: true),
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(24, 6, 24, 32),
+      children: [
+        AdminCard(
+          padding: const EdgeInsets.fromLTRB(28, 24, 28, 22),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(content, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 12),
+              adminChip(context, '${post['status']}'),
             ],
-          ],
+          ),
         ),
-      ),
+        const SizedBox(height: 18),
+        if (comments.isEmpty)
+          const Padding(padding: EdgeInsets.all(32), child: EmptyState(icon: Icons.chat_bubble_outline, title: 'No comments on this post')),
+        for (final c in tops) ...[
+          _tile(c, reply: false),
+          for (final r in repliesOf[(c['id'] as num).toInt()] ?? <Map<String, dynamic>>[]) _tile(r, reply: true),
+        ],
+      ],
     );
   }
 }

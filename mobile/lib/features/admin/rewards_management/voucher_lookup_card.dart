@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:ecosnap/core/theme/app_theme.dart';
-import 'package:ecosnap/shared/widgets/ui.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
+import 'package:ecosnap/core/theme/app_theme.dart';
+import 'package:ecosnap/features/admin/widgets/admin_widgets.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/shared/utils/format.dart';
 
+// "Check a voucher": look a code up and mark it as used when the resident collects the reward
 class VoucherLookupCard extends StatefulWidget {
   const VoucherLookupCard({super.key});
 
@@ -37,40 +38,24 @@ class _VoucherLookupCardState extends State<VoucherLookupCard> {
     });
     try {
       final data = await _api.get('/admin/vouchers/${Uri.encodeComponent(code)}');
-      if (mounted) {
-        setState(() {
-          _voucher = data['voucher'] as Map<String, dynamic>;
-        });
-      }
+      if (mounted) setState(() => _voucher = data['voucher'] as Map<String, dynamic>);
     } on ApiException catch (e) {
-      if (mounted) {
-        setState(() {
-          _error = e.message;
-        });
-      }
+      if (mounted) setState(() => _error = e.message);
     } finally {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-        });
-      }
+      if (mounted) setState(() => _busy = false);
     }
   }
 
   Future<void> _markUsed() async {
     final v = _voucher!;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Mark voucher as used'),
-        content: Text('Mark ${v['voucherCode']} (${v['rewardName']}) as used? This cannot be undone.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Mark as used')),
-        ],
-      ),
+    final ok = await askConfirm(
+      context,
+      title: 'Mark voucher as used',
+      subtitle: '${v['voucherCode']}',
+      message: 'Mark ${v['voucherCode']} (${v['rewardName']}) as used? This cannot be undone.',
+      confirmLabel: 'Mark as used',
     );
-    if (ok != true || !mounted) return;
+    if (!ok || !mounted) return;
 
     setState(() {
       _busy = true;
@@ -80,81 +65,91 @@ class _VoucherLookupCardState extends State<VoucherLookupCard> {
     try {
       final data = await _api.post('/admin/vouchers/${Uri.encodeComponent(v['voucherCode'] as String)}/use', {});
       messenger.showSnackBar(const SnackBar(content: Text('Voucher marked as used.')));
-      if (mounted) {
-        setState(() {
-          _voucher = data['voucher'] as Map<String, dynamic>;
-        });
-      }
+      if (mounted) setState(() => _voucher = data['voucher'] as Map<String, dynamic>);
     } on ApiException catch (e) {
-      if (mounted) {
-        setState(() {
-          _error = e.message;
-        });
-      }
+      if (mounted) setState(() => _error = e.message);
     } finally {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-        });
-      }
+      if (mounted) setState(() => _busy = false);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final v = _voucher;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
+    final input = TextField(
+      controller: _code,
+      textCapitalization: TextCapitalization.characters,
+      onSubmitted: (_) => _lookup(),
+      decoration: InputDecoration(
+        hintText: 'ECO-XXXX-XXXX',
+        contentPadding: const EdgeInsets.symmetric(horizontal: 26, vertical: 18),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(99), borderSide: BorderSide.none),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(99), borderSide: BorderSide.none),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(99), borderSide: BorderSide(color: context.scheme.primary, width: 1.5)),
+      ),
+    );
+    final heading = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(Icons.qr_code_2, size: 38, color: c.accentDark),
+        const SizedBox(width: 16),
+        Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Voucher check', style: Theme.of(context).textTheme.titleMedium),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _code,
-                    textCapitalization: TextCapitalization.characters,
-                    decoration: const InputDecoration(
-                        labelText: 'Voucher code (ECO-XXXX-XXXX)'),
-                    onSubmitted: (_) => _lookup(),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                FilledButton(onPressed: _busy ? null : _lookup, child: const Text('Look up')),
-              ],
-            ),
-            if (_error != null) ...[
-              const SizedBox(height: 8),
-              Text(_error!, style: TextStyle(color: context.colors.danger)),
-            ],
-            if (v != null) ...[
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text('${v['rewardName']}', style: Theme.of(context).textTheme.titleMedium),
-                  ),
-                  StatusChip.status(v['status'] as String),
-                ],
-              ),
-              Text('Resident: ${v['userName']} (${v['userEmail']})'),
-              Text('Redeemed: ${formatDate(v['redeemedAt'] as String?)}'),
-              Text('Valid until: ${formatDate(v['expiresAt'] as String?)}'),
-              Text('${v['pointsSpent']} points spent'),
-              if (v['status'] == 'issued') ...[
-                const SizedBox(height: 12),
-                FilledButton.icon(
-                  onPressed: _busy ? null : _markUsed,
-                  icon: const Icon(Icons.check),
-                  label: const Text('Mark as used'),
-                ),
-              ],
-            ],
+            Text('Check a voucher', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: c.accentDark)),
+            Text('Look up a code and mark it as used', style: TextStyle(color: c.accentDark)),
           ],
         ),
+      ],
+    );
+    final button = FilledButton(onPressed: _busy ? null : _lookup, child: const Text('Look up'));
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(28, 22, 28, 22),
+      decoration: BoxDecoration(color: c.accentSoft, borderRadius: BorderRadius.circular(26)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          LayoutBuilder(builder: (context, box) {
+            if (box.maxWidth < 760) {
+              return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [heading, const SizedBox(height: 14), input, const SizedBox(height: 12), button]);
+            }
+            return Row(children: [heading, const SizedBox(width: 40), Expanded(child: input), const SizedBox(width: 18), button, const SizedBox(width: 140)]);
+          }),
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            Text(_error!, style: TextStyle(color: c.danger, fontWeight: FontWeight.w600)),
+          ],
+          if (v != null) ...[
+            const SizedBox(height: 16),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(color: context.scheme.surface, borderRadius: BorderRadius.circular(20)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: Text('${v['rewardName']}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+                      adminChip(context, v['status'] as String),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text('Resident: ${v['userName']} (${v['userEmail']})', style: TextStyle(color: c.muted)),
+                  Text('Redeemed: ${formatShort(v['redeemedAt'] as String?)}', style: TextStyle(color: c.muted)),
+                  Text('Valid until: ${formatShort(v['expiresAt'] as String?)}', style: TextStyle(color: c.muted)),
+                  Text('${v['pointsSpent']} points spent', style: TextStyle(color: c.muted)),
+                  if (v['status'] == 'issued') ...[
+                    const SizedBox(height: 14),
+                    FilledButton.icon(onPressed: _busy ? null : _markUsed, icon: const Icon(Icons.check, size: 18), label: const Text('Mark as used')),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }

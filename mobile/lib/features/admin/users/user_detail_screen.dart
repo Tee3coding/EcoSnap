@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:ecosnap/core/theme/app_theme.dart';
-import 'package:ecosnap/shared/widgets/ui.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
+import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/features/admin/users/adjust_points_dialog.dart';
+import 'package:ecosnap/features/admin/widgets/admin_widgets.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/shared/utils/format.dart';
-import 'package:ecosnap/shared/widgets/user_avatar.dart';
+import 'package:ecosnap/shared/widgets/ui.dart';
 
 // An administrator's view of one account: details, points, warnings, and the actions
-// Adjust points, Send warning, and Suspend / Reactivate
+// Adjust points, Warn, and Suspend / Reactivate
 class UserDetailScreen extends StatefulWidget {
   final int userId;
   const UserDetailScreen({super.key, required this.userId});
@@ -64,153 +64,97 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
       if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
       return;
     }
-    if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
-    }
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
   }
 
   Future<void> _adjust() async {
     final u = _user!;
     final data = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (_) => AdjustPointsDialog(
-        name: u['name'] as String,
-        balance: (u['pointsBalance'] as num).toInt(),
-      ),
+      builder: (_) => AdjustPointsDialog(name: u['name'] as String, balance: (u['pointsBalance'] as num).toInt()),
     );
     if (data == null || !mounted) return;
 
-    setState(() {
-      _busy = true;
-    });
+    setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
     try {
-      final res = await _api.post('/admin/users/${widget.userId}/points', data);
-      messenger.showSnackBar(SnackBar(
-          content: Text('Done. New balance: ${res['result']['newBalance']} points.')));
+      await _api.post('/admin/users/${widget.userId}/points', data);
+      messenger.showSnackBar(SnackBar(content: Text('Points adjusted for ${u['name']}')));
       await _load();
     } on ApiException catch (e) {
       await _fail(e);
     } finally {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-        });
-      }
+      if (mounted) setState(() => _busy = false);
     }
   }
 
   Future<void> _warn() async {
     final u = _user!;
-    final controller = TextEditingController();
-    final reason = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Send a warning to ${u['name']}'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          maxLength: 255,
-          minLines: 2,
-          maxLines: 4,
-          decoration: const InputDecoration(
-            labelText: 'What did they do wrong?',
-            helperText: 'The resident receives this as a notification',
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, controller.text.trim()),
-              child: const Text('Send warning')),
-        ],
-      ),
+    final reason = await askReason(
+      context,
+      title: 'Warn ${u['name']}',
+      subtitle: 'The resident receives this as a notification',
+      confirmLabel: 'Send warning',
+      hint: 'What did they do wrong? (at least 3 characters)',
+      danger: false,
     );
     if (reason == null || !mounted) return;
-    if (reason.length < 3) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('Please write a reason (at least 3 characters).')));
-      return;
-    }
 
-    setState(() {
-      _busy = true;
-    });
+    setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
     try {
       final res = await _api.post('/admin/users/${widget.userId}/warn', {'reason': reason});
-      messenger.showSnackBar(SnackBar(
-          content: Text('Warning sent. This resident now has ${res['result']['warningCount']} warning(s).')));
+      messenger.showSnackBar(SnackBar(content: Text('Warning sent. This resident now has ${res['result']['warningCount']} warning(s).')));
       await _load();
     } on ApiException catch (e) {
       await _fail(e);
     } finally {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-        });
-      }
+      if (mounted) setState(() => _busy = false);
     }
   }
 
   Future<void> _toggleActive() async {
     final u = _user!;
     final active = u['isActive'] == true;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(active ? 'Suspend account' : 'Reactivate account'),
-        content: Text(active
-            ? 'Suspend ${u['name']}? They will be signed out and cannot log in until reactivated.'
-            : 'Reactivate ${u['name']}?'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: Text(active ? 'Suspend' : 'Reactivate')),
-        ],
-      ),
+    final ok = await askConfirm(
+      context,
+      title: active ? 'Suspend account' : 'Reactivate account',
+      subtitle: '${u['name']}',
+      message: active ? 'They will be signed out and cannot log in until reactivated.' : 'They will be able to log in again.',
+      confirmLabel: active ? 'Suspend' : 'Reactivate',
+      danger: active,
     );
-    if (ok != true || !mounted) return;
+    if (!ok || !mounted) return;
 
-    setState(() {
-      _busy = true;
-    });
+    setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
     try {
       await _api.patch('/admin/users/${widget.userId}/status', {'isActive': !active});
-      messenger.showSnackBar(SnackBar(
-          content: Text(active ? 'Account suspended.' : 'Account reactivated.')));
+      messenger.showSnackBar(SnackBar(content: Text(active ? 'Account suspended.' : 'Account reactivated.')));
       await _load();
     } on ApiException catch (e) {
       await _fail(e);
     } finally {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-        });
-      }
+      if (mounted) setState(() => _busy = false);
     }
   }
 
-  Widget _row(String label, Widget value) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 7),
+  Widget _fact(String label, String value) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 9),
         child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            SizedBox(width: 110, child: Text(label, style: TextStyle(color: context.colors.muted))),
-            Expanded(child: Align(alignment: Alignment.centerRight, child: value)),
+            Text(label, style: TextStyle(color: context.colors.muted, fontSize: 14.5)),
+            const Spacer(),
+            Text(value, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14.5)),
           ],
         ),
       );
 
-  Widget _text(String v) => Text(v, textAlign: TextAlign.end, style: const TextStyle(fontWeight: FontWeight.w600));
-
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: Text(_user == null ? 'User' : '${_user!['name']}')),
-      body: _loading
+    return AdminPage(
+      title: _user == null ? 'User' : '${_user!['name']}',
+      child: _loading
           ? const Center(child: CircularProgressIndicator())
           : _user == null
               ? ErrorState(_error ?? 'Could not load this user', onRetry: _load)
@@ -225,64 +169,58 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
     final active = u['isActive'] == true;
     final warningCount = (u['warningCount'] as num?)?.toInt() ?? 0;
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(22),
-        child: Column(
-          children: [
-            UserAvatar(url: u['avatarUrl'] as String?, name: '${u['name']}', radius: 46),
-            const SizedBox(height: 12),
-            Text('${u['name']}', style: Theme.of(context).textTheme.titleLarge),
-            Text('${u['email']}', style: TextStyle(color: c.muted)),
+    return AdminCard(
+      padding: const EdgeInsets.fromLTRB(28, 32, 28, 28),
+      child: Column(
+        children: [
+          LetterAvatar(name: '${u['name']}', url: u['avatarUrl'] as String?, radius: 62),
+          const SizedBox(height: 16),
+          Text('${u['name']}', textAlign: TextAlign.center, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
+          Text('${u['email']}', style: TextStyle(color: c.muted)),
+          const SizedBox(height: 12),
+          adminChip(context, active ? 'active' : 'suspended'),
+          const SizedBox(height: 26),
+          _fact('Points', formatNumber((u['pointsBalance'] as num).toInt())),
+          _fact('Submissions', '${u['submissions']} (${u['approved']} approved)'),
+          _fact('Warnings', '$warningCount'),
+          _fact('Joined', formatLongDate(u['createdAt'] as String?)),
+          _fact('Last login', formatLastSeen(u['lastLoginAt'] as String?)),
+          if (isResident) ...[
+            const SizedBox(height: 26),
+            SizedBox(
+              width: double.infinity,
+              child: SoftButton('Adjust points', tone: SoftTone.success, icon: Icons.star_outline_rounded, expand: true, onPressed: _busy ? null : _adjust),
+            ),
             const SizedBox(height: 10),
-            StatusChip.status(active ? 'active' : 'suspended'),
-            const SizedBox(height: 14),
-            _row('Role', _text(isResident ? 'Resident' : 'Administrator')),
-            _row('Warnings', _text('$warningCount')),
-            _row('Points', Text(formatNumber((u['pointsBalance'] as num).toInt()), style: TextStyle(fontWeight: FontWeight.w800, color: c.accentDark))),
-            _row('Submissions', _text('${u['submissions']} (${u['approved']} approved)')),
-            _row('Joined', _text(formatDate(u['createdAt'] as String?))),
-            _row('Last login', _text(formatDate(u['lastLoginAt'] as String?))),
-            if (isResident) ...[
-              const SizedBox(height: 14),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.tonalIcon(
-                  onPressed: _busy ? null : _adjust,
-                  icon: const Icon(Icons.star_outline_rounded),
-                  label: const Text('Adjust points'),
+            Row(
+              children: [
+                Expanded(child: SoftButton('Warn', icon: Icons.warning_amber_rounded, expand: true, onPressed: _busy ? null : _warn)),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: SoftButton(
+                    active ? 'Suspend' : 'Reactivate',
+                    tone: active ? SoftTone.danger : SoftTone.success,
+                    icon: active ? Icons.block : Icons.check_circle_outline,
+                    expand: true,
+                    onPressed: _busy ? null : _toggleActive,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: FilledButton.tonalIcon(
-                      onPressed: _busy ? null : _warn,
-                      style: FilledButton.styleFrom(backgroundColor: c.warnSoft, foregroundColor: c.warn),
-                      icon: const Icon(Icons.warning_amber_rounded),
-                      label: const Text('Warn'),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: FilledButton.tonalIcon(
-                      onPressed: _busy ? null : _toggleActive,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: active ? c.dangerSoft : c.successSoft,
-                        foregroundColor: active ? c.danger : c.success,
-                      ),
-                      icon: Icon(active ? Icons.block : Icons.check_circle_outline),
-                      label: Text(active ? 'Suspend' : 'Reactivate'),
-                    ),
-                  ),
-                ],
-              ),
-            ],
+              ],
+            ),
           ],
-        ),
+        ],
       ),
     );
+  }
+
+  String _activityTitle(Map<String, dynamic> t) {
+    final note = (t['note'] as String?)?.trim();
+    final type = '${t['type']}';
+    final label = type.isEmpty ? '' : type[0].toUpperCase() + type.substring(1);
+    if (note == null || note.isEmpty) return label;
+    if (type == 'adjustment') return 'Adjusted by admin: $note';
+    return note[0].toUpperCase() + note.substring(1); // earn and redeem notes already read well
+
   }
 
   Widget _activity() {
@@ -290,61 +228,71 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (_warnings.isNotEmpty) ...[
-          const SectionHeader('Warnings'),
-          for (final w in _warnings)
-            AppRow(
-              leading: const IconTile(Icons.warning_amber_rounded, tone: Tone.warn),
-              title: '${w['reason']}',
-              subtitle: '${formatDate(w['createdAt'] as String?)} - by ${w['adminName'] ?? 'an administrator'}',
-            ),
-        ],
-        const SectionHeader('Recent point activity'),
         if (_tx.isEmpty)
-          const EmptyState(icon: Icons.star_outline_rounded, title: 'No point activity yet')
+          const AdminCard(child: EmptyState(icon: Icons.star_outline_rounded, title: 'No point activity yet'))
         else
-          for (final t in _tx)
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Row(
-                  children: [
-                    IconTile((t['amount'] as num) >= 0 ? Icons.add : Icons.card_giftcard, tone: (t['amount'] as num) >= 0 ? Tone.success : Tone.neutral),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('${t['type']}'.replaceFirst('${t['type']}'[0], '${t['type']}'[0].toUpperCase()), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-                          if ((t['note'] as String?)?.isNotEmpty == true) Text('${t['note']}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: c.muted)),
-                          Text('${formatDate(t['createdAt'] as String?)}  -  Balance ${t['balanceAfter']}', style: TextStyle(fontSize: 12, color: c.faint)),
-                        ],
-                      ),
+          AdminTable(
+            headers: const ['ACTIVITY', 'POINTS', 'WHEN'],
+            flex: const [6, 2, 2],
+            minWidth: 520,
+            rows: [
+              for (final t in _tx)
+                [
+                  Text(_activityTitle(t), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+                  Text('${(t['amount'] as num) >= 0 ? '+' : ''}${t['amount']}',
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: (t['amount'] as num) >= 0 ? c.success : c.muted)),
+                  Text(formatLastSeen(t['createdAt'] as String?), style: TextStyle(color: c.muted, fontSize: 15)),
+                ],
+            ],
+          ),
+        if (_warnings.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          AdminCard(
+            padding: const EdgeInsets.fromLTRB(24, 20, 24, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Warnings', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 8),
+                for (final w in _warnings)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Row(
+                      children: [
+                        const IconTile(Icons.warning_amber_rounded, tone: Tone.warn),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('${w['reason']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                              Text('${formatShort(w['createdAt'] as String?)} - by ${w['adminName'] ?? 'an administrator'}', style: TextStyle(color: c.muted, fontSize: 13)),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
-                    Text(
-                      '${(t['amount'] as num) >= 0 ? '+' : ''}${t['amount']}',
-                      style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17, color: (t['amount'] as num) >= 0 ? c.success : context.scheme.onSurface),
-                    ),
-                  ],
-                ),
-              ),
+                  ),
+              ],
             ),
+          ),
+        ],
       ],
     );
   }
 
   Widget _content() {
     return ListView(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(24, 6, 24, 32),
       children: [
         LayoutBuilder(builder: (context, box) {
-          if (box.maxWidth < 820) return Column(children: [_profileCard(), _activity()]);
+          if (box.maxWidth < 820) return Column(children: [_profileCard(), const SizedBox(height: 20), _activity()]);
           return Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(width: 380, child: _profileCard()),
+              Expanded(flex: 2, child: _profileCard()),
               const SizedBox(width: 20),
-              Expanded(child: _activity()),
+              Expanded(flex: 4, child: _activity()),
             ],
           );
         }),

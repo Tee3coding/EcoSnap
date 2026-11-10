@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:ecosnap/shared/widgets/ui.dart';
 import 'package:provider/provider.dart';
+import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/features/admin/users/user_detail_screen.dart';
+import 'package:ecosnap/features/admin/widgets/admin_widgets.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
-import 'package:ecosnap/shared/widgets/user_avatar.dart';
+import 'package:ecosnap/shared/utils/format.dart';
+import 'package:ecosnap/shared/widgets/ui.dart';
 
 class AdminUsersPage extends StatefulWidget {
   const AdminUsersPage({super.key});
@@ -13,7 +15,7 @@ class AdminUsersPage extends StatefulWidget {
 }
 
 class _AdminUsersPageState extends State<AdminUsersPage> {
-  final _search = TextEditingController();
+  String _query = '';
   String _role = 'user';
   late Future<Map<String, dynamic>> _future;
 
@@ -23,115 +25,71 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
     _future = _load();
   }
 
-  @override
-  void dispose() {
-    _search.dispose();
-    super.dispose();
-  }
-
   Future<Map<String, dynamic>> _load() {
-    final q = Uri.encodeQueryComponent(_search.text.trim());
+    final q = Uri.encodeQueryComponent(_query);
     return context.read<AuthProvider>().api.get('/admin/users?role=$_role&search=$q&limit=100');
   }
 
-  void _reload() {
-    setState(() {
-      _future = _load();
-    });
-  }
+  void _reload() => setState(() => _future = _load());
 
   Future<void> _open(int id) async {
-    await Navigator.of(context)
-        .push(MaterialPageRoute(builder: (_) => UserDetailScreen(userId: id)));
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ColoredBox(color: Theme.of(context).scaffoldBackgroundColor, child: UserDetailScreen(userId: id))));
     if (mounted) _reload();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.all(24),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    final c = context.colors;
+    return AdminPage(
+      searchHint: 'Search name or email',
+      onSearch: (v) {
+        _query = v.trim();
+        _reload();
+      },
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(24, 6, 24, 32),
         children: [
-          Row(
-            children: [
-              const SizedBox.shrink(),
-              const Spacer(),
-              IconButton(icon: const Icon(Icons.refresh), tooltip: 'Refresh', onPressed: _reload),
-            ],
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            controller: _search,
-            decoration: InputDecoration(
-              labelText: 'Search by name or email',
-              suffixIcon: IconButton(icon: const Icon(Icons.search), onPressed: _reload),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: PillTabs<String>(
+              items: const [('user', 'Residents'), ('admin', 'Admins'), ('all', 'All')],
+              value: _role,
+              onChanged: (v) => setState(() {
+                _role = v;
+                _future = _load();
+              }),
             ),
-            onSubmitted: (_) => _reload(),
           ),
-          const SizedBox(height: 12),
-          SegmentedButton<String>(
-                showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(value: 'user', label: Text('Residents')),
-              ButtonSegment(value: 'admin', label: Text('Admins')),
-              ButtonSegment(value: 'all', label: Text('All')),
-            ],
-            selected: {_role},
-            onSelectionChanged: (s) => setState(() {
-              _role = s.first;
-              _future = _load();
-            }),
-          ),
-          const SizedBox(height: 16),
-          Expanded(
-            child: FutureBuilder<Map<String, dynamic>>(
-              future: _future,
-              builder: (context, snap) {
-                if (snap.connectionState != ConnectionState.done) {
-                  return const Center(child: CircularProgressIndicator());
-                }
-                if (snap.hasError) {
-                  return Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text('${snap.error}'),
-                        const SizedBox(height: 12),
-                        FilledButton(onPressed: _reload, child: const Text('Retry')),
-                      ],
-                    ),
-                  );
-                }
-                final items = (snap.data!['items'] as List).cast<Map<String, dynamic>>();
-                if (items.isEmpty) return const EmptyState(icon: Icons.people_outline, title: 'No users found');
-                return ListView.separated(
-                  itemCount: items.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 8),
-                  itemBuilder: (context, i) {
-                    final u = items[i];
-                    final name = '${u['name']}';
-                    Widget? trailing;
-                    if (u['isActive'] != true) {
-                      trailing = StatusChip.status('suspended');
-                    } else if (u['role'] == 'admin') {
-                      trailing = const StatusChip('Admin', tone: Tone.accent, icon: Icons.shield_outlined);
-                    }
-                    return Card(
-                      child: ListTile(
-                        leading: UserAvatar(url: u['avatarUrl'] as String?, name: name),
-                        title: Text(name),
-                        isThreeLine: true,
-                        subtitle: Text(
-                            '${u['email']}\n${u['pointsBalance']} points - ${u['submissions']} submissions (${u['approved']} approved)'),
-                        trailing: trailing,
-                        onTap: () => _open((u['id'] as num).toInt()),
-                      ),
-                    );
-                  },
-                );
-              },
-            ),
+          const SizedBox(height: 18),
+          FutureBuilder<Map<String, dynamic>>(
+            future: _future,
+            builder: (context, snap) {
+              if (snap.connectionState != ConnectionState.done) {
+                return const Padding(padding: EdgeInsets.all(56), child: Center(child: CircularProgressIndicator()));
+              }
+              if (snap.hasError) return ErrorState('${snap.error}', onRetry: _reload);
+              final items = (snap.data!['items'] as List).cast<Map<String, dynamic>>();
+              if (items.isEmpty) return const Padding(padding: EdgeInsets.all(40), child: EmptyState(icon: Icons.people_outline, title: 'No users found'));
+              return AdminTable(
+                headers: const ['USER', 'POINTS', 'SUBMISSIONS', 'WARNINGS', 'STATUS', 'LAST LOGIN'],
+                flex: const [5, 2, 3, 2, 2, 2],
+                minWidth: 820,
+                onTap: [for (final u in items) () => _open((u['id'] as num).toInt())],
+                rows: [
+                  for (final u in items)
+                    [
+                      NameCell(name: '${u['name']}', email: u['email'] as String?, avatarUrl: u['avatarUrl'] as String?),
+                      Text(formatNumber((u['pointsBalance'] as num).toInt()), style: TextStyle(color: c.muted, fontSize: 15)),
+                      Text('${u['submissions']} (${u['approved']} approved)', style: TextStyle(color: c.muted, fontSize: 15)),
+                      Text('${u['warningCount'] ?? 0}', style: TextStyle(color: c.muted, fontSize: 15)),
+                      u['isActive'] != true
+                          ? adminChip(context, 'suspended')
+                          : (u['role'] == 'admin' ? const StatusChip('Admin', tone: Tone.accent) : adminChip(context, 'active')),
+                      Text(formatLastSeen(u['lastLoginAt'] as String?), style: TextStyle(color: c.muted, fontSize: 15)),
+                    ],
+                ],
+              );
+            },
           ),
         ],
       ),

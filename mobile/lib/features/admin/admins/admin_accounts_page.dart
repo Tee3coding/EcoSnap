@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
-import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/core/theme/app_theme.dart';
-import 'package:ecosnap/shared/utils/format.dart';
+import 'package:ecosnap/features/admin/widgets/admin_widgets.dart';
+import 'package:ecosnap/features/admin/widgets/grid_rows.dart';
+import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
-import 'package:ecosnap/shared/widgets/user_avatar.dart';
 
 // Super administrators manage other administrators here: add, change level, switch off
 class AdminAccountsPage extends StatefulWidget {
@@ -16,10 +16,11 @@ class AdminAccountsPage extends StatefulWidget {
 }
 
 class _AdminAccountsPageState extends State<AdminAccountsPage> {
+  // key: (full name, short chip label, what it may do)
   static const _levels = {
-    'super': ('Super administrator', 'Everything, including managing administrators'),
-    'reviewer': ('Reviewer', 'Photo reviews, rewards and vouchers, analytics, exports'),
-    'moderator': ('Moderator', 'Residents, community moderation and reports'),
+    'super': ('Super administrator', 'Super', 'Everything, including managing administrators'),
+    'reviewer': ('Reviewer', 'Reviewer', 'Photo reviews, rewards and vouchers, analytics, exports'),
+    'moderator': ('Moderator', 'Moderator', 'Residents, community moderation and reports'),
   };
 
   late Future<Map<String, dynamic>> _future;
@@ -60,100 +61,96 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
   Future<void> _toggle(Map<String, dynamic> a) =>
       _run(() => _api.patch('/admin/admins/${a['id']}', {'isActive': a['isActive'] != true}));
 
+  Widget _row(Map<String, dynamic> a, int me) {
+    final c = context.colors;
+    final active = a['isActive'] == true;
+    final isMe = a['id'] == me;
+    final level = '${a['adminRole']}';
+    return Opacity(
+      opacity: active || isMe ? 1 : 0.7,
+      child: AdminCard(
+        padding: const EdgeInsets.fromLTRB(26, 18, 26, 18),
+        child: Row(
+          children: [
+            LetterAvatar(name: '${a['name']}', radius: 28),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('${a['name']}${isMe ? ' (you)' : ''}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17)),
+                  Text('${a['email']}', style: TextStyle(color: c.muted)),
+                ],
+              ),
+            ),
+            if (isMe)
+              Text(_levels[level]?.$1 ?? level, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))
+            else ...[
+              SizedBox(
+                width: 270,
+                child: DropdownButtonFormField<String>(
+                  initialValue: level,
+                  icon: const Icon(Icons.keyboard_arrow_down),
+                  items: [for (final e in _levels.entries) DropdownMenuItem(value: e.key, child: Text(e.value.$2))],
+                  onChanged: _busy ? null : (v) => v == level ? null : _changeLevel(a, v!),
+                ),
+              ),
+              const SizedBox(width: 20),
+              Tooltip(
+                message: active ? 'Active' : 'Switched off',
+                child: Switch(value: active, onChanged: _busy ? null : (_) => _toggle(a)),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final me = context.watch<AuthProvider>().user!.id;
-    return ListView(
-      padding: const EdgeInsets.all(24),
-      children: [
-        Row(
-          children: [
-            const SizedBox.shrink(),
-            const Spacer(),
-            FilledButton.icon(
-              onPressed: _busy ? null : _add,
-              icon: const Icon(Icons.person_add_alt_1),
-              label: const Text('Add administrator'),
-            ),
-            IconButton(icon: const Icon(Icons.refresh), tooltip: 'Refresh', onPressed: _reload),
-          ],
-        ),
-        const SizedBox(height: 8),
-        LayoutBuilder(builder: (context, box) {
-          const tones = {'super': Tone.success, 'reviewer': Tone.info, 'moderator': Tone.accent};
-          final cols = box.maxWidth >= 720 ? 3 : 1;
-          final w = (box.maxWidth - 16 * (cols - 1)) / cols;
-          return Wrap(
-            spacing: 16,
-            runSpacing: 12,
-            children: [
-              for (final e in _levels.entries)
-                SizedBox(
-                  width: w,
-                  child: Card(
-                    margin: EdgeInsets.zero,
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          StatusChip(e.value.$1, tone: tones[e.key] ?? Tone.neutral),
-                          const SizedBox(height: 8),
-                          Text(e.value.$2, style: TextStyle(fontSize: 12.5, color: context.colors.muted)),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          );
-        }),
-        const SizedBox(height: 16),
-        FutureBuilder<Map<String, dynamic>>(
-          future: _future,
-          builder: (context, snap) {
-            if (snap.connectionState != ConnectionState.done) {
-              return const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()));
-            }
-            if (snap.hasError) return ErrorState('${snap.error}', onRetry: _reload);
-            final admins = (snap.data!['admins'] as List).cast<Map<String, dynamic>>();
-            return Column(
+    return AdminPage(
+      actions: [AdminActionButton('Add administrator', icon: Icons.add, filled: true, onPressed: _busy ? null : _add)],
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(24, 6, 24, 32),
+        children: [
+          LayoutBuilder(builder: (context, box) {
+            const tones = {'super': Tone.success, 'reviewer': Tone.info, 'moderator': Tone.accent};
+            return EqualGrid(
+              columns: box.maxWidth >= 720 ? 3 : 1,
               children: [
-                for (final a in admins)
-                  Card(
-                    child: ListTile(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                      leading: UserAvatar(url: null, name: '${a['name']}', radius: 22),
-                      title: Text('${a['name']}${a['id'] == me ? '  (you)' : ''}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                      subtitle: Text('${a['email']}\nLast login: ${formatDate(a['lastLoginAt'] as String?)}'),
-                      isThreeLine: true,
-                      trailing: a['id'] == me
-                          ? StatusChip(_levels[a['adminRole']]?.$1 ?? '${a['adminRole']}', tone: Tone.success)
-                          : Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                DropdownButton<String>(
-                                  value: a['adminRole'] as String,
-                                  items: [
-                                    for (final e in _levels.entries)
-                                      DropdownMenuItem(value: e.key, child: Text(e.value.$1)),
-                                  ],
-                                  onChanged: _busy ? null : (v) => v == a['adminRole'] ? null : _changeLevel(a, v!),
-                                ),
-                                const SizedBox(width: 8),
-                                Tooltip(
-                                  message: a['isActive'] == true ? 'Active' : 'Switched off',
-                                  child: Switch(value: a['isActive'] == true, onChanged: _busy ? null : (_) => _toggle(a)),
-                                ),
-                              ],
-                            ),
+                for (final e in _levels.entries)
+                  AdminCard(
+                    padding: const EdgeInsets.fromLTRB(26, 22, 26, 22),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Align(alignment: Alignment.centerLeft, child: StatusChip(e.value.$2, tone: tones[e.key] ?? Tone.neutral)),
+                        const SizedBox(height: 10),
+                        Text(e.value.$3, style: TextStyle(color: context.colors.muted)),
+                      ],
                     ),
                   ),
               ],
             );
-          },
-        ),
-      ],
+          }),
+          const SizedBox(height: 20),
+          FutureBuilder<Map<String, dynamic>>(
+            future: _future,
+            builder: (context, snap) {
+              if (snap.connectionState != ConnectionState.done) {
+                return const Padding(padding: EdgeInsets.all(32), child: Center(child: CircularProgressIndicator()));
+              }
+              if (snap.hasError) return ErrorState('${snap.error}', onRetry: _reload);
+              final admins = (snap.data!['admins'] as List).cast<Map<String, dynamic>>();
+              return Column(
+                children: [for (final a in admins) Padding(padding: const EdgeInsets.only(bottom: 14), child: _row(a, me))],
+              );
+            },
+          ),
+        ],
+      ),
     );
   }
 }
@@ -182,66 +179,52 @@ class _NewAdminDialogState extends State<_NewAdminDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Add administrator'),
-      content: SizedBox(
-        width: 400,
-        child: Form(
-          key: _formKey,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextFormField(
-                  controller: _name,
-                  decoration: const InputDecoration(labelText: 'Name'),
-                  validator: (v) => (v == null || v.trim().length < 2) ? 'Enter a name' : null,
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _email,
-                  keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(labelText: 'Email'),
-                  validator: (v) => (v == null || !v.contains('@')) ? 'Enter a valid email' : null,
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: _password,
-                  obscureText: true,
-                  decoration: const InputDecoration(labelText: 'Password (min 8 characters)'),
-                  validator: (v) => (v == null || v.length < 8) ? 'At least 8 characters' : null,
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  initialValue: _level,
-                  decoration: const InputDecoration(labelText: 'Level'),
-                  items: const [
-                    DropdownMenuItem(value: 'super', child: Text('Super administrator')),
-                    DropdownMenuItem(value: 'reviewer', child: Text('Reviewer')),
-                    DropdownMenuItem(value: 'moderator', child: Text('Moderator')),
-                  ],
-                  onChanged: (v) => setState(() => _level = v!),
-                ),
-              ],
+    return AdminDialog(
+      title: 'Add administrator',
+      subtitle: 'They can sign in to this site with these details',
+      confirmLabel: 'Create',
+      onConfirm: () {
+        if (!_formKey.currentState!.validate()) return;
+        Navigator.pop(context, {
+          'name': _name.text.trim(),
+          'email': _email.text.trim(),
+          'password': _password.text,
+          'adminRole': _level,
+        });
+      },
+      child: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            LabeledField('Name', child: TextFormField(controller: _name, validator: (v) => (v == null || v.trim().length < 2) ? 'Enter a name' : null)),
+            const SizedBox(height: 14),
+            LabeledField(
+              'Email',
+              child: TextFormField(
+                controller: _email,
+                keyboardType: TextInputType.emailAddress,
+                validator: (v) => (v == null || !v.contains('@')) ? 'Enter a valid email' : null,
+              ),
             ),
-          ),
+            const SizedBox(height: 14),
+            LabeledField(
+              'Password (min 8 characters)',
+              child: TextFormField(controller: _password, obscureText: true, validator: (v) => (v == null || v.length < 8) ? 'At least 8 characters' : null),
+            ),
+            const SizedBox(height: 14),
+            LabeledField(
+              'Level',
+              child: DropdownButtonFormField<String>(
+                initialValue: _level,
+                icon: const Icon(Icons.keyboard_arrow_down),
+                items: [for (final e in _AdminAccountsPageState._levels.entries) DropdownMenuItem(value: e.key, child: Text(e.value.$1))],
+                onChanged: (v) => setState(() => _level = v!),
+              ),
+            ),
+          ],
         ),
       ),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-        FilledButton(
-          onPressed: () {
-            if (!_formKey.currentState!.validate()) return;
-            Navigator.pop(context, {
-              'name': _name.text.trim(),
-              'email': _email.text.trim(),
-              'password': _password.text,
-              'adminRole': _level,
-            });
-          },
-          child: const Text('Create'),
-        ),
-      ],
     );
   }
 }

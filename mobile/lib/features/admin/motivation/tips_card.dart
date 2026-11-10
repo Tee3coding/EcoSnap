@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
+import 'package:ecosnap/core/theme/app_theme.dart';
+import 'package:ecosnap/features/admin/widgets/admin_widgets.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/shared/utils/format.dart';
+import 'package:ecosnap/shared/widgets/ui.dart';
 
 // Recycling tips: shown in the residents' recycling guide and sometimes in the daily reminder
 class TipsCard extends StatefulWidget {
@@ -50,44 +52,33 @@ class _TipsCardState extends State<TipsCard> {
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: Text(tip == null ? 'New tip' : 'Edit tip'),
-          content: SizedBox(
-            width: 420,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: text,
-                  autofocus: true,
-                  maxLength: 500,
-                  minLines: 2,
-                  maxLines: 5,
-                  decoration: const InputDecoration(),
-                ),
-                const SizedBox(height: 8),
-                DropdownButtonFormField<String?>(
+        builder: (ctx, setLocal) => AdminDialog(
+          title: tip == null ? 'New tip' : 'Edit tip',
+          subtitle: 'Shown in the recycling guide',
+          confirmLabel: 'Save',
+          onConfirm: () {
+            final t = text.text.trim();
+            if (t.length >= 5) Navigator.pop(ctx, {'text': t, 'category': category});
+          },
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              LabeledField('Tip', child: TextField(controller: text, autofocus: true, maxLength: 500, minLines: 3, maxLines: 5, decoration: const InputDecoration(counterText: ''))),
+              const SizedBox(height: 14),
+              LabeledField(
+                'Category',
+                child: DropdownButtonFormField<String?>(
                   initialValue: category,
-                  decoration: const InputDecoration(labelText: 'Category'),
+                  icon: const Icon(Icons.keyboard_arrow_down),
                   items: [
                     const DropdownMenuItem<String?>(value: null, child: Text('General tip')),
                     for (final c in _categories) DropdownMenuItem<String?>(value: c, child: Text(prettyCategory(c))),
                   ],
                   onChanged: (v) => setLocal(() => category = v),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-            FilledButton(
-              onPressed: () {
-                final t = text.text.trim();
-                if (t.length >= 5) Navigator.pop(ctx, {'text': t, 'category': category});
-              },
-              child: const Text('Save'),
-            ),
-          ],
         ),
       ),
     );
@@ -99,57 +90,64 @@ class _TipsCardState extends State<TipsCard> {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 16),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: FutureBuilder<Map<String, dynamic>>(
-          future: _future,
-          builder: (context, snap) {
-            final header = ListTile(
-              title: Text('Recycling tips', style: Theme.of(context).textTheme.titleMedium),
-              subtitle: const Text('Shown in the residents\' recycling guide and sometimes in the daily reminder'),
-              trailing: TextButton.icon(
-                onPressed: _busy ? null : () => _edit(),
-                icon: const Icon(Icons.add),
-                label: const Text('Add'),
-              ),
-            );
-            if (snap.connectionState != ConnectionState.done) {
-              return Column(children: [header, const Padding(padding: EdgeInsets.all(16), child: CircularProgressIndicator())]);
-            }
-            if (snap.hasError) {
-              return Column(children: [header, Text('${snap.error}'), TextButton(onPressed: _reload, child: const Text('Retry'))]);
-            }
-            final tips = (snap.data!['tips'] as List).cast<Map<String, dynamic>>();
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                header,
-                for (final t in tips)
-                  ListTile(
-                    title: Text('${t['text']}', style: TextStyle(color: t['isActive'] == true ? null : context.colors.muted)),
-                    subtitle: Text(t['category'] == null ? 'General' : prettyCategory(t['category'] as String?)),
-                    trailing: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        IconButton(icon: const Icon(Icons.edit_outlined), tooltip: 'Edit', onPressed: _busy ? null : () => _edit(tip: t)),
-                        IconButton(
-                          icon: const Icon(Icons.delete_outline),
-                          tooltip: 'Delete',
-                          onPressed: _busy ? null : () => _run(() => _api.delete('/admin/tips/${t['id']}')),
+    final c = context.colors;
+    return AdminCard(
+      padding: const EdgeInsets.fromLTRB(28, 24, 28, 12),
+      child: FutureBuilder<Map<String, dynamic>>(
+        future: _future,
+        builder: (context, snap) {
+          final header = Row(
+            children: [
+              const Expanded(child: Text('Recycling tips', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
+              SoftButton('Add', tone: SoftTone.success, icon: Icons.add, onPressed: _busy ? null : () => _edit()),
+            ],
+          );
+          if (snap.connectionState != ConnectionState.done) {
+            return Column(children: [header, const Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator())]);
+          }
+          if (snap.hasError) {
+            return Column(children: [header, const SizedBox(height: 12), ErrorState('${snap.error}', onRetry: _reload)]);
+          }
+          final tips = (snap.data!['tips'] as List).cast<Map<String, dynamic>>();
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              header,
+              const SizedBox(height: 10),
+              for (final t in tips) ...[
+                Divider(color: c.line),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('${t['text']}', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w500, color: t['isActive'] == true ? null : c.faint)),
+                            const SizedBox(height: 6),
+                            StatusChip(t['category'] == null ? 'General' : prettyCategory(t['category'] as String?), tone: Tone.neutral),
+                          ],
                         ),
-                        Switch(
-                          value: t['isActive'] == true,
-                          onChanged: _busy ? null : (v) => _run(() => _api.patch('/admin/tips/${t['id']}', {'isActive': v})),
-                        ),
-                      ],
-                    ),
+                      ),
+                      IconButton(icon: const Icon(Icons.edit_outlined, size: 21), tooltip: 'Edit', onPressed: _busy ? null : () => _edit(tip: t)),
+                      IconButton(
+                        icon: const Icon(Icons.delete_outline, size: 21),
+                        tooltip: 'Delete',
+                        onPressed: _busy ? null : () => _run(() => _api.delete('/admin/tips/${t['id']}')),
+                      ),
+                      Switch(
+                        value: t['isActive'] == true,
+                        onChanged: _busy ? null : (v) => _run(() => _api.patch('/admin/tips/${t['id']}', {'isActive': v})),
+                      ),
+                    ],
                   ),
+                ),
               ],
-            );
-          },
-        ),
+              if (tips.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 16), child: Text('No tips yet', style: TextStyle(color: c.muted))),
+            ],
+          );
+        },
       ),
     );
   }

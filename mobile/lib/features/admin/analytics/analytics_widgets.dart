@@ -1,35 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:ecosnap/core/theme/app_theme.dart';
+import 'package:ecosnap/features/admin/widgets/admin_widgets.dart';
 
-class KpiCard extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String value;
-  final Color? color;
-  const KpiCard({super.key, required this.icon, required this.label, required this.value, this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 190,
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(icon, color: color ?? Theme.of(context).colorScheme.primary),
-              const SizedBox(height: 10),
-              Text(value, style: Theme.of(context).textTheme.headlineSmall),
-              Text(label),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
+// A white panel with a bold title (and an optional grey line under it)
 class SectionCard extends StatelessWidget {
   final String title;
   final String? subtitle;
@@ -38,21 +11,19 @@ class SectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title, style: Theme.of(context).textTheme.titleMedium),
-            if (subtitle != null) ...[
-              const SizedBox(height: 4),
-              Text(subtitle!, style: TextStyle(color: context.colors.muted, fontSize: 12.5)),
-            ],
-            const SizedBox(height: 12),
-            child,
+    return AdminCard(
+      padding: const EdgeInsets.fromLTRB(28, 26, 28, 26),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          if (subtitle != null) ...[
+            const SizedBox(height: 4),
+            Text(subtitle!, style: TextStyle(color: context.colors.muted, fontSize: 13.5)),
           ],
-        ),
+          const SizedBox(height: 16),
+          child,
+        ],
       ),
     );
   }
@@ -66,13 +37,13 @@ class InfoRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.symmetric(vertical: 9),
       child: Row(
         children: [
           Expanded(child: Text(label, style: TextStyle(color: context.colors.muted))),
           const SizedBox(width: 12),
           Flexible(
-            child: Text(value, textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.bold)),
+            child: Text(value, textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.w700)),
           ),
         ],
       ),
@@ -97,7 +68,7 @@ class BarList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (rows.isEmpty) return Text(emptyText);
+    if (rows.isEmpty) return Text(emptyText, style: TextStyle(color: context.colors.muted));
     final maxValue = rows.fold<int>(1, (m, r) {
       final v = (r[valueKey] as num).toInt();
       return v > m ? v : m;
@@ -106,14 +77,15 @@ class BarList extends StatelessWidget {
       children: [
         for (final r in rows)
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
+            padding: const EdgeInsets.symmetric(vertical: 7),
             child: Row(
               children: [
                 SizedBox(
-                  width: 110,
+                  width: 120,
                   child: Text(
                     labelFormat == null ? '${r[labelKey]}' : labelFormat!('${r[labelKey]}'),
                     overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: context.colors.muted),
                   ),
                 ),
                 Expanded(
@@ -124,10 +96,7 @@ class BarList extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 12),
-                SizedBox(
-                  width: 44,
-                  child: Text('${r[valueKey]}', textAlign: TextAlign.right),
-                ),
+                SizedBox(width: 44, child: Text('${r[valueKey]}', textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.w700))),
               ],
             ),
           ),
@@ -136,45 +105,35 @@ class BarList extends StatelessWidget {
   }
 }
 
-class _Legend extends StatelessWidget {
-  final Color color;
-  final String text;
-  const _Legend(this.color, this.text);
+const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(width: 12, height: 12, color: color),
-        const SizedBox(width: 6),
-        Text(text),
-      ],
-    );
-  }
-}
-
-// Stacked bars: approved (green), rejected (red), waiting (orange), one bar per day
+// One rounded bar per day: the pale bar is everything submitted, the dark part is what was approved
 class DailyChart extends StatelessWidget {
   final List<Map<String, dynamic>> days;
   const DailyChart({super.key, required this.days});
 
-  static const _height = 160.0;
+  static const _height = 260.0;
 
   int _n(Map<String, dynamic> d, String key) => (d[key] as num).toInt();
 
+  String _label(String day) {
+    final d = DateTime.tryParse(day);
+    if (d == null) return day;
+    return days.length <= 7 ? _weekdays[d.weekday - 1] : day.substring(5);
+  }
+
   @override
   Widget build(BuildContext context) {
-    if (days.isEmpty) return const Text('No data in this period');
+    final c = context.colors;
+    if (days.isEmpty) return Text('No data in this period', style: TextStyle(color: c.muted));
     final maxTotal = days.fold<int>(1, (m, d) => _n(d, 'total') > m ? _n(d, 'total') : m);
     final labelEvery = days.length <= 10 ? 1 : (days.length <= 31 ? 5 : 15);
+    final gap = days.length <= 7 ? 12.0 : 3.0;
     double h(int n) => n / maxTotal * _height;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Busiest day: $maxTotal submissions', style: TextStyle(color: context.colors.muted)),
-        const SizedBox(height: 8),
         SizedBox(
           height: _height,
           child: Row(
@@ -186,13 +145,18 @@ class DailyChart extends StatelessWidget {
                     message: '${d['day']}\n${_n(d, 'total')} submitted\n'
                         '${_n(d, 'approved')} approved, ${_n(d, 'rejected')} rejected, ${_n(d, 'waiting')} waiting',
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 1),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.end,
+                      padding: EdgeInsets.symmetric(horizontal: gap / 2),
+                      child: Stack(
+                        alignment: Alignment.bottomCenter,
                         children: [
-                          Container(height: h(_n(d, 'waiting')), color: context.colors.accent),
-                          Container(height: h(_n(d, 'rejected')), color: context.colors.danger),
-                          ClipRRect(borderRadius: const BorderRadius.vertical(top: Radius.circular(6)), child: Container(height: h(_n(d, 'approved')), color: context.colors.success)),
+                          Container(
+                            height: h(_n(d, 'total')),
+                            decoration: BoxDecoration(color: c.successSoft, borderRadius: const BorderRadius.vertical(top: Radius.circular(10), bottom: Radius.circular(10))),
+                          ),
+                          Container(
+                            height: h(_n(d, 'approved')),
+                            decoration: BoxDecoration(color: context.scheme.primary, borderRadius: BorderRadius.vertical(top: Radius.circular(_n(d, 'approved') == _n(d, 'total') ? 10 : 8), bottom: const Radius.circular(10))),
+                          ),
                         ],
                       ),
                     ),
@@ -201,36 +165,23 @@ class DailyChart extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 4),
+        const SizedBox(height: 8),
         SizedBox(
-          height: 16,
+          height: 18,
           child: Row(
             children: [
               for (var i = 0; i < days.length; i++)
                 Expanded(
                   child: i % labelEvery == 0
                       ? OverflowBox(
-                          maxWidth: 48,
-                          child: Text(
-                            (days[i]['day'] as String).substring(5),
-                            softWrap: false,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(fontSize: 10),
-                          ),
+                          minWidth: 0,
+                          maxWidth: 80,
+                          child: Text(_label(days[i]['day'] as String), softWrap: false, textAlign: TextAlign.center, style: TextStyle(fontSize: days.length <= 7 ? 13.5 : 11, color: c.muted)),
                         )
                       : const SizedBox.shrink(),
                 ),
             ],
           ),
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 16,
-          children: [
-            _Legend(context.colors.success, 'Approved'),
-            _Legend(context.colors.danger, 'Rejected'),
-            _Legend(context.colors.accent, 'Waiting'),
-          ],
         ),
       ],
     );
