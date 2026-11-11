@@ -31,7 +31,7 @@ class FakeApi extends ApiClient {
   final bool admin;
   FakeApi({this.admin = false});
 
-  static const permissions = ['review', 'rewards', 'analytics', 'users', 'community', 'messages', 'audit', 'admins', 'export'];
+  static const permissions = ['review', 'rewards', 'analytics', 'users', 'community', 'messages', 'audit', 'admins', 'export', 'locations'];
 
   Map<String, dynamic> get _me => admin
       ? {'id': 1, 'name': 'Admin', 'email': 'admin@ecosnap.com', 'role': 'admin', 'pointsBalance': 0, 'adminRole': 'super', 'permissions': permissions}
@@ -193,6 +193,23 @@ class FakeApi extends ApiClient {
     }
 
     // ---------------- community
+    if (p == '/locations' || p == '/admin/locations') {
+      Map<String, dynamic> l(int id, String n, String addr, String area, double lat, double lng, List<String> a, double? km, {bool open = true, bool on = true}) => {
+            'id': id, 'name': n, 'address': addr, 'area': area, 'latitude': lat, 'longitude': lng,
+            'hours': '10:00 - 22:00', 'accepts': a, 'note': id == 1 ? 'Next to the Customer Service counter' : null,
+            'isActive': on, 'isOpen': open, 'distanceKm': km,
+          };
+      final admin = p.startsWith('/admin');
+      return {
+        (admin ? 'locations' : 'locations'): [
+          l(1, 'Suria KLCC (sample)', 'Kuala Lumpur City Centre, Kuala Lumpur', 'Kuala Lumpur', 3.1579, 101.7116, ['plastic', 'paper', 'glass'], admin ? null : 1.2),
+          l(2, 'Mid Valley Megamall (sample)', 'Lingkaran Syed Putra, Kuala Lumpur', 'Kuala Lumpur', 3.1180, 101.6770, ['ewaste', 'metal'], admin ? null : 4.8),
+          l(3, '1 Utama Shopping Centre (sample)', 'Bandar Utama, Petaling Jaya', 'Petaling Jaya', 3.1503, 101.6150, ['plastic', 'paper', 'metal', 'glass'], admin ? null : 9.6, open: false),
+          l(4, 'Gurney Plaza (sample)', 'Persiaran Gurney, George Town', 'Penang', 5.4375, 100.3092, ['plastic', 'glass'], admin ? null : 350),
+          if (admin) l(5, 'The Spring (sample)', 'Jalan Simpang Tiga, Kuching', 'Kuching', 1.5560, 110.3440, ['paper'], null, open: false, on: false),
+        ]
+      };
+    }
     if (p == '/community/trending') {
       return {
         'hashtags': [for (final t in ['#plastic', '#tips', '#glass', '#ewaste', '#compost', '#sunday']) {'tag': t, 'posts': 3}]

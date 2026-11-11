@@ -3,6 +3,7 @@
 // Then open http://localhost:5002/?as=resident&screen=home   (see _screens for the names)
 //   as=admin|resident   theme=dark|light   tab=0..3 (home tab or admin tab)
 import 'package:flutter/material.dart';
+import 'package:ecosnap/features/locations/dropoff_screen.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/core/theme/theme_provider.dart';
@@ -112,6 +113,7 @@ final _screens = <String, Widget Function(int tab)>{
   'admin': (t) => AdminDashboardScreen(initialTab: t),
   'review-detail': (t) => const ReviewDetailScreen(submissionId: 57),
   'user-detail': (t) => const UserDetailScreen(userId: 4),
+  'dropoff': (t) => const DropoffScreen(),
   'post-comments': (t) => const AdminPostCommentsScreen(postId: 1),
 };
 
