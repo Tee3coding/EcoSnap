@@ -266,8 +266,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           DashboardTab(
             reloadToken: _reload,
             onSeeAll: _openHistory,
-            onScan: _scan,
-            onRewards: () => setState(() => _index = _rewards),
             headerActions: _headerActions(),
           ),
           CommunityTab(reloadToken: _reload),

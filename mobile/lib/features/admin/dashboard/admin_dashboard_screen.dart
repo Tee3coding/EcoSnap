@@ -7,6 +7,7 @@ import 'package:ecosnap/features/admin/analytics/admin_analytics_page.dart';
 import 'package:ecosnap/features/admin/audit/admin_audit_page.dart';
 import 'package:ecosnap/features/admin/community/admin_community_page.dart';
 import 'package:ecosnap/features/admin/dashboard/dashboard_page.dart';
+import 'package:ecosnap/features/admin/locations/admin_locations_page.dart';
 import 'package:ecosnap/features/admin/motivation/admin_motivation_page.dart';
 import 'package:ecosnap/features/admin/reports/admin_reports_page.dart';
 import 'package:ecosnap/features/admin/review/review_page.dart';
@@ -46,6 +47,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     _Tab('Dashboard', 'Overview', Icons.grid_view_outlined, null, () => const DashboardPage()),
     _Tab('Reviews', 'Submissions', Icons.fact_check_outlined, 'review', () => const ReviewPage()),
     _Tab('Rewards', 'Rewards', Icons.card_giftcard_outlined, 'rewards', () => const AdminRewardsPage()),
+    _Tab('Locations', 'Drop-off locations', Icons.place_outlined, 'locations', () => const AdminLocationsPage()),
     _Tab('Users', 'Users', Icons.people_outline, 'users', () => const AdminUsersPage()),
     _Tab('Community', 'Posts', Icons.chat_bubble_outline, 'community', () => const AdminCommunityPage()),
     _Tab('Reports', 'Reports', Icons.flag_outlined, 'community', () => const AdminReportsPage()),

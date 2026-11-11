@@ -6,6 +6,7 @@ import 'package:ecosnap/features/community/blocked_users_screen.dart';
 import 'package:ecosnap/features/community/leaderboard_screen.dart';
 import 'package:ecosnap/features/community/profile_view.dart';
 import 'package:ecosnap/features/guide/recycling_guide_screen.dart';
+import 'package:ecosnap/features/locations/dropoff_screen.dart';
 import 'package:ecosnap/features/history/history_screen.dart';
 import 'package:ecosnap/features/notifications/notification_settings_screen.dart';
 import 'package:ecosnap/shared/utils/format.dart';
@@ -73,6 +74,7 @@ class ProfileTab extends StatelessWidget {
           _menu(context, [
             (Icons.history, 'History', Tone.neutral, () => const HistoryScreen()),
             (Icons.menu_book_outlined, 'Recycling guide', Tone.info, () => const RecyclingGuideScreen()),
+            (Icons.place_outlined, 'Drop-off points', Tone.success, () => const DropoffScreen()),
             (Icons.emoji_events_outlined, 'Leaderboard', Tone.accent, () => const LeaderboardScreen()),
             (Icons.notifications_active_outlined, 'Notification settings', Tone.success, () => const NotificationSettingsScreen()),
             (Icons.block_outlined, 'Blocked people', Tone.danger, () => const BlockedUsersScreen()),

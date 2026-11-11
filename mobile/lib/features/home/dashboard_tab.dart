@@ -4,6 +4,7 @@ import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/features/community/leaderboard_screen.dart';
 import 'package:ecosnap/features/guide/recycling_guide_screen.dart';
+import 'package:ecosnap/features/locations/dropoff_screen.dart';
 import 'package:ecosnap/shared/utils/format_history.dart';
 import 'package:ecosnap/shared/utils/format.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
@@ -12,15 +13,11 @@ import 'package:ecosnap/shared/widgets/ui.dart';
 class DashboardTab extends StatefulWidget {
   final int reloadToken;
   final VoidCallback onSeeAll;
-  final VoidCallback onScan;
-  final VoidCallback onRewards;
   final Widget headerActions; // trophy and notification bell, built by the shell
   const DashboardTab({
     super.key,
     required this.reloadToken,
     required this.onSeeAll,
-    required this.onScan,
-    required this.onRewards,
     required this.headerActions,
   });
 
@@ -80,17 +77,17 @@ class _DashboardTabState extends State<DashboardTab> {
   Widget _quickAction(IconData icon, String label, Tone tone, VoidCallback onTap) {
     return Expanded(
       child: Card(
-        margin: const EdgeInsets.symmetric(horizontal: 4),
+        margin: const EdgeInsets.symmetric(horizontal: 5),
         child: InkWell(
           borderRadius: BorderRadius.circular(AppTheme.cardRadius),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 14),
+            padding: const EdgeInsets.symmetric(vertical: 18),
             child: Column(
               children: [
-                IconTile(icon, tone: tone),
-                const SizedBox(height: 8),
-                Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                IconTile(icon, tone: tone, size: 52),
+                const SizedBox(height: 10),
+                Text(label, maxLines: 1, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
               ],
             ),
           ),
@@ -244,10 +241,10 @@ class _DashboardTabState extends State<DashboardTab> {
             const SizedBox(height: 16),
             Row(
               children: [
-                _quickAction(Icons.photo_camera_outlined, 'Scan', Tone.success, widget.onScan),
-                _quickAction(Icons.card_giftcard, 'Rewards', Tone.accent, widget.onRewards),
                 _quickAction(Icons.menu_book_outlined, 'Guide', Tone.info,
                     () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RecyclingGuideScreen()))),
+                _quickAction(Icons.place_outlined, 'Drop-off', Tone.success,
+                    () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const DropoffScreen()))),
                 _quickAction(Icons.emoji_events_outlined, 'Ranking', Tone.danger,
                     () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LeaderboardScreen()))),
               ],
