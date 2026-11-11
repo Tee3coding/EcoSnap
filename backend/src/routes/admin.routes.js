@@ -18,6 +18,7 @@ import * as announcements from '../services/announcement.service.js';
 import * as exports_ from '../services/export.service.js';
 import * as moderation from '../services/moderation.service.js';
 import * as guide from '../services/guide.service.js';
+import * as dropoff from '../services/dropoff.service.js';
 import { ADMIN_ROLES } from '../utils/permissions.js';
 import { KINDS as MOTIVATION_KINDS } from '../utils/motivation.js';
 
@@ -32,6 +33,7 @@ router.use('/users', requirePermission('users'));
 router.use(['/community', '/reports'], requirePermission('community'));
 router.use(['/motivation', '/announcements', '/tips'], requirePermission('messages'));
 router.use('/audit', requirePermission('audit'));
+router.use('/locations', requirePermission('locations'));
 router.use('/admins', requirePermission('admins'));
 router.use('/export', requirePermission('export'));
 
@@ -117,6 +119,29 @@ router.post('/rewards', validate(rewardCreateSchema), asyncHandler(async (req, r
 
 router.patch('/rewards/:id', validate(rewardUpdateSchema), asyncHandler(async (req, res) =>
   res.json({ reward: await adminRewards.updateReward(req.user.id, idParam(req), req.body) })));
+
+// ---------- Drop-off locations ----------
+const locationBase = {
+  name: z.string().trim().min(2).max(120),
+  address: z.string().trim().min(3).max(255),
+  area: z.string().trim().min(2).max(100),
+  latitude: z.coerce.number().min(-90).max(90),
+  longitude: z.coerce.number().min(-180).max(180),
+  hours: z.string().trim().max(120).nullable().optional(),
+  accepts: z.array(z.string()).max(6).optional(),
+  note: z.string().trim().max(255).nullable().optional(),
+  isActive: z.boolean().optional(),
+};
+const locationCreateSchema = z.object(locationBase);
+const locationUpdateSchema = z.object(locationBase).partial().refine((o) => Object.keys(o).length > 0, { message: 'Nothing to update' });
+
+router.get('/locations', asyncHandler(async (req, res) => res.json({ locations: await dropoff.listAll() })));
+router.post('/locations', validate(locationCreateSchema), asyncHandler(async (req, res) =>
+  res.status(201).json({ location: await dropoff.createLocation(req.user.id, req.body) })));
+router.patch('/locations/:id', validate(locationUpdateSchema), asyncHandler(async (req, res) =>
+  res.json({ location: await dropoff.updateLocation(req.user.id, idParam(req), req.body) })));
+router.delete('/locations/:id', asyncHandler(async (req, res) =>
+  res.json(await dropoff.deleteLocation(req.user.id, idParam(req)))));
 
 // ---------- Vouchers ----------
 router.get('/vouchers/:code', asyncHandler(async (req, res) =>

@@ -9,6 +9,7 @@ import communityRoutes from './community.routes.js';
 import { requireAuth } from '../middleware/auth.js';
 import { asyncHandler } from '../utils/error.js';
 import { getGuide } from '../services/guide.service.js';
+import * as dropoff from '../services/dropoff.service.js';
 
 const router = Router();
 router.use('/submissions', submissionRoutes);
@@ -16,6 +17,11 @@ router.use('/me',meRoutes);
 router.use('/rewards', rewardRoutes);
 // Recycling guide: what each category is worth, plus tips (any signed-in user)
 router.get('/guide', requireAuth, asyncHandler(async (req, res) => res.json(await getGuide())));
+// Drop-off points for residents; ?lat=&lng= adds distances and sorts nearest first
+router.get('/locations', requireAuth, asyncHandler(async (req, res) =>
+  res.json({ locations: await dropoff.listPublic(req.query) })));
+router.get('/locations/:id', requireAuth, asyncHandler(async (req, res) =>
+  res.json({ location: await dropoff.getPublic(Number(req.params.id), req.query) })));
 router.get('/health', async (req, res) => {
   try {
     await pool.query('SELECT 1');

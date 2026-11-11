@@ -3,12 +3,12 @@
 // reviewer  - photo reviews, rewards and vouchers, analytics, exports
 // moderator - residents, community moderation and reports
 export const ALL_PERMISSIONS = [
-  'review', 'rewards', 'analytics', 'users', 'community', 'messages', 'audit', 'admins', 'export',
+  'review', 'rewards', 'analytics', 'users', 'community', 'messages', 'audit', 'admins', 'export', 'locations',
 ];
 
 const BY_ROLE = {
   super: ALL_PERMISSIONS,
-  reviewer: ['review', 'rewards', 'analytics', 'export'],
+  reviewer: ['review', 'rewards', 'analytics', 'export', 'locations'],
   moderator: ['users', 'community'],
 };
 

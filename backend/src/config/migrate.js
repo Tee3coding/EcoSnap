@@ -83,6 +83,22 @@ const TABLES = [
     KEY idx_reset_user (user_id, reset_id),
     CONSTRAINT fk_reset_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
   ) ENGINE=InnoDB`,
+  // Places where residents can take their recycling (managed by administrators)
+  `CREATE TABLE IF NOT EXISTS drop_off_locations (
+    location_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    name        VARCHAR(120) NOT NULL,
+    address     VARCHAR(255) NOT NULL,
+    area        VARCHAR(100) NOT NULL,
+    latitude    DECIMAL(9,6) NOT NULL,
+    longitude   DECIMAL(9,6) NOT NULL,
+    hours       VARCHAR(120) NULL,
+    accepts     VARCHAR(100) NOT NULL DEFAULT '',
+    note        VARCHAR(255) NULL,
+    is_active   TINYINT(1) NOT NULL DEFAULT 1,
+    created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (location_id),
+    KEY idx_location_area (area)
+  ) ENGINE=InnoDB`,
 ];
 
 export async function runMigrations() {
