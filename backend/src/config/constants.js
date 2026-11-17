@@ -5,6 +5,21 @@ export const STATUS = {
   APPROVED: 'approved',
   REJECTED: 'rejected',
   FAILED: 'failed',
+  EXPIRED: 'expired',
+};
+
+// Drop-off bookings (see services/schedule.service.js)
+export const BOOKING = {
+  AUTO_APPROVE_CONFIDENCE: 0.85, // a clear photo at or above this is approved without an administrator
+  HOLD_DAYS: 14,                 // held points are lost if no booking is completed within this many days
+  SLOT_MINUTES: 30,
+  SLOT_CAPACITY: 5,              // bookings per slot per location
+  DAYS_AHEAD: 14,
+  CHANGE_BEFORE_MINUTES: 120,    // cancel or reschedule up to 2 hours before the slot
+  MISSED_AFTER_MINUTES: 60,      // a booking nobody completed becomes Missed an hour after its slot
+  MISS_LIMIT: 3,                 // this many misses in MISS_WINDOW_DAYS stops new bookings
+  MISS_WINDOW_DAYS: 30,
+  REMIND_BEFORE_MINUTES: 180,
 };
 
 export const CATEGORIES = ['plastic', 'paper', 'glass', 'metal', 'organic', 'ewaste', 'unclear'];

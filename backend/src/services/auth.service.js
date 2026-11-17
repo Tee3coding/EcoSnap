@@ -13,7 +13,7 @@ function signToken(user) {
   });
 }
 
-function publicUser(u) {
+function publicUser(u, branch = null) {
   return {
     id: u.user_id,
     name: u.name,
@@ -24,7 +24,17 @@ function publicUser(u) {
     ...(u.role === 'admin'
       ? { adminRole: u.admin_role ?? 'super', permissions: permissionsFor(u.admin_role) }
       : {}),
+    // Branch managers only: the one drop-off location they manage
+    ...(u.admin_role === 'branch_manager'
+      ? { username: u.username, branch: branch ? { id: branch.location_id, name: branch.name } : null }
+      : {}),
   };
+}
+
+async function branchOf(u) {
+  if (u.admin_role !== 'branch_manager' || !u.branch_location_id) return null;
+  const [rows] = await pool.query('SELECT location_id, name FROM drop_off_locations WHERE location_id = ?', [u.branch_location_id]);
+  return rows[0] ?? null;
 }
 
 // ---------- Email verification ----------
@@ -106,26 +116,31 @@ export async function verifyEmail({ email, code }) {
   return { token: signToken(verified), user: publicUser(verified) };
 }
 
-export async function login({ email, password }) {
-  const [rows] = await pool.query('SELECT * FROM users WHERE email = ?', [email]);
+// `email` may also be a branch manager's username. Administrators work on the website only: when the request
+// says it comes from the phone app (X-Client: mobile) their login is refused here, not just hidden in the app.
+export async function login({ email, password, client }) {
+  const [rows] = await pool.query('SELECT * FROM users WHERE email = ? OR username = ?', [email, email]);
   const user = rows[0];
   const ok = user && (await bcrypt.compare(password, user.password_hash));
   if (!ok) throw new AppError('Invalid email or password', 401);
   if (!user.is_active) throw new AppError('This account is suspended', 403);
+  if (user.role === 'admin' && client === 'mobile') {
+    throw new AppError('Administrators log in on the website, not in the phone app', 403);
+  }
   if (user.email_verified === 0) {
     await sendVerificationCode(user); // a fresh code, so the person can finish right away
     throw new AppError(NOT_VERIFIED, 403);
   }
 
   await pool.query('UPDATE users SET last_login_at = NOW() WHERE user_id = ?', [user.user_id]);
-  return { token: signToken(user), user: publicUser(user) };
+  return { token: signToken(user), user: publicUser(user, await branchOf(user)) };
 }
 
 export async function getMe(userId) {
   const [rows] = await pool.query('SELECT * FROM users WHERE user_id = ?', [userId]);
   const user = rows[0];
   if (!user || !user.is_active) throw new AppError('Account not available', 401);
-  return publicUser(user);
+  return publicUser(user, await branchOf(user));
 }
 // ---------- Forgot password ----------
 const RESET_MINUTES = 15;

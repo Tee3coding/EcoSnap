@@ -14,8 +14,9 @@ const registerSchema = z.object({
   password: z.string().min(8, 'Password must be at least 8 characters').max(72),
 });
 
+// "email" can also be a branch manager's username
 const loginSchema = z.object({
-  email: z.string().trim().toLowerCase().email(),
+  email: z.string().trim().toLowerCase().min(1).max(255),
   password: z.string().min(1),
 });
 
@@ -23,7 +24,7 @@ router.post('/register', authLimiter, validate(registerSchema),
   asyncHandler(async (req, res) => res.status(201).json(await auth.register(req.body))));
 
 router.post('/login', authLimiter, validate(loginSchema),
-  asyncHandler(async (req, res) => res.json(await auth.login(req.body))));
+  asyncHandler(async (req, res) => res.json(await auth.login({ ...req.body, client: req.get('x-client') }))));
 
 router.get('/me', requireAuth,
   asyncHandler(async (req, res) => res.json({ user: await auth.getMe(req.user.id) })));

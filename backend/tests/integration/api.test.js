@@ -20,17 +20,22 @@ const USERS = {
   3: { role: 'admin', admin_role: 'moderator', is_active: 1 },
   4: { role: 'user', admin_role: null, is_active: 1 },
   5: { role: 'user', admin_role: null, is_active: 0 },
+  6: { role: 'admin', admin_role: 'branch_manager', branch_location_id: 3, is_active: 1 },
+  7: { role: 'admin', admin_role: 'branch_manager', branch_location_id: null, is_active: 1 },
 };
 
 beforeEach(async () => {
   db.calls.length = 0;
   const passwordHash = await bcrypt.hash('Correct1234', 4);
   db.setRules([
-    [/SELECT role, admin_role, is_active FROM users/, (p) => (USERS[p[0]] ? [USERS[p[0]]] : [])],
+    [/SELECT role, admin_role, branch_location_id, is_active FROM users/, (p) => (USERS[p[0]] ? [USERS[p[0]]] : [])],
     [/SELECT \* FROM users WHERE email/, (p) =>
       p[0] === 'ben@example.com'
         ? [{ user_id: 4, name: 'Ben', email: 'ben@example.com', role: 'user', points_balance: 10, is_active: 1, password_hash: passwordHash }]
-        : []],
+        : p[0] === 'boss@example.com'
+          ? [{ user_id: 1, name: 'Boss', email: 'boss@example.com', role: 'admin', admin_role: 'super', is_active: 1, password_hash: passwordHash }]
+          : []],
+    [/COALESCE\(SUM\(status = 'scheduled'/, [{ today: 0, upcoming: 0, completed: 0, missed: 0 }]], // booking counts
     [/SELECT 1/, [{ 1: 1 }]],
     [/COUNT\(\*\) AS n/, [{ n: 0 }]], // list endpoints count their rows; there are none
   ]);
@@ -63,6 +68,19 @@ describe('login', () => {
   test('validates the body', async () => {
     const res = await request(app).post('/api/auth/login').send({ email: 'not-an-email' });
     expect(res.status).toBe(400);
+  });
+
+  test('an administrator is refused when the request comes from the phone app', async () => {
+    const phone = await request(app).post('/api/auth/login').set('X-Client', 'mobile').send({ email: 'boss@example.com', password: 'Correct1234' });
+    expect(phone.status).toBe(403);
+    expect(phone.body.token).toBeUndefined();
+    const web = await request(app).post('/api/auth/login').set('X-Client', 'web').send({ email: 'boss@example.com', password: 'Correct1234' });
+    expect(web.status).toBe(200);
+  });
+
+  test('a resident can still log in from the phone app', async () => {
+    const res = await request(app).post('/api/auth/login').set('X-Client', 'mobile').send({ email: 'ben@example.com', password: 'Correct1234' });
+    expect(res.status).toBe(200);
   });
 });
 
@@ -120,6 +138,53 @@ describe('who may use the admin API', () => {
     const body = { ids: [1], action: 'reject', reason: 'blurry' };
     expect((await request(app).post('/api/admin/submissions/bulk').set(auth(3)).send(body)).status).toBe(403);
     expect((await request(app).post('/api/admin/submissions/bulk').set(auth(2)).send({ ids: [], action: 'approve' })).status).toBe(400);
+  });
+});
+
+describe('branch managers', () => {
+  const get = (url, id = 6) => request(app).get(url).set(auth(id));
+
+  test('can open the bookings and their own branch', async () => {
+    expect((await get('/api/admin/schedules')).status).toBe(200);
+    // the fake database has no branch row, so these are not 403 (they are let through) rather than 200
+    expect((await get('/api/admin/my-branch')).status).not.toBe(403);
+    expect((await get('/api/auth/me')).status).not.toBe(403);
+  });
+
+  test('cannot reach anything else, even the pages with no permission check', async () => {
+    for (const url of [
+      '/api/admin/stats', '/api/admin/ping', '/api/admin/users', '/api/admin/submissions', '/api/admin/rewards',
+      '/api/admin/locations', '/api/admin/admins', '/api/admin/audit', '/api/admin/reports', '/api/admin/analytics',
+      '/api/admin/export/users', '/api/rewards', '/api/me/points', '/api/community/feed', '/api/locations', '/api/schedules/mine',
+    ]) {
+      expect([url, (await get(url)).status]).toEqual([url, 403]);
+    }
+  });
+
+  test('cannot post, change or delete outside the bookings either', async () => {
+    expect((await request(app).post('/api/admin/locations').set(auth(6)).send({})).status).toBe(403);
+    expect((await request(app).delete('/api/admin/locations/3').set(auth(6))).status).toBe(403);
+    expect((await request(app).post('/api/admin/admins').set(auth(6)).send({})).status).toBe(403);
+    expect((await request(app).post('/api/submissions').set(auth(6))).status).toBe(403);
+  });
+
+  test('a booking list is always limited to its own branch', async () => {
+    await get('/api/admin/schedules?locationId=9');
+    const listing = db.calls.find((c) => c.sql.includes('FROM schedules sc') && c.sql.includes('sc.location_id = ?'));
+    expect(listing.params).toContain(3);
+    expect(listing.params).not.toContain(9);
+  });
+
+  test('a manager with no branch sees no bookings at all', async () => {
+    await get('/api/admin/schedules', 7);
+    const listing = db.calls.find((c) => c.sql.includes('FROM schedules sc') && c.sql.includes('sc.location_id = ?'));
+    expect(listing.params).toContain(-1);
+  });
+
+  test('the other administrators can still see every branch', async () => {
+    await get('/api/admin/schedules?locationId=9', 1);
+    const listing = db.calls.find((c) => c.sql.includes('FROM schedules sc') && c.sql.includes('sc.location_id = ?'));
+    expect(listing.params).toContain(9);
   });
 });
 

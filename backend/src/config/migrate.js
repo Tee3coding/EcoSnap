@@ -112,7 +112,50 @@ const TABLES = [
     PRIMARY KEY (location_id),
     KEY idx_location_area (area)
   ) ENGINE=InnoDB`,
+  // Drop-off bookings: a resident brings an automatically approved item to a branch at a chosen time
+  `CREATE TABLE IF NOT EXISTS schedules (
+    schedule_id   INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    submission_id INT UNSIGNED NOT NULL,
+    user_id       INT UNSIGNED NOT NULL,
+    location_id   INT UNSIGNED NOT NULL,
+    slot_start    DATETIME NOT NULL,
+    slot_end      DATETIME NOT NULL,
+    status        ENUM('scheduled','completed','missed','cancelled') NOT NULL DEFAULT 'scheduled',
+    reminded      TINYINT(1) NOT NULL DEFAULT 0,
+    completed_by  INT UNSIGNED NULL,
+    completed_at  DATETIME NULL,
+    created_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (schedule_id),
+    KEY idx_schedule_location_slot (location_id, slot_start),
+    KEY idx_schedule_user (user_id, schedule_id),
+    KEY idx_schedule_submission (submission_id, status),
+    KEY idx_schedule_status_slot (status, slot_start),
+    CONSTRAINT fk_schedule_submission FOREIGN KEY (submission_id) REFERENCES submissions(submission_id) ON DELETE CASCADE,
+    CONSTRAINT fk_schedule_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE,
+    CONSTRAINT fk_schedule_location FOREIGN KEY (location_id) REFERENCES drop_off_locations(location_id) ON DELETE CASCADE,
+    CONSTRAINT fk_schedule_completed_by FOREIGN KEY (completed_by) REFERENCES users(user_id) ON DELETE SET NULL
+  ) ENGINE=InnoDB`,
 ];
+
+// Adds a value to the submission status list when it is not there yet
+async function addStatusIfMissing(value) {
+  const [rows] = await pool.query(
+    `SELECT COLUMN_TYPE FROM information_schema.COLUMNS
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'submissions' AND COLUMN_NAME = 'status'`
+  );
+  const type = rows[0]?.COLUMN_TYPE ?? '';
+  if (!type || type.includes(`'${value}'`)) return;
+  await pool.query(`ALTER TABLE submissions MODIFY COLUMN status ${type.replace(/\)$/, `,'${value}')`)} NOT NULL DEFAULT 'processing'`);
+  console.log(`Migration: submissions.status can now be ${value}`);
+}
+
+async function addUniqueIfMissing(table, column, indexName) {
+  const [rows] = await pool.query(
+    `SELECT 1 FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND INDEX_NAME = ?`,
+    [table, indexName]
+  );
+  if (!rows.length) await pool.query(`ALTER TABLE \`${table}\` ADD UNIQUE KEY \`${indexName}\` (\`${column}\`)`);
+}
 
 export async function runMigrations() {
   try {
@@ -126,6 +169,14 @@ export async function runMigrations() {
     await addColumnIfMissing('users', 'email_verified', 'TINYINT(1) NOT NULL DEFAULT 1');
     // Set once the "your voucher expires soon" reminder has been sent
     await addColumnIfMissing('redemptions', 'expiry_reminded', 'TINYINT(1) NOT NULL DEFAULT 0');
+    // Branch managers sign in with a username and manage one drop-off location
+    await addColumnIfMissing('users', 'username', 'VARCHAR(40) NULL');
+    await addUniqueIfMissing('users', 'username', 'uq_users_username');
+    await addColumnIfMissing('users', 'branch_location_id', 'INT UNSIGNED NULL');
+    // Automatically approved photos: points are held until a branch confirms the drop-off
+    await addColumnIfMissing('submissions', 'points_held', 'INT UNSIGNED NOT NULL DEFAULT 0');
+    await addColumnIfMissing('submissions', 'hold_expires_at', 'DATETIME NULL');
+    await addStatusIfMissing('expired');
     for (const sql of TABLES) await pool.query(sql);
   } catch (err) {
     console.error('Migration failed:', err.message);

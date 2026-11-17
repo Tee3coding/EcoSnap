@@ -1,4 +1,5 @@
 import { pool } from '../config/db.js';
+import { BOOKING } from '../config/constants.js';
 
 // Reads the tunable rules from the app_settings table
 export async function getSettings() {
@@ -7,6 +8,8 @@ export async function getSettings() {
   return {
     confidenceThreshold: Number(s.confidence_threshold ?? 0.8),
     dailySubmissionCap: Number(s.daily_submission_cap ?? 10),
+    // a clear photo at or above this confidence is approved without an administrator
+    autoApproveConfidence: Number(s.auto_approve_threshold ?? BOOKING.AUTO_APPROVE_CONFIDENCE),
     maxQuantity: Number(s.max_quantity ?? 10),
     voucherExpiryDays: Number(s.voucher_expiry_days ?? 30),
     dailyPostCap: Number(s.daily_post_cap ?? 10),

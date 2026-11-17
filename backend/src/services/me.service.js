@@ -8,8 +8,11 @@ export async function getPoints(userId) {
      FROM point_transactions WHERE user_id = ? ORDER BY transaction_id DESC LIMIT 20`,
     [userId]
   );
+  const [[held]] = await pool.query(
+    `SELECT COALESCE(SUM(points_held), 0) AS held FROM submissions WHERE user_id = ? AND status = 'auto_approved'`, [userId]);
   return {
     balance: u[0] ? Number(u[0].points_balance) : 0,
+    held: Number(held.held), // points waiting for a branch to confirm a drop-off
     transactions: tx.map((t) => ({
       id: t.id, type: t.type, amount: t.amount, balanceAfter: t.balance_after,
       note: t.note, createdAt: t.created_at,
@@ -22,7 +25,10 @@ export async function listSubmissions(userId, { page = 1, limit = 20 }) {
   const l = Math.min(50, Math.max(1, Number.parseInt(limit, 10) || 20));
   const [rows] = await pool.query(
     `SELECT s.submission_id AS id, s.status, s.quantity, s.points_awarded, s.rejection_reason,
-            s.item_description, s.submitted_at, s.reviewed_at,
+            s.item_description, s.submitted_at, s.reviewed_at, s.points_held,
+            DATE_FORMAT(DATE_SUB(s.hold_expires_at, INTERVAL 1 DAY), '%Y-%m-%d') AS drop_off_by,
+            (SELECT sc.schedule_id FROM schedules sc WHERE sc.submission_id = s.submission_id AND sc.status = 'scheduled' LIMIT 1) AS booking_id,
+            (SELECT DATE_FORMAT(sc.slot_start, '%Y-%m-%d %H:%i') FROM schedules sc WHERE sc.submission_id = s.submission_id AND sc.status = 'scheduled' LIMIT 1) AS booking_at,
             ac.category_name AS ai_category, fc.category_name AS final_category
      FROM submissions s
      LEFT JOIN waste_categories ac ON ac.category_id = s.ai_category_id
@@ -36,6 +42,8 @@ export async function listSubmissions(userId, { page = 1, limit = 20 }) {
       rejectionReason: r.rejection_reason, itemDescription: r.item_description,
       submittedAt: r.submitted_at, reviewedAt: r.reviewed_at,
       aiCategory: r.ai_category, finalCategory: r.final_category,
+      pointsHeld: Number(r.points_held), dropOffBy: r.status === 'auto_approved' ? r.drop_off_by : null,
+      bookingId: r.booking_id ?? null, bookingAt: r.booking_at ?? null,
     })),
     page: p,
     limit: l,

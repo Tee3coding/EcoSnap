@@ -19,6 +19,7 @@ import * as exports_ from '../services/export.service.js';
 import * as moderation from '../services/moderation.service.js';
 import * as guide from '../services/guide.service.js';
 import * as dropoff from '../services/dropoff.service.js';
+import * as schedules from '../services/schedule.service.js';
 import { ADMIN_ROLES } from '../utils/permissions.js';
 import { KINDS as MOTIVATION_KINDS } from '../utils/motivation.js';
 
@@ -34,6 +35,8 @@ router.use(['/community', '/reports'], requirePermission('community'));
 router.use(['/motivation', '/announcements', '/tips'], requirePermission('messages'));
 router.use('/audit', requirePermission('audit'));
 router.use('/locations', requirePermission('locations'));
+router.use('/schedules', requirePermission('schedules'));
+router.use('/my-branch', requirePermission('branch'));
 router.use('/admins', requirePermission('admins'));
 router.use('/export', requirePermission('export'));
 
@@ -143,6 +146,28 @@ router.patch('/locations/:id', validate(locationUpdateSchema), asyncHandler(asyn
   res.json({ location: await dropoff.updateLocation(req.user.id, idParam(req), req.body) })));
 router.delete('/locations/:id', asyncHandler(async (req, res) =>
   res.json(await dropoff.deleteLocation(req.user.id, idParam(req)))));
+
+// ---------- Drop-off bookings ----------
+// A branch manager is always limited to its own branch (scopeOf); the others see every branch.
+router.get('/schedules', asyncHandler(async (req, res) =>
+  res.json(await schedules.listForAdmin(schedules.scopeOf(req.user), req.query))));
+router.get('/schedules/:id', asyncHandler(async (req, res) =>
+  res.json({ booking: await schedules.getForAdmin(schedules.scopeOf(req.user), idParam(req)) })));
+router.post('/schedules/:id/complete', asyncHandler(async (req, res) =>
+  res.json(await schedules.completeBooking(req.user.id, schedules.scopeOf(req.user), idParam(req)))));
+router.post('/schedules/:id/miss', asyncHandler(async (req, res) =>
+  res.json({ booking: await schedules.markMissed(req.user.id, schedules.scopeOf(req.user), idParam(req)) })));
+
+// A branch manager's own location: it can change the opening hours, what it accepts and the note
+const branchSchema = z.object({
+  hours: locationBase.hours,
+  accepts: locationBase.accepts,
+  note: locationBase.note,
+}).refine((o) => Object.keys(o).length > 0, { message: 'Nothing to update' });
+router.get('/my-branch', asyncHandler(async (req, res) =>
+  res.json({ location: await dropoff.getBranch(req.user.branchLocationId) })));
+router.patch('/my-branch', validate(branchSchema), asyncHandler(async (req, res) =>
+  res.json({ location: await dropoff.updateBranch(req.user.id, req.user.branchLocationId, req.body) })));
 
 // ---------- Vouchers ----------
 router.get('/vouchers/:code', asyncHandler(async (req, res) =>
@@ -258,13 +283,17 @@ router.get('/audit', asyncHandler(async (req, res) => res.json(await audit.listA
 // ---------- Administrator accounts ----------
 const adminCreateSchema = z.object({
   name: z.string().trim().min(2).max(100),
-  email: z.string().trim().toLowerCase().email().max(255),
+  email: z.string().trim().toLowerCase().email().max(255).optional(),
   password: z.string().min(8, 'Password must be at least 8 characters').max(72),
   adminRole: z.enum(ADMIN_ROLES),
+  // branch managers only
+  username: z.string().trim().toLowerCase().regex(/^[a-z0-9._-]{3,30}$/, 'The username needs 3 to 30 letters, numbers, dots, dashes or underscores').optional(),
+  branchLocationId: z.coerce.number().int().positive().optional(),
 });
 const adminUpdateSchema = z.object({
   adminRole: z.enum(ADMIN_ROLES).optional(),
   isActive: z.boolean().optional(),
+  password: z.string().min(8, 'Password must be at least 8 characters').max(72).optional(),
 }).refine((o) => Object.keys(o).length > 0, { message: 'Nothing to update' });
 
 router.get('/admins', asyncHandler(async (req, res) => res.json({ admins: await adminAccounts.listAdmins() })));

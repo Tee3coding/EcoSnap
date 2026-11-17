@@ -177,9 +177,28 @@ export async function updateLocation(adminId, id, d) {
   return toDto(after[0], null);
 }
 
+// A branch manager's own location (the id comes from the account, never from the request)
+export async function getBranch(locationId) {
+  if (!locationId) throw new AppError('No branch is assigned to this account', 404);
+  const [rows] = await pool.query('SELECT * FROM drop_off_locations WHERE location_id = ?', [locationId]);
+  if (!rows.length) throw new AppError('Branch not found', 404);
+  return toDto(rows[0], null);
+}
+
+// Only the opening hours, what is accepted and the note; the place itself stays with the super administrator
+export async function updateBranch(adminId, locationId, d) {
+  if (!locationId) throw new AppError('No branch is assigned to this account', 404);
+  const allowed = {};
+  for (const key of ['hours', 'accepts', 'note']) if (d[key] !== undefined) allowed[key] = d[key];
+  return updateLocation(adminId, locationId, allowed);
+}
+
 export async function deleteLocation(adminId, id) {
   const [rows] = await pool.query('SELECT name FROM drop_off_locations WHERE location_id = ?', [id]);
   if (!rows.length) throw new AppError('Location not found', 404);
+  const [open] = await pool.query(`SELECT 1 FROM schedules WHERE location_id = ? AND status = 'scheduled' LIMIT 1`, [id]);
+  if (open.length) throw new AppError('This location has upcoming bookings. Hide it instead, or wait until they are done.', 409);
+  await pool.query('UPDATE users SET is_active = 0, branch_location_id = NULL WHERE branch_location_id = ?', [id]);
   await pool.query('DELETE FROM drop_off_locations WHERE location_id = ?', [id]);
   await audit(adminId, 'delete_location', id, { name: rows[0].name });
   return { id };

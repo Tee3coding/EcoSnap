@@ -17,7 +17,7 @@ USE ecosnap;
 
 -- Drop in reverse dependency order so the script can be re-run in development.
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS email_verifications, password_resets,reports, user_blocks, comment_likes, post_likes, user_notification_prefs, motivation_messages, user_warnings, comments, posts, follows, refresh_tokens, app_settings, tips, classification_logs, audit_logs,
+DROP TABLE IF EXISTS schedules, email_verifications,password_resets,reports, user_blocks, comment_likes, post_likes, user_notification_prefs, motivation_messages, user_warnings, comments, posts, follows, refresh_tokens, app_settings, tips, classification_logs, audit_logs,
   notifications, device_tokens, point_transactions, redemptions, rewards,
   submissions, waste_categories, users;
 SET FOREIGN_KEY_CHECKS = 1;
@@ -32,6 +32,8 @@ CREATE TABLE users (
   password_hash  VARCHAR(255)  NOT NULL,
   role           ENUM('user','admin') NOT NULL DEFAULT 'user',
   admin_role     VARCHAR(20)   NULL,                  -- administrators only: super, reviewer or moderator
+  username       VARCHAR(40)   NULL,                  -- branch managers sign in with this instead of an email
+  branch_location_id INT UNSIGNED NULL,               -- branch managers only: the one drop-off location they manage
   email_verified TINYINT(1)    NOT NULL DEFAULT 1,    -- new registrations start at 0 until the emailed code is entered
   avatar_path    VARCHAR(500)  NULL,                  -- profile picture: ImageKit path, public file
   avatar_file_id VARCHAR(64)   NULL,
@@ -46,6 +48,7 @@ CREATE TABLE users (
   updated_at     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (user_id),
   UNIQUE KEY uq_users_email (email),
+  UNIQUE KEY uq_users_username (username),
   CONSTRAINT chk_user_age CHECK (age IS NULL OR age BETWEEN 13 AND 120)
 ) ENGINE=InnoDB;
 
@@ -83,11 +86,13 @@ CREATE TABLE submissions (
   is_contaminated   TINYINT(1)   NOT NULL DEFAULT 0,
   image_quality     ENUM('good','blurry','dark','multiple_items') NULL,
   status            ENUM('processing','auto_approved','pending_review',
-                         'approved','rejected','failed') NOT NULL DEFAULT 'processing',
+                         'approved','rejected','failed','expired') NOT NULL DEFAULT 'processing',
                                                     -- in use: processing, pending_review, approved, rejected
                                                     -- reserved (not set by the code): auto_approved, failed
   rejection_reason  VARCHAR(255) NULL,
   points_awarded    INT UNSIGNED NOT NULL DEFAULT 0,
+  points_held       INT UNSIGNED NOT NULL DEFAULT 0,  -- automatic approval: given when a branch confirms the drop-off
+  hold_expires_at   DATETIME     NULL,                -- after this the held points are lost
   prompt_version    VARCHAR(20)  NULL,
   reviewed_by       INT UNSIGNED NULL,
   reviewed_at       DATETIME     NULL,

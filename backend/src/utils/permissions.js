@@ -4,12 +4,16 @@
 // moderator - residents, community moderation and reports
 export const ALL_PERMISSIONS = [
   'review', 'rewards', 'analytics', 'users', 'community', 'messages', 'audit', 'admins', 'export', 'locations',
+  'schedules', 'dashboard',
 ];
 
 const BY_ROLE = {
   super: ALL_PERMISSIONS,
-  reviewer: ['review', 'rewards', 'analytics', 'export', 'locations'],
-  moderator: ['users', 'community'],
+  reviewer: ['dashboard', 'review', 'rewards', 'analytics', 'export', 'locations'],
+  moderator: ['dashboard', 'users', 'community'],
+  // the bookings and details of one drop-off location only (also enforced on every request).
+  // 'branch' (the My branch page) belongs to this level alone; there is no dashboard for it.
+  branch_manager: ['schedules', 'branch'],
 };
 
 export const ADMIN_ROLES = Object.keys(BY_ROLE);
