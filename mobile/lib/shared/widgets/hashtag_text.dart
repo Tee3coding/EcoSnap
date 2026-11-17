@@ -1,10 +1,9 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
-// Post text where every #hashtag is tappable
 class HashtagText extends StatefulWidget {
   final String text;
-  final void Function(String tag) onTag; // called with the tag including the #
+  final void Function(String tag) onTag;
   final TextStyle? style;
   const HashtagText({super.key, required this.text, required this.onTag, this.style});
 

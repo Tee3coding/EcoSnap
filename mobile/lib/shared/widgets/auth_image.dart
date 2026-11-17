@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 
-// Shows a private image by downloading it through the API with the login token
 class AuthImage extends StatefulWidget {
   final String path;
   final double height;

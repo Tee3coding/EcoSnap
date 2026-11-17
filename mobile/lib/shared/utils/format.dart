@@ -12,7 +12,6 @@ String formatDate(String? iso) {
   return '${d.year}-${t(d.month)}-${t(d.day)} ${t(d.hour)}:${t(d.minute)}';
 }
 
-// "5 min ago", "3 h ago", "2 d ago", or the date for older items
 String timeAgo(String? iso) {
   final d = DateTime.tryParse(iso ?? '')?.toLocal();
   if (d == null) return '';
@@ -43,8 +42,6 @@ String statusLabel(String s) {
   }
 }
 
-
-// 1240 -> "1,240"
 String formatNumber(int n) {
   final s = n.abs().toString();
   final b = StringBuffer();
@@ -57,7 +54,6 @@ String formatNumber(int n) {
 
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-// "6 Nov, 09:12"
 String formatShort(String? iso) {
   final d = DateTime.tryParse(iso ?? '')?.toLocal();
   if (d == null) return '-';
@@ -65,7 +61,6 @@ String formatShort(String? iso) {
   return '${d.day} ${_months[d.month - 1]}, ${t(d.hour)}:${t(d.minute)}';
 }
 
-// "Today, 9:02", "Yesterday", or "6 Nov"
 String formatDay(String? iso) {
   final d = DateTime.tryParse(iso ?? '')?.toLocal();
   if (d == null) return '-';
@@ -76,14 +71,12 @@ String formatDay(String? iso) {
   return '${d.day} ${_months[d.month - 1]}';
 }
 
-// "3 Oct 2026"
 String formatLongDate(String? iso) {
   final d = DateTime.tryParse(iso ?? '')?.toLocal();
   if (d == null) return '-';
   return '${d.day} ${_months[d.month - 1]} ${d.year}';
 }
 
-// "Today", "Yesterday", "5 days ago", "Last week", or the date
 String formatLastSeen(String? iso) {
   final d = DateTime.tryParse(iso ?? '')?.toLocal();
   if (d == null) return 'Never';

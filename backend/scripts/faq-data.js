@@ -1,8 +1,3 @@
-// FAQ answers for the recycling assistant (English, with Malay and Chinese keywords so questions in those
-// languages find them too). They only state rules that are fixed in the app. Things an administrator can
-// change (points per item, photos per day, voucher days) are left out, so these answers do not go stale:
-// the assistant's quick options and its live facts cover those.
-// Edit or hide any of them on the admin site, Assistant page.
 
 export const FAQS = [
   {

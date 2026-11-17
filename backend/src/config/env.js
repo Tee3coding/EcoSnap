@@ -33,7 +33,6 @@ export const env = {
    firebase: {
     serviceAccountPath: process.env.FIREBASE_SERVICE_ACCOUNT_PATH || '',
   },
-  // Optional: without SMTP_HOST, emails (such as password reset codes) are printed in the console
   smtp: {
     host: process.env.SMTP_HOST || '',
     port: Number(process.env.SMTP_PORT) || 587,

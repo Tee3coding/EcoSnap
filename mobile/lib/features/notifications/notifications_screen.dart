@@ -45,7 +45,6 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     if (mounted) _reload();
   }
 
-  // Marks the notification as read and opens what it is about (a post or a profile)
   Future<void> _open(Map<String, dynamic> n) async {
     if (n['isRead'] != true) {
       try {

@@ -6,7 +6,6 @@ import { AVATAR_FOLDER } from '../config/constants.js';
 import { uploadPublicImage, publicUrl, deleteImage } from './storage.service.js';
 import { notBlockedSql } from './social.service.js';
 
-// One person in a list (followers, following, search results)
 export const toUserRow = (r, viewerId) => ({
   id: r.user_id,
   name: r.name,
@@ -44,7 +43,6 @@ export async function getProfile(viewerId, userId) {
     isFollowing: Boolean(r.is_following),
     followsYou: Boolean(r.follows_you),
     joinedAt: r.created_at,
-    // Private details: only the owner sees email, gender and age
     ...(isMe ? { email: r.email, gender: r.gender, age: r.age } : {}),
   };
 }
@@ -61,7 +59,6 @@ export async function updateProfile(userId, changes) {
     }
   }
 
-  // Changing the email is a sensitive change, so the current password is required
   if (email !== undefined) {
     const [rows] = await pool.query('SELECT email, password_hash FROM users WHERE user_id = ?', [userId]);
     if (!rows.length) throw new AppError('Profile not found', 404);
@@ -74,7 +71,7 @@ export async function updateProfile(userId, changes) {
     }
   }
 
-  if (!fields.length) return getProfile(userId, userId); // nothing actually changed
+  if (!fields.length) return getProfile(userId, userId);
 
   try {
     await pool.query(`UPDATE users SET ${fields.join(', ')} WHERE user_id = ?`, [...params, userId]);
@@ -100,14 +97,12 @@ export async function setAvatar(userId, file) {
   await pool.query('UPDATE users SET avatar_path = ?, avatar_file_id = ? WHERE user_id = ?',
     [up.filePath, up.fileId, userId]);
 
-  // Remove the previous picture from ImageKit (best effort)
   if (rows[0]?.avatar_file_id) {
     deleteImage(rows[0].avatar_file_id).catch((e) => console.error('Could not delete the old picture:', e.message));
   }
   return getProfile(userId, userId);
 }
 
-// Search residents by name. An empty search returns the newest residents as suggestions.
 export async function searchUsers(viewerId, search) {
   const q = String(search ?? '').trim();
   const params = [viewerId, viewerId, viewerId, viewerId, viewerId];

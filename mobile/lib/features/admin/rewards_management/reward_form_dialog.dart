@@ -5,9 +5,8 @@ import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/features/admin/widgets/admin_widgets.dart';
 import 'package:ecosnap/shared/widgets/dashed_box.dart';
 
-// Add or edit a reward: picture on top, then the fields, one Save
 class RewardFormDialog extends StatefulWidget {
-  final Map<String, dynamic>? reward; // null means "add"
+  final Map<String, dynamic>? reward;
   const RewardFormDialog({super.key, this.reward});
 
   @override
@@ -61,7 +60,6 @@ class _RewardFormDialogState extends State<RewardFormDialog> {
 
   void _save() {
     if (!_formKey.currentState!.validate()) return;
-    // imageBytes / imageName are for the page to upload; they are not sent to the reward endpoint
     Navigator.pop(context, {
       'name': _name.text.trim(),
       'description': _description.text.trim(),

@@ -7,7 +7,6 @@ import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/shared/utils/format.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 
-// Reports from residents about posts, comments or other residents
 class AdminReportsPage extends StatefulWidget {
   const AdminReportsPage({super.key});
 

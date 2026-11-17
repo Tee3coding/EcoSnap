@@ -6,12 +6,11 @@ import 'package:ecosnap/features/community/user_row_tile.dart';
 import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 
-// Followers or following of a resident. Each row has Follow / Follow back / Following.
 class FollowListScreen extends StatefulWidget {
   final int userId;
-  final String mode; // 'followers' or 'following'
+  final String mode;
   final String title;
-  final String? name; // whose lists these are, shown in the app bar
+  final String? name;
   const FollowListScreen({super.key, required this.userId, required this.mode, required this.title, this.name});
 
   @override

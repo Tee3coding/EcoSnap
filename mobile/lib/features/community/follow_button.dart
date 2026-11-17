@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 
-// Follow / Follow back / Following (tap to unfollow). The server notifies the other person.
 class FollowButton extends StatefulWidget {
   final int userId;
   final String name;

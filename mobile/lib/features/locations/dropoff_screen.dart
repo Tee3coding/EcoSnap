@@ -8,7 +8,6 @@ import 'package:ecosnap/features/locations/dropoff_widgets.dart';
 import 'package:ecosnap/shared/utils/format.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 
-// Drop-off points: a list (nearest first when the phone's location is allowed) or a map with pins
 class DropoffScreen extends StatefulWidget {
   const DropoffScreen({super.key});
 
@@ -39,7 +38,7 @@ class _DropoffScreenState extends State<DropoffScreen> {
       _error = null;
     });
     try {
-      final here = await currentPosition(); // nearest first; without it the list is A to Z
+      final here = await currentPosition();
       if (!mounted) return;
       final q = here == null ? '' : '?lat=${here.latitude}&lng=${here.longitude}';
       final data = await context.read<AuthProvider>().api.get('/locations$q');
@@ -148,7 +147,7 @@ class _DropoffScreenState extends State<DropoffScreen> {
         actions: [
           IconButton(
             tooltip: _mapView ? 'Show list' : 'Show map',
-            style: IconButton.styleFrom(backgroundColor: context.scheme.surface, minimumSize: const Size(46, 46)),
+            style: IconButton.styleFrom(foregroundColor: context.scheme.primary, minimumSize: const Size(46, 46)),
             icon: Icon(_mapView ? Icons.format_list_bulleted : Icons.place_outlined),
             onPressed: () => setState(() => _mapView = !_mapView),
           ),

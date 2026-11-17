@@ -8,7 +8,6 @@ import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/shared/widgets/app_dropdown.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 
-// Super administrators manage other administrators here: add, change level, switch off
 class AdminAccountsPage extends StatefulWidget {
   const AdminAccountsPage({super.key});
 
@@ -17,7 +16,6 @@ class AdminAccountsPage extends StatefulWidget {
 }
 
 class _AdminAccountsPageState extends State<AdminAccountsPage> {
-  // key: (full name, short chip label, what it may do)
   static const _levels = {
     'super': ('Super administrator', 'Super', 'Everything, including managing administrators'),
     'reviewer': ('Reviewer', 'Reviewer', 'Photo reviews, rewards and vouchers, analytics, exports'),
@@ -213,17 +211,14 @@ class _NewAdminDialogState extends State<_NewAdminDialog> {
     super.dispose();
   }
 
-  // The branches a manager can be given (every drop-off location)
   Future<void> _loadBranches() async {
     try {
       final data = await context.read<AuthProvider>().api.get('/admin/locations');
       if (mounted) setState(() => _branches = (data['locations'] as List).cast<Map<String, dynamic>>());
     } on ApiException {
-      // the list stays empty and the form says so
     }
   }
 
-  // Choosing a branch fills in the name if it is still empty (the username and password are always typed)
   void _pickBranch(int? id) {
     final name = _branches.where((b) => (b['id'] as num).toInt() == id).map((b) => '${b['name']}').firstOrNull;
     setState(() {
@@ -337,7 +332,6 @@ class _NewAdminDialogState extends State<_NewAdminDialog> {
   }
 }
 
-// Sets a new password for a branch manager (the old one is never shown)
 class _PasswordDialog extends StatefulWidget {
   final String name;
   const _PasswordDialog({required this.name});

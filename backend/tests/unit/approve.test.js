@@ -50,9 +50,8 @@ describe('approveSubmission', () => {
 
     expect(res).toMatchObject({ status: 'approved', category: 'plastic', quantity: 3, pointsAwarded: 30, newBalance: 80 });
     expect(db.paramsOf('UPDATE users SET points_balance')).toEqual([80, 7]);
-    // user_id, submission_id, amount, balance_after, note, created_by
     expect(db.paramsOf('INSERT INTO point_transactions').slice(0, 4)).toEqual([7, 5, 30, 80]);
-    expect(db.ran("'approve_submission'")).toBe(true); // audit log
+    expect(db.ran("'approve_submission'")).toBe(true);
     expect(db.conn.commit).toHaveBeenCalledTimes(1);
     expect(notifyUser).toHaveBeenCalledWith(7, expect.objectContaining({ type: 'points_earned' }));
   });

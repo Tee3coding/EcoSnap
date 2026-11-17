@@ -9,8 +9,6 @@ import 'package:ecosnap/shared/widgets/ui.dart';
 
 enum _Step { email, code, password }
 
-// Three pages in one screen: 1) your email, 2) the 6-digit code (checked before going on),
-// 3) the new password.
 class ForgotPasswordScreen extends StatefulWidget {
   final String initialEmail;
   const ForgotPasswordScreen({super.key, this.initialEmail = ''});
@@ -68,7 +66,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     }
   }
 
-  // Checks the code with the server; only a right code opens the new-password page
   Future<void> _checkCode() async {
     if (_code.text.trim().length != 6) {
       setState(() => _error = 'The code has 6 digits');

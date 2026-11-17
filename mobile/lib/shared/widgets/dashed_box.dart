@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-// A rounded box with a dashed outline (the picture upload area)
 class DashedBox extends StatelessWidget {
   final Widget child;
   final Color color;

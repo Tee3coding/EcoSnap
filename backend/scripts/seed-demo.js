@@ -3,10 +3,6 @@ import bcrypt from 'bcryptjs';
 import crypto from 'node:crypto';
 import { pool } from '../src/config/db.js';
 
-// Usage:  node scripts/seed-demo.js            create demo data (replaces any earlier demo data)
-//         node scripts/seed-demo.js --clean    remove all demo data
-// Development only. Demo submissions have no real photos.
-
 const DOMAIN = '@demo.ecosnap.test';
 const PASSWORD = 'Demo@12345';
 const NAMES = ['Aisha Rahman', 'Ben Tan', 'Chloe Lim', 'Daniel Wong', 'Eva Kumar', 'Farid Ismail', 'Grace Lee', 'Hafiz Omar'];
@@ -51,8 +47,8 @@ async function removeDemo(conn) {
   if (!ids.length) return 0;
   await conn.query('DELETE FROM point_transactions WHERE user_id IN (?)', [ids]);
   await conn.query('DELETE FROM redemptions WHERE user_id IN (?)', [ids]);
-  await conn.query('DELETE FROM submissions WHERE user_id IN (?)', [ids]); // classification_logs go with them
-  await conn.query('DELETE FROM users WHERE user_id IN (?)', [ids]);     // notifications go with them
+  await conn.query('DELETE FROM submissions WHERE user_id IN (?)', [ids]);
+  await conn.query('DELETE FROM users WHERE user_id IN (?)', [ids]);
   return ids.length;
 }
 
@@ -91,13 +87,13 @@ async function main() {
     const stats = { approved: 0, auto: 0, rejected: 0, pending: 0 };
     for (let n = 0; n < SUBMISSIONS; n++) {
       const user = pick(users);
-      const ageDays = Math.floor(Math.pow(Math.random(), 1.4) * DAYS); // recent days are busier
+      const ageDays = Math.floor(Math.pow(Math.random(), 1.4) * DAYS);
       const submitted = new Date(now - ageDays * 24 * HOUR - rnd(0, 23) * HOUR - rnd(0, 59) * 60000);
       user.first = Math.min(user.first, submitted.getTime());
 
       const roll = Math.random();
       let outcome = roll < 0.70 ? 'approved' : roll < 0.82 ? 'auto' : roll < 0.90 ? 'rejected' : 'pending';
-      if (outcome === 'pending' && ageDays >= 2) outcome = 'approved'; // old items are not still waiting
+      if (outcome === 'pending' && ageDays >= 2) outcome = 'approved';
 
       const cat = weightedCategory(cats);
       const qty = rnd(1, 4);
@@ -153,7 +149,6 @@ async function main() {
       }
     }
 
-    // Consistent points ledger and some redemptions, in time order for each resident
     let redeemed = 0;
     for (const u of users) {
       u.earns.sort((a, b) => a.at - b.at);

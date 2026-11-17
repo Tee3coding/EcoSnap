@@ -2,7 +2,6 @@ import { pool } from '../config/db.js';
 
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 
-// A page of admin actions, newest first. Optional filters: action (exact), search (action, actor or target).
 export async function listAuditLogs({ page = 1, limit = 30, action, search } = {}) {
   const p = Math.max(1, Number.parseInt(page, 10) || 1);
   const l = clamp(Number.parseInt(limit, 10) || 30, 1, 100);
@@ -35,7 +34,7 @@ export async function listAuditLogs({ page = 1, limit = 30, action, search } = {
       targetId: r.target_id,
       details: typeof r.details === 'string' ? safeParse(r.details) : r.details,
       createdAt: r.created_at,
-      actor: r.actor_id ? { id: r.actor_id, name: r.actor_name, email: r.actor_email } : null, // null = the system
+      actor: r.actor_id ? { id: r.actor_id, name: r.actor_name, email: r.actor_email } : null,
     })),
     actions: actions.map((a) => a.action),
     page: p, limit: l, total: Number(n),

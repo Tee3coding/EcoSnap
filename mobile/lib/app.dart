@@ -23,14 +23,12 @@ class EcoSnapApp extends StatelessWidget {
       darkTheme: AppTheme.dark(),
       themeMode: mode,
       navigatorKey: navigatorKey,
-      // the assistant button floats over every resident screen (it hides itself for everyone else)
       builder: (context, child) => ChatLayer(child: child ?? const SizedBox.shrink()),
       home: const AuthGate(),
     );
   }
 }
 
-// Shows the right screen depending on login state and role
 class AuthGate extends StatelessWidget {
   const AuthGate({super.key});
 
@@ -41,7 +39,6 @@ class AuthGate extends StatelessWidget {
       case AuthStatus.checking:
         return const Scaffold(body: Center(child: CircularProgressIndicator()));
       case AuthStatus.signedOut:
-        // On the website only administrators can log in
         return LoginScreen(adminOnly: kIsWeb);
       case AuthStatus.signedIn:
         if (auth.user!.isAdmin) return const AdminDashboardScreen();

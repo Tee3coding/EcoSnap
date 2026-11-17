@@ -18,7 +18,7 @@ class DashboardPage extends StatefulWidget {
 
 class _DashboardPageState extends State<DashboardPage> {
   late Future<Map<String, dynamic>> _future;
-  Future<Map<String, dynamic>>? _waiting; // the first few photos waiting for review
+  Future<Map<String, dynamic>>? _waiting;
 
   static const _categoryColors = {
     'plastic': Color(0xFF3A8DDE),
@@ -127,7 +127,6 @@ class _DashboardPageState extends State<DashboardPage> {
     );
   }
 
-  // The first few submissions waiting for a decision
   Widget _waitingCard() {
     final c = context.colors;
     return AdminCard(
@@ -187,7 +186,6 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 }
 
-// A number card for the admin pages: tinted icon, big value, label
 class StatTile extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -226,7 +224,6 @@ class StatTile extends StatelessWidget {
   }
 }
 
-// Number cards that share the row equally: 5 across on a wide screen, fewer on a narrow one
 class StatGrid extends StatelessWidget {
   final List<StatTile> tiles;
   final int maxColumns;

@@ -103,12 +103,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       final picked = await file.readAsBytes();
       if (!mounted) return;
       final cropped = await AvatarCropper.open(context, picked);
-      if (cropped == null || !mounted) return; // cancelled
+      if (cropped == null || !mounted) return;
       setState(() {
         _uploading = true;
         _error = null;
       });
-      // The cropper returns PNG for PNG sources and JPEG otherwise
       final isPng = cropped.length > 3 && cropped[1] == 0x50 && cropped[2] == 0x4E && cropped[3] == 0x47;
       final name = isPng ? 'avatar.png' : 'avatar.jpg';
       final res = await _api.uploadFile('/me/avatar',

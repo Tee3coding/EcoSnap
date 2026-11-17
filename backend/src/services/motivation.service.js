@@ -2,8 +2,6 @@ import { pool } from '../config/db.js';
 import { AppError } from '../utils/error.js';
 import { DEFAULTS, KINDS, pick } from '../utils/motivation.js';
 
-// Motivational lines that admins can edit. The table is created on first use and
-// filled with the built-in lines, so no manual migration is needed.
 let ready = null;
 
 function ensureTable() {
@@ -24,7 +22,7 @@ function ensureTable() {
       await pool.query('INSERT INTO motivation_messages (kind, message) VALUES ?', [rows]);
     }
   })().catch((err) => {
-    ready = null; // try again next time
+    ready = null;
     throw err;
   });
   return ready;
@@ -70,15 +68,12 @@ export async function deleteMessage(id) {
   return { id };
 }
 
-// One random active line for this kind (falls back to the built-in lines). Never throws.
 export async function randomMessage(kind) {
   try {
     await ensureTable();
     const [rows] = await pool.query(
       'SELECT message FROM motivation_messages WHERE kind = ? AND is_active = 1', [kind]);
     if (rows.length) return pick(rows).message;
-    // Admin switched every line of this kind off: send nothing extra for notifications,
-    // but the daily reminder still needs a body, so it falls back below.
     return kind === 'daily' ? pick(DEFAULTS.daily) : null;
   } catch (err) {
     console.error('Could not load motivation messages:', err.message);

@@ -4,11 +4,8 @@ import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/features/community/community_refresh.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 
-// Reporting and blocking, shared by posts, comments and profiles
-
 const _reasons = ['Spam', 'Harassment or bullying', 'Inappropriate content', 'Misleading or false', 'Something else'];
 
-// Asks why, sends the report, and tells the user. [type] is post, comment or user.
 Future<void> reportContent(BuildContext context, ApiClient api, {required String type, required int id}) async {
   String reason = _reasons.first;
   final details = TextEditingController();
@@ -102,7 +99,6 @@ Future<void> reportContent(BuildContext context, ApiClient api, {required String
   }
 }
 
-// Confirms, then blocks. Returns true when the person was blocked.
 Future<bool> blockUser(BuildContext context, ApiClient api, {required int userId, required String name}) async {
   final ok = await confirmSheet(
     context,
@@ -119,7 +115,7 @@ Future<bool> blockUser(BuildContext context, ApiClient api, {required int userId
   try {
     await api.post('/community/users/$userId/block', {});
     messenger.showSnackBar(SnackBar(content: Text('$name is blocked.')));
-    communityRefresh.value++; // their posts leave the feed
+    communityRefresh.value++;
     return true;
   } on ApiException catch (e) {
     messenger.showSnackBar(SnackBar(content: Text(e.message)));

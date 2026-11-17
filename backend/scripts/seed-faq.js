@@ -4,11 +4,6 @@ import { runMigrations } from '../src/config/migrate.js';
 import { parseKeywords } from '../src/utils/chat.js';
 import { FAQS } from './faq-data.js';
 
-// Usage:  node scripts/seed-faq.js            add the starter FAQ answers (and refresh ones added earlier by this script)
-//         node scripts/seed-faq.js --clean    remove them again (matched by question)
-// Entries you added yourself on the admin site are never touched. After running it, edit or hide any answer on
-// the admin site, Assistant page.
-
 await runMigrations();
 if (process.argv.includes('--clean')) {
   const [r] = await pool.query('DELETE FROM chat_faq WHERE question IN (?)', [FAQS.map((f) => f.question)]);

@@ -52,13 +52,11 @@ async function main() {
   console.log('Model:', model);
 
   if (!imagePath) {
-    // Test 1: text only, checks that the key works
     const res = await ai.models.generateContent({ model, contents: 'Reply with the single word: OK' });
     console.log('Reply:', res.text);
     return;
   }
 
-  // Test 2: classify a photo
   const mimeType = mimeTypes[path.extname(imagePath).toLowerCase()];
   if (!mimeType) throw new Error('Use a .jpg, .jpeg, .png or .webp file');
   const data = fs.readFileSync(imagePath).toString('base64');

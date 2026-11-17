@@ -8,7 +8,6 @@ import { asyncHandler } from '../utils/error.js';
 import { MAX_MESSAGE, OPTIONS, OPTION_IDS } from '../utils/chat.js';
 import * as chat from '../services/chat.service.js';
 
-// The recycling assistant. Residents only: administrators and branch managers do not get it.
 const router = Router();
 router.use(requireAuth, requireRole('user'), chatRouteLimiter);
 

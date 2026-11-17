@@ -21,7 +21,7 @@ const resultSchema = z.object({
 
 const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const RETRY_DELAYS = [2000, 6000]; // up to 3 attempts in total
+const RETRY_DELAYS = [2000, 6000];
 
 function unclearReasonOf(p) {
   const category = CATEGORIES.includes(p.category) ? p.category : 'unclear';
@@ -32,7 +32,7 @@ function unclearReasonOf(p) {
 
 function normalise(p) {
   let confidence = p.confidence;
-  if (confidence > 1 && confidence <= 100) confidence /= 100; // in case it answers 0-100
+  if (confidence > 1 && confidence <= 100) confidence /= 100;
   confidence = Math.round(clamp(confidence, 0, 1) * 1000) / 1000;
   return {
     category: CATEGORIES.includes(p.category) ? p.category : 'unclear',
@@ -81,7 +81,6 @@ async function callGemini(jpegBuffer) {
   return res.text;
 }
 
-// Returns the normalised result, or null if Gemini could not classify the photo
 export async function classifyImage(jpegBuffer, submissionId) {
   for (let attempt = 0; attempt <= RETRY_DELAYS.length; attempt++) {
     const start = Date.now();

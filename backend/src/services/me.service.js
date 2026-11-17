@@ -12,7 +12,7 @@ export async function getPoints(userId) {
     `SELECT COALESCE(SUM(points_held), 0) AS held FROM submissions WHERE user_id = ? AND status = 'auto_approved'`, [userId]);
   return {
     balance: u[0] ? Number(u[0].points_balance) : 0,
-    held: Number(held.held), // points waiting for a branch to confirm a drop-off
+    held: Number(held.held),
     transactions: tx.map((t) => ({
       id: t.id, type: t.type, amount: t.amount, balanceAfter: t.balance_after,
       note: t.note, createdAt: t.created_at,

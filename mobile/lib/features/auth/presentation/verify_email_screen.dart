@@ -6,8 +6,6 @@ import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/shared/widgets/code_boxes.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 
-// Shown after registering (or when logging in before confirming): the 6-digit code that was emailed.
-// A right code logs the person in and closes every page above the app.
 class VerifyEmailScreen extends StatefulWidget {
   final String email;
   const VerifyEmailScreen({super.key, required this.email});

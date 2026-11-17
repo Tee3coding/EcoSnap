@@ -58,7 +58,7 @@ describe('chat helpers', () => {
     now = 20_000;
     const blocked = limiter.tryTake(1);
     expect(blocked).toEqual({ ok: false, retryAfter: 40 });
-    expect(limiter.tryTake(2).ok).toBe(true); // someone else is not affected
+    expect(limiter.tryTake(2).ok).toBe(true);
     now = 61_000;
     expect(limiter.tryTake(1).ok).toBe(true);
   });
@@ -95,7 +95,7 @@ describe('keywords and matching (English, Malay, Chinese)', () => {
     ];
     expect(u.matchFaqs('how to use voucher', faqs)[0].id).toBe(1);
     expect(u.matchFaqs('怎么兑换', faqs)[0].id).toBe(1);
-    expect(u.matchFaqs('where do i take old batteries', faqs)[0].id).toBe(2); // shared words, no keyword
+    expect(u.matchFaqs('where do i take old batteries', faqs)[0].id).toBe(2);
     expect(u.matchFaqs('what is the weather', faqs)).toEqual([]);
   });
 
@@ -229,7 +229,7 @@ describe('typed questions (Gemini)', () => {
     expect(call.config.abortSignal).toBeDefined();
     expect(call.contents.map((c) => c.role)).toEqual(['user', 'model', 'user']);
     expect(call.contents.at(-1).parts[0].text).toBe('Can I recycle a bottle?');
-    expect(JSON.stringify(call)).not.toContain('@'); // no email or other account detail is sent
+    expect(JSON.stringify(call)).not.toContain('@');
     expect(db.ran('INSERT INTO chat_usage')).toBe(true);
   });
 
@@ -269,7 +269,7 @@ describe('typed questions (Gemini)', () => {
     await expect(chat.askAssistant(4, { message: 'hello there' })).rejects.toMatchObject({ status: 503 });
     spy.mockRestore();
     expect(generateContent).toHaveBeenCalledTimes(1);
-    expect(db.ran('GREATEST(messages - 1, 0)')).toBe(true); // the question is given back
+    expect(db.ran('GREATEST(messages - 1, 0)')).toBe(true);
   });
 
   test('a resident can ask 5 questions a minute, then is told how long to wait', async () => {
@@ -279,7 +279,7 @@ describe('typed questions (Gemini)', () => {
     generateContent.mockClear();
     await expect(chat.askAssistant(4, { message: 'one more' })).rejects.toMatchObject({ status: 429, message: expect.stringMatching(/too fast. Try again in \d+ seconds/) });
     expect(generateContent).not.toHaveBeenCalled();
-    await expect(chat.askAssistant(5, { message: 'someone else' })).resolves.toBeDefined(); // others are not affected
+    await expect(chat.askAssistant(5, { message: 'someone else' })).resolves.toBeDefined();
   });
 
   test('the daily allowance stops it before Gemini is called', async () => {
@@ -303,7 +303,7 @@ describe('typed questions (Gemini)', () => {
     expect(personal).toContain('About this resident (use only');
     expect(personal).toContain('Points balance: 250');
     expect(personal).toContain('Points on hold until a drop-off is confirmed: 50');
-    expect(db.paramsOf('SELECT points_balance FROM users')).toEqual([4]); // the signed-in resident only
+    expect(db.paramsOf('SELECT points_balance FROM users')).toEqual([4]);
 
     generateContent.mockClear();
     chat.userLimiter.reset();
@@ -318,7 +318,7 @@ describe('typed questions (Gemini)', () => {
     const facts = generateContent.mock.calls[0][0].config.systemInstruction;
     expect(facts).toContain('About this resident (use only');
     expect(facts).toContain('Points balance: 250');
-    expect(facts).toContain('do not say you have no access'); // for when the data is not there
+    expect(facts).toContain('do not say you have no access');
   });
 
   test('FAQ answers that fit the question are added to what the AI is told', async () => {
@@ -390,7 +390,7 @@ describe('when Gemini cannot answer', () => {
 
   test('when the whole server is busy the closest answer is shown, and the question is given back', async () => {
     db.setRules(rules({ faqs: [faq] }));
-    while (chat.chatLimiter.tryTake()) { /* use up this minute's allowance */ }
+    while (chat.chatLimiter.tryTake()) { }
     const res = await chat.askAssistant(4, { message: 'voucher' });
     expect(res.fallback).toBe(true);
     expect(generateContent).not.toHaveBeenCalled();
@@ -413,7 +413,7 @@ describe('thumbs and the one-day cleanup', () => {
     db.calls.length = 0;
     await chat.saveFeedback(4, { rating: 'up', comment: 'ignored' });
     expect(db.paramsOf('INSERT INTO chat_feedback')).toEqual([4, 'up', null]);
-    expect(db.ran('chat_faq')).toBe(false); // no question text is stored anywhere
+    expect(db.ran('chat_faq')).toBe(false);
   });
 
   test('feedback older than one day is deleted', async () => {

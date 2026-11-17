@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:ecosnap/features/history/history_tab.dart';
 
-// History is no longer a bottom tab: it opens from Home ("See all") or from a notification
 class HistoryScreen extends StatelessWidget {
   const HistoryScreen({super.key});
 

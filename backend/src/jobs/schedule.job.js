@@ -2,8 +2,6 @@ import cron from 'node-cron';
 import { runScheduleMaintenance } from '../services/schedule.service.js';
 import { purgeOldFeedback } from '../services/chat.service.js';
 
-// Every 10 minutes: close bookings nobody came to, expire held points past their deadline, and remind
-// residents about a booking that starts soon. Set SCHEDULE_JOB_ENABLED=false to turn it off.
 export function startScheduleJob() {
   if (process.env.SCHEDULE_JOB_ENABLED === 'false') {
     console.log('Booking maintenance is off (SCHEDULE_JOB_ENABLED=false).');

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:ecosnap/core/theme/app_theme.dart';
 
-// The EcoSnap mark: a leaf on a green gradient tile
 class BrandMark extends StatelessWidget {
   final double size;
   const BrandMark({super.key, this.size = 72});
@@ -28,7 +27,6 @@ class BrandMark extends StatelessWidget {
   }
 }
 
-// Logo, title and one line of text at the top of the login, register and reset screens
 class BrandHeader extends StatelessWidget {
   final String title;
   final String subtitle;

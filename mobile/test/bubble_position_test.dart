@@ -13,9 +13,9 @@ void main() {
     });
 
     test('after a drag it settles against the nearer side', () {
-      expect(snapToEdge(const Offset(100, 300), area).dx, kBubbleMargin); // left half
-      expect(snapToEdge(const Offset(260, 300), area).dx, area.width - kBubbleSize - kBubbleMargin); // right half
-      expect(snapToEdge(const Offset(260, 300), area).dy, 300); // the height is kept
+      expect(snapToEdge(const Offset(100, 300), area).dx, kBubbleMargin);
+      expect(snapToEdge(const Offset(260, 300), area).dx, area.width - kBubbleSize - kBubbleMargin);
+      expect(snapToEdge(const Offset(260, 300), area).dy, 300);
     });
 
     test('a very small area does not break it', () {
@@ -29,7 +29,6 @@ void main() {
       final back = decodePosition(encodePosition(spot, area), area);
       expect(back.dx, spot.dx);
       expect((back.dy - spot.dy).abs(), lessThan(1));
-      // on a taller screen it is at the same relative height
       final taller = decodePosition(encodePosition(spot, area), const Size(400, 900));
       expect(taller.dy, greaterThan(spot.dy));
     });

@@ -11,12 +11,12 @@ import 'package:ecosnap/shared/widgets/user_avatar.dart';
 
 class PostCard extends StatefulWidget {
   final Map<String, dynamic> post;
-  final VoidCallback? onOpen; // when null, the comment count is shown as plain text
+  final VoidCallback? onOpen;
   final VoidCallback? onAuthorTap;
-  final VoidCallback? onDelete; // only given for the author's own posts
-  final VoidCallback? onEdit; // only given for the author's own posts
-  final VoidCallback? onBlocked; // called after the viewer blocks the author (the list should refresh)
-  final bool searchable; // tapping a #hashtag opens a search for it
+  final VoidCallback? onDelete;
+  final VoidCallback? onEdit;
+  final VoidCallback? onBlocked;
+  final bool searchable;
 
   const PostCard({
     super.key,
@@ -54,7 +54,7 @@ class _PostCardState extends State<PostCard> {
     final want = !_liked;
     setState(() {
       _liking = true;
-      _liked = want; // show it at once, then correct it if the server says otherwise
+      _liked = want;
       _likes += want ? 1 : -1;
     });
     try {
@@ -99,7 +99,6 @@ class _PostCardState extends State<PostCard> {
     }
   }
 
-  // Bottom sheet with what you can do to this post (replaces the small popup menu)
   Future<void> _openMenu(Map<String, dynamic> author) async {
     final name = author['name'] as String;
     final own = widget.post['isOwn'] == true;
@@ -234,7 +233,7 @@ class _PostCardState extends State<PostCard> {
                     style: TextButton.styleFrom(foregroundColor: context.colors.muted),
                     onPressed: widget.onOpen,
                     icon: const Icon(Icons.chat_bubble_outline),
-                    label: Text('$comments'), // the feed shows only the count, as in the design
+                    label: Text('$comments'),
                   )
                 else
                   Padding(

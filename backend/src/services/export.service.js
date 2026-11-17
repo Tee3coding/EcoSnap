@@ -1,8 +1,6 @@
 import { pool } from '../config/db.js';
 import { AppError } from '../utils/error.js';
 
-// Turns rows into CSV. Cells that start with = + - @ get a leading quote so a spreadsheet
-// never treats user-written text as a formula.
 function toCsv(columns, rows) {
   const cell = (v) => {
     if (v === null || v === undefined) return '';
@@ -15,7 +13,6 @@ function toCsv(columns, rows) {
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-// Each report: a query that takes (from, toExclusive) and the column order
 const REPORTS = {
   submissions: {
     columns: ['id', 'submitted_at', 'resident', 'email', 'status', 'ai_category', 'final_category', 'quantity',
@@ -57,7 +54,6 @@ const REPORTS = {
 
 export const EXPORT_KINDS = Object.keys(REPORTS);
 
-// from and to are YYYY-MM-DD (to is inclusive). Returns { filename, csv }.
 export async function exportCsv(kind, { from, to } = {}) {
   const report = REPORTS[kind];
   if (!report) throw new AppError(`Unknown report. Choose one of: ${EXPORT_KINDS.join(', ')}`, 400);
@@ -67,7 +63,6 @@ export async function exportCsv(kind, { from, to } = {}) {
 
   const start = from || '2000-01-01';
   const end = to || '2100-01-01';
-  // End of the "to" day: the day after, exclusive
   const endExclusive = new Date(`${end}T00:00:00Z`);
   endExclusive.setUTCDate(endExclusive.getUTCDate() + 1);
 

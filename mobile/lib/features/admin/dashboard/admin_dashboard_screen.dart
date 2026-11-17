@@ -22,15 +22,13 @@ import 'package:ecosnap/shared/widgets/brand.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
-  final int initialTab; // used by the design preview to open a given tab
+  final int initialTab;
   const AdminDashboardScreen({super.key, this.initialTab = 0});
 
   @override
   State<AdminDashboardScreen> createState() => _AdminDashboardScreenState();
 }
 
-// One admin tab. `permission` is what the administrator's level must include (null = everyone).
-// `heading` is the big title on the page (it differs from the sidebar label on some pages).
 class _Tab {
   final String title;
   final String heading;
@@ -77,7 +75,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     super.dispose();
   }
 
-  // Number of open reports, shown as a red badge next to "Reports"
   Future<void> _loadBadge() async {
     final auth = context.read<AuthProvider>();
     if (auth.user?.can('community') != true) return;
@@ -93,7 +90,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     _loadBadge();
   }
 
-  // Left sidebar: brand, the tabs this level may open, and who is signed in
   Widget _sidebar(List<_Tab> tabs, int index, AuthProvider auth, {bool inDrawer = false}) {
     final c = context.colors;
     final s = context.scheme;
@@ -190,7 +186,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
-  // Title, the page's own buttons and the appearance switch
   Widget _topBar(_Tab tab, {required bool wide}) {
     final c = context.colors;
     return ValueListenableBuilder<AdminHeader?>(
@@ -220,15 +215,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           runSpacing: 8,
           children: [
             if (h?.onSearch != null && wide) HeaderSearch(key: ValueKey(h!.owner), onChanged: h.onSearch!, hint: h.searchHint),
-            Container(
-              decoration: BoxDecoration(color: context.scheme.surface, shape: BoxShape.circle),
-              child: const ThemeToggleButton(filled: false),
-            ),
+            const ThemeToggleButton(),
             ...?h?.actions,
           ],
         );
         if (!wide) {
-          // Phone layout: menu, title and the appearance switch on one line, the page's buttons under it
           final extra = h?.actions ?? const <Widget>[];
           return Padding(
             padding: const EdgeInsets.fromLTRB(12, 12, 16, 8),
@@ -239,7 +230,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   children: [
                     IconButton(icon: const Icon(Icons.menu), tooltip: 'Menu', onPressed: () => _scaffoldKey.currentState?.openDrawer()),
                     Expanded(child: Align(alignment: Alignment.centerLeft, child: title)),
-                    Container(decoration: BoxDecoration(color: context.scheme.surface, shape: BoxShape.circle), child: const ThemeToggleButton(filled: false)),
+                    const ThemeToggleButton(),
                   ],
                 ),
                 if (extra.isNotEmpty) Padding(padding: const EdgeInsets.only(left: 12, top: 6), child: Wrap(spacing: 12, runSpacing: 8, children: extra)),
@@ -264,14 +255,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
-    // Only the tabs this administrator's level allows
     final tabs = [for (final t in _allTabs) if (t.permission == null || auth.user!.can(t.permission!)) t];
     final index = _index.clamp(0, tabs.length - 1);
     final tab = tabs[index];
 
     return LayoutBuilder(builder: (context, constraints) {
       final wide = constraints.maxWidth >= 900;
-      // Each tab has its own navigator so detail pages open inside the content area, next to the sidebar
       final body = AdminChrome(
         header: _header,
         goTo: (title) {
@@ -312,7 +301,6 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         );
       }
 
-      // Narrow screens: the same sidebar slides in from the left
       return Scaffold(
         key: _scaffoldKey,
         drawer: Drawer(width: 270, child: _sidebar(tabs, index, auth, inDrawer: true)),

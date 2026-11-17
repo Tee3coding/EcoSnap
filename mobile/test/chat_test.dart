@@ -14,7 +14,6 @@ import 'package:ecosnap/features/chat/chat_settings.dart';
 import 'package:ecosnap/features/notifications/notification_router.dart';
 import 'package:ecosnap/shared/models/app_user.dart';
 
-// A stand-in for the server: records what the chat sends, and answers with fixed text (or whatever onPost says)
 class _FakeApi extends ApiClient {
   final List<Map<String, dynamic>> sent = [];
   Future<Map<String, dynamic>> Function(String path, Map<String, dynamic> body)? onPost;
@@ -118,7 +117,7 @@ void main() {
       final call = api.sent.last;
       expect(call['path'], '/chat/message');
       expect(call['message'], 'Can I recycle a bottle?');
-      expect((call['history'] as List).length, 2); // the option question and its answer
+      expect((call['history'] as List).length, 2);
       expect(find.textContaining('3 typed questions left today'), findsOneWidget);
     });
 
@@ -151,8 +150,8 @@ void main() {
       await _openPanel(t, api, ChatController());
       await _type(t, 'bottle?');
       expect(find.text('Yes, rinse it.'), findsOneWidget);
-      expect(find.widgetWithText(ActionChip, 'Where do I take batteries?'), findsNothing); // even if a server still sends them
-      expect(find.widgetWithText(ActionChip, 'What can I recycle?'), findsOneWidget); // only the one options row
+      expect(find.widgetWithText(ActionChip, 'Where do I take batteries?'), findsNothing);
+      expect(find.widgetWithText(ActionChip, 'What can I recycle?'), findsOneWidget);
     });
 
     testWidgets('a failed request shows the reason with Retry, which asks again without repeating the question', (t) async {
@@ -173,9 +172,8 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('Rinse the bottle first.'), findsOneWidget);
       expect(find.text('You are asking too fast. Try again in 20 seconds.'), findsNothing);
-      expect(find.text('hello'), findsOneWidget); // the question is not shown twice
+      expect(find.text('hello'), findsOneWidget);
       expect(calls, 2);
-      // the failed attempt is not part of the history sent later
       await _type(t, 'again');
       final history = (api.sent.last['history'] as List).cast<Map>();
       expect(history.any((h) => '${h['text']}'.contains('too fast')), isFalse);
@@ -207,7 +205,7 @@ void main() {
       await _openPanel(t, api, chat);
       await t.tap(find.widgetWithText(ActionChip, 'How do points work?'));
       await t.pumpAndSettle();
-      expect(find.byIcon(Icons.thumb_up_outlined), findsNothing); // an option answer
+      expect(find.byIcon(Icons.thumb_up_outlined), findsNothing);
 
       await _type(t, 'bottle?');
       expect(find.text('Was this helpful?'), findsOneWidget);
@@ -236,7 +234,7 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('Skip'));
       await t.pumpAndSettle();
-      expect(api.sent.last, {'path': '/chat/feedback', 'rating': 'down'}); // no comment key at all
+      expect(api.sent.last, {'path': '/chat/feedback', 'rating': 'down'});
     });
 
     testWidgets('Clear chat empties it at once, and an answer still on its way is thrown away', (t) async {
@@ -249,7 +247,7 @@ void main() {
       await t.pump();
       expect(chat.sending, isTrue);
 
-      await t.tap(find.byIcon(Icons.delete_outline)); // no confirmation
+      await t.tap(find.byIcon(Icons.delete_outline));
       await t.pump();
       expect(chat.messages, isEmpty);
       expect(chat.sending, isFalse);
@@ -263,7 +261,6 @@ void main() {
   });
 
   group('assistant button', () {
-    // a screen with the button layer over it, as MaterialApp.builder does in the real app
     Future<void> pumpApp(WidgetTester t, AppUser? user, {AuthStatus status = AuthStatus.signedIn, Size size = const Size(400, 800)}) async {
       t.view.physicalSize = size;
       t.view.devicePixelRatio = 1;
@@ -350,7 +347,7 @@ void main() {
       expect(ChatSettings.enabled.value, isFalse);
       await ChatSettings.load(5);
       expect(ChatSettings.enabled.value, isTrue);
-      await ChatSettings.load(99); // never set: on by default
+      await ChatSettings.load(99);
       expect(ChatSettings.enabled.value, isTrue);
     });
 
@@ -360,7 +357,7 @@ void main() {
       await t.pumpAndSettle();
       final r = bubbleRect(t);
       expect(r.left, kBubbleMargin);
-      expect(r.bottom, lessThanOrEqualTo(800 - 96 + 0.5)); // never over the bottom bar area
+      expect(r.bottom, lessThanOrEqualTo(800 - 96 + 0.5));
     });
 
     testWidgets('it cannot be dragged off the screen', (t) async {
@@ -397,7 +394,7 @@ void main() {
       await t.tap(bubbleIcon);
       await t.pumpAndSettle();
       expect(find.byType(ChatPanel), findsOneWidget);
-      expect(bubbleIcon, findsNothing); // the button is now a close button
+      expect(bubbleIcon, findsNothing);
       expect(find.byIcon(Icons.close_rounded), findsOneWidget);
 
       await t.tap(find.byIcon(Icons.close_rounded));
@@ -405,7 +402,6 @@ void main() {
       expect(find.byType(ChatPanel), findsNothing);
       expect(bubbleIcon, findsOneWidget);
 
-      // open, close, open again: always exactly one chat
       await t.tap(bubbleIcon);
       await t.pumpAndSettle();
       expect(find.byType(ChatPanel), findsOneWidget);
@@ -418,7 +414,7 @@ void main() {
       await pumpApp(t, _resident());
       await t.tap(bubbleIcon);
       await t.pumpAndSettle();
-      await t.tap(find.byIcon(Icons.close)); // the chat's own close button
+      await t.tap(find.byIcon(Icons.close));
       await t.pumpAndSettle();
       expect(find.byType(ChatPanel), findsNothing);
       expect(bubbleIcon, findsOneWidget);

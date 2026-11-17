@@ -47,7 +47,6 @@ class _VouchersScreenState extends State<VouchersScreen> {
     );
   }
 
-  // Days until the voucher expires (negative when it already has)
   int? _daysLeft(String? iso) {
     final d = DateTime.tryParse(iso ?? '')?.toLocal();
     if (d == null) return null;
@@ -62,7 +61,6 @@ class _VouchersScreenState extends State<VouchersScreen> {
     final left = _daysLeft(v['expiresAt'] as String?);
     final soon = active && left != null && left <= 7;
 
-    // second line: "Expires in 3 days" / "Expires 20 Dec" / "Used on 2 Nov"
     String when;
     Color whenColor = c.muted;
     if (status == 'used') {
@@ -109,7 +107,6 @@ class _VouchersScreenState extends State<VouchersScreen> {
                 ],
               ),
               const SizedBox(height: 14),
-              // dashed tear-off line, then the code and the copy button
               LayoutBuilder(builder: (context, box) {
                 final n = (box.maxWidth / 9).floor();
                 return Row(

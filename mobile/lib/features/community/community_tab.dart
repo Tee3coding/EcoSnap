@@ -27,7 +27,7 @@ class _CommunityTabState extends State<CommunityTab> {
   bool _loading = true;
   bool _loadingMore = false;
   String? _error;
-  int _seq = 0; // the newest load wins: an older, slower answer is dropped
+  int _seq = 0;
 
   ApiClient get _api => context.read<AuthProvider>().api;
 
@@ -44,7 +44,6 @@ class _CommunityTabState extends State<CommunityTab> {
     super.dispose();
   }
 
-  // someone was blocked or unblocked: their posts must disappear or come back
   void _onRefresh() {
     if (mounted) _loadFirst(spinner: false);
   }
@@ -86,7 +85,7 @@ class _CommunityTabState extends State<CommunityTab> {
   }
 
   Future<void> _loadMore() async {
-    final seq = _seq; // dropped if the list was reloaded meanwhile
+    final seq = _seq;
     setState(() {
       _loadingMore = true;
     });

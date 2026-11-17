@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:ecosnap/core/theme/app_theme.dart';
 
-// Six boxes that show the typed digits; one invisible field underneath does the typing.
-// onComplete runs as soon as the sixth digit is typed.
 class CodeBoxes extends StatelessWidget {
   final TextEditingController controller;
   final FocusNode focusNode;

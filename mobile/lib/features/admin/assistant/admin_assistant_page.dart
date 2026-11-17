@@ -9,8 +9,6 @@ import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/shared/utils/format.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 
-// Admin: the recycling assistant. FAQ answers it uses (also shown when Gemini is busy), and the thumbs and
-// comments residents left in the last 24 hours (feedback is deleted after one day).
 class AdminAssistantPage extends StatefulWidget {
   const AdminAssistantPage({super.key});
 

@@ -5,7 +5,6 @@ import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/features/admin/widgets/admin_widgets.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 
-// Send a message to every resident (shown in their notifications and as a push)
 class AnnouncementCard extends StatefulWidget {
   const AnnouncementCard({super.key});
 

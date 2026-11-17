@@ -11,16 +11,13 @@ import 'package:ecosnap/features/community/post_detail_screen.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 import 'package:ecosnap/shared/widgets/user_avatar.dart';
 
-// An Instagram-style profile: ringed picture with the counts beside it, name and bio, one main button,
-// and the posts as a three-column grid. Used for the Profile tab (own: true) and other residents' profiles.
-// On the own profile a second tab holds the shortcuts ([menu]).
 class ProfileView extends StatefulWidget {
   final int userId;
   final bool own;
   final int reloadToken;
-  final Widget? menu; // own profile only: shown under the second tab icon
-  final Widget? headerExtra; // own profile only: shown under the buttons (for example the points)
-  final ValueChanged<String>? onName; // tells the screen the person's name once loaded
+  final Widget? menu;
+  final Widget? headerExtra;
+  final ValueChanged<String>? onName;
 
   const ProfileView({
     super.key,
@@ -51,7 +48,7 @@ class _ProfileViewState extends State<ProfileView> {
   bool _loading = true;
   bool _loadingMore = false;
   String? _error;
-  int _tab = 0; // 0 = posts grid, 1 = menu (own profile)
+  int _tab = 0;
 
   ApiClient get _api => context.read<AuthProvider>().api;
 
@@ -67,7 +64,7 @@ class _ProfileViewState extends State<ProfileView> {
     if (old.reloadToken != widget.reloadToken || old.userId != widget.userId) _load(spinner: false);
   }
 
-  int _seq = 0; // the newest load wins (also when the person shown changes)
+  int _seq = 0;
 
   Future<void> _load({bool spinner = true}) async {
     final seq = ++_seq;
@@ -133,7 +130,7 @@ class _ProfileViewState extends State<ProfileView> {
   Future<void> _edit() async {
     final auth = context.read<AuthProvider>();
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const EditProfileScreen()));
-    await auth.refreshUser(); // keeps the name on the Home tab up to date
+    await auth.refreshUser();
     if (mounted) _load(spinner: false);
   }
 
@@ -169,7 +166,6 @@ class _ProfileViewState extends State<ProfileView> {
     }
   }
 
-  // Long press on one of your own posts: edit or delete
   Future<void> _postMenu(Map<String, dynamic> post) async {
     final c = context.colors;
     final choice = await showModalBottomSheet<String>(
@@ -284,7 +280,6 @@ class _ProfileViewState extends State<ProfileView> {
     );
   }
 
-  // The two icons under the header; the selected one has a green line under it
   Widget _tabs() {
     final c = context.colors;
     Widget one(int i, IconData icon) => Expanded(

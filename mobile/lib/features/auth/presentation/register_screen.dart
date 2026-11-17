@@ -40,7 +40,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final navigator = Navigator.of(context);
     try {
       await context.read<AuthProvider>().register(_name.text.trim(), _email.text.trim(), _password.text);
-      // The next page asks for the code that was emailed; a right code logs the person in
       await navigator.push(MaterialPageRoute(builder: (_) => VerifyEmailScreen(email: _email.text.trim())));
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);

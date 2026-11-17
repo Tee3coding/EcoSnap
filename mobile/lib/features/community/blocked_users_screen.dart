@@ -6,7 +6,6 @@ import 'package:ecosnap/features/community/community_refresh.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 import 'package:ecosnap/shared/widgets/user_avatar.dart';
 
-// The people you blocked, with a way to unblock them
 class BlockedUsersScreen extends StatefulWidget {
   const BlockedUsersScreen({super.key});
 
@@ -49,7 +48,6 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
     }
   }
 
-  // The row disappears at once; it comes back only if the server says no
   Future<void> _unblock(Map<String, dynamic> u) async {
     final messenger = ScaffoldMessenger.of(context);
     final index = _items.indexOf(u);
@@ -57,7 +55,7 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
     messenger.showSnackBar(SnackBar(content: Text('${u['name']} is unblocked.')));
     try {
       await _api.post('/community/users/${u['id']}/unblock', {});
-      communityRefresh.value++; // their posts come back in the feed
+      communityRefresh.value++;
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _items.insert(index.clamp(0, _items.length), u));

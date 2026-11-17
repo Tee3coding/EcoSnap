@@ -13,7 +13,7 @@ import * as social from '../services/social.service.js';
 import * as leaderboard from '../services/leaderboard.service.js';
 
 const router = Router();
-router.use(requireAuth, requireRole('user')); // the community is for residents
+router.use(requireAuth, requireRole('user'));
 
 const idParam = (req) => {
   const id = Number(req.params.id);
@@ -21,11 +21,9 @@ const idParam = (req) => {
   return id;
 };
 
-// ---------- Posts ----------
 router.get('/posts', asyncHandler(async (req, res) =>
   res.json(await community.listFeed(req.user.id, req.query))));
 
-// Multipart with an optional "photo" file and a "content" text field, or plain JSON { content }
 router.post('/posts', communityLimiter, uploadPhoto, asyncHandler(async (req, res) =>
   res.status(201).json({ post: await community.createPost(req.user.id, req.file, req.body?.content) })));
 
@@ -35,7 +33,6 @@ router.get('/trending', asyncHandler(async (req, res) =>
 router.get('/posts/:id', asyncHandler(async (req, res) =>
   res.json({ post: await community.getPost(req.user.id, idParam(req)) })));
 
-// Multipart (text "content", optional "photo" file, optional "removeImage"=true) or plain JSON
 router.patch('/posts/:id', communityLimiter, uploadPhoto, asyncHandler(async (req, res) => {
   const body = req.body ?? {};
   if (body.content !== undefined && typeof body.content !== 'string') throw new AppError('Invalid content', 400);
@@ -48,7 +45,6 @@ router.patch('/posts/:id', communityLimiter, uploadPhoto, asyncHandler(async (re
 router.delete('/posts/:id', communityLimiter, asyncHandler(async (req, res) =>
   res.json(await community.deletePost(req.user.id, idParam(req)))));
 
-// ---------- Comments and replies ----------
 const commentSchema = z.object({
   content: z.string().trim().min(1, 'Write a comment first').max(1000),
   parentId: z.coerce.number().int().positive().nullish(),
@@ -68,7 +64,6 @@ router.patch('/comments/:id', communityLimiter,
 router.delete('/comments/:id', communityLimiter, asyncHandler(async (req, res) =>
   res.json(await community.deleteComment(req.user.id, idParam(req)))));
 
-// ---------- Likes ----------
 router.post('/posts/:id/like', communityLimiter, asyncHandler(async (req, res) =>
   res.json(await social.setPostLike(req.user.id, idParam(req), true))));
 
@@ -81,7 +76,6 @@ router.post('/comments/:id/like', communityLimiter, asyncHandler(async (req, res
 router.post('/comments/:id/unlike', communityLimiter, asyncHandler(async (req, res) =>
   res.json(await social.setCommentLike(req.user.id, idParam(req), false))));
 
-// ---------- Reports ----------
 const reportSchema = z.object({
   targetType: z.enum(['post', 'comment', 'user']),
   targetId: z.coerce.number().int().positive(),
@@ -91,7 +85,6 @@ const reportSchema = z.object({
 router.post('/reports', communityLimiter, validate(reportSchema), asyncHandler(async (req, res) =>
   res.status(201).json(await social.createReport(req.user.id, req.body))));
 
-// ---------- Blocking ----------
 router.get('/blocked', asyncHandler(async (req, res) =>
   res.json({ items: await social.listBlocked(req.user.id) })));
 
@@ -101,11 +94,9 @@ router.post('/users/:id/block', communityLimiter, asyncHandler(async (req, res) 
 router.post('/users/:id/unblock', communityLimiter, asyncHandler(async (req, res) =>
   res.json(await social.unblock(req.user.id, idParam(req)))));
 
-// ---------- Leaderboard ----------
 router.get('/leaderboard', asyncHandler(async (req, res) =>
   res.json(await leaderboard.getLeaderboard(req.user.id, req.query))));
 
-// ---------- People ----------
 router.get('/users', asyncHandler(async (req, res) =>
   res.json(await profiles.searchUsers(req.user.id, req.query.search))));
 

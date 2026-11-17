@@ -5,7 +5,6 @@ import 'package:flutter/foundation.dart';
 import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/firebase_options.dart';
 
-// Push notifications are only set up for the Android app, never for the website
 class PushService {
   PushService._();
   static final PushService instance = PushService._();
@@ -15,10 +14,9 @@ class PushService {
   final _foreground = StreamController<RemoteMessage>.broadcast();
   Stream<RemoteMessage> get foreground => _foreground.stream;
 
-  // Taps on a push while the app was in the background or closed
   final _opened = StreamController<RemoteMessage>.broadcast();
   Stream<RemoteMessage> get opened => _opened.stream;
-  RemoteMessage? pendingOpen; // a tap that started the app, until the home screen is ready
+  RemoteMessage? pendingOpen;
 
   String? _token;
   StreamSubscription<String>? _refreshSub;
@@ -32,7 +30,7 @@ class PushService {
         await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
       }
       final messaging = FirebaseMessaging.instance;
-      await messaging.requestPermission(); // Android 13+ asks the user
+      await messaging.requestPermission();
 
       final token = await messaging.getToken();
       if (token != null) {
@@ -51,7 +49,7 @@ class PushService {
 
       await _openedSub?.cancel();
       _openedSub = FirebaseMessaging.onMessageOpenedApp.listen(_opened.add);
-      pendingOpen ??= await messaging.getInitialMessage(); // the app was closed and a push started it
+      pendingOpen ??= await messaging.getInitialMessage();
     } catch (e) {
       debugPrint('Push notifications are not available: $e');
     }
@@ -65,7 +63,6 @@ class PushService {
     }
   }
 
-  // Called on logout, before the login token is cleared
   Future<void> stop(ApiClient api) async {
     await _refreshSub?.cancel();
     await _messageSub?.cancel();
@@ -82,7 +79,6 @@ class PushService {
           .post('/me/device-token/remove', {'token': token})
           .timeout(const Duration(seconds: 3));
     } catch (_) {
-      // Offline or already signed out: the server also removes dead tokens itself
     }
   }
 }

@@ -7,7 +7,6 @@ import 'package:ecosnap/shared/utils/format.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 import 'package:ecosnap/shared/widgets/user_avatar.dart';
 
-// Top recyclers by points earned from approved photos: a podium for the top three, then a list
 class LeaderboardScreen extends StatefulWidget {
   const LeaderboardScreen({super.key});
 

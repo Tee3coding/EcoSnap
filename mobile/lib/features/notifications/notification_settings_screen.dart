@@ -4,8 +4,6 @@ import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 
-// Choose which optional notifications to receive. Points, rejections, redemptions and
-// warnings from an administrator are always sent.
 class NotificationSettingsScreen extends StatefulWidget {
   const NotificationSettingsScreen({super.key});
 

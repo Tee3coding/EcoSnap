@@ -1,6 +1,5 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
-// The last things a resident searched for, newest first. When the list is full the oldest one is dropped.
 class RecentSearches {
   static const maxItems = 8;
   final String key;
@@ -15,7 +14,6 @@ class RecentSearches {
     }
   }
 
-  // Puts [term] first (no duplicates) and cuts the list to [maxItems]
   Future<List<String>> add(String term) async {
     final t = term.trim();
     if (t.isEmpty) return load();

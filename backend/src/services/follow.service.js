@@ -24,7 +24,6 @@ export async function follow(viewerId, targetId) {
 
   const [r] = await pool.query('INSERT IGNORE INTO follows (follower_id, following_id) VALUES (?, ?)', [viewerId, targetId]);
 
-  // Only a brand-new follow notifies (a double tap does not)
   if (r.affectedRows === 1) {
     const [[me]] = await pool.query('SELECT name FROM users WHERE user_id = ?', [viewerId]);
     const [back] = await pool.query(
@@ -51,7 +50,6 @@ async function list(viewerId, userId, direction, { page = 1, limit = 30 }) {
   await assertResident(userId);
   const p = Math.max(1, Number.parseInt(page, 10) || 1);
   const l = Math.min(100, Math.max(1, Number.parseInt(limit, 10) || 30));
-  // followers: people who follow userId; following: people userId follows
   const person = direction === 'followers' ? 'f.follower_id' : 'f.following_id';
   const owner = direction === 'followers' ? 'f.following_id' : 'f.follower_id';
 

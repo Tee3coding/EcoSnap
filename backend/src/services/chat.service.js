@@ -11,23 +11,15 @@ import {
 import { getSettings } from './settings.service.js';
 import { listPublic } from './dropoff.service.js';
 
-// The recycling assistant. Two ways to answer:
-//  - the quick options are answered from the app's own data (accurate, instant, no Gemini needed)
-//  - a typed question goes to Gemini, which is told the real rules and kept to recycling and the app
-// If Gemini cannot answer, the closest FAQ entry or quick option is used instead.
-
 let client = null;
 const gemini = () => (client ??= new GoogleGenAI({ apiKey: env.gemini.apiKey }));
 
 export const chatConfig = { timeoutMs: 15_000, retryDelayMs: 1000 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-// The chat together may start this many Gemini calls a minute (photo checks have their own queue),
-// and each resident may ask this many typed questions a minute.
 export const chatLimiter = createMinuteLimiter(8);
 export const userLimiter = createUserLimiter(5);
 
-// ---------------------------------------------------------------- the facts both ways of answering use
 async function categories() {
   const [rows] = await pool.query(
     `SELECT category_name, points_per_unit FROM waste_categories WHERE is_active = 1 AND points_per_unit > 0 ORDER BY category_id`);
@@ -41,8 +33,6 @@ async function activeFaqs() {
   return rows.map((r) => ({ id: r.faq_id, question: r.question, answer: r.answer, keywords: parseKeywords(r.keywords) }));
 }
 
-// What the resident has, for a question about themselves ("how many points do I have?"). Only their own
-// non-sensitive data, and only the parts the question is about. No email, name or address.
 async function personalText(userId, intents) {
   const out = [];
   if (intents.has('points')) {
@@ -84,7 +74,6 @@ async function factsText(message, userId) {
     'Drop-off locations are in Home, Drop-off. They show opening hours and what each place accepts.',
   ];
 
-  // answers written by the EcoSnap team that fit this question
   let faqText = '';
   for (const f of matchFaqs(message, await activeFaqs(), 5)) {
     const line = `- ${f.question}: ${f.answer}`;
@@ -98,7 +87,6 @@ async function factsText(message, userId) {
   return parts.join('\n');
 }
 
-// ---------------------------------------------------------------- quick options
 const OPTION_ANSWERS = {
   async points() {
     const settings = await getSettings();
@@ -190,13 +178,10 @@ export async function answerOption(userId, optionId, where = {}) {
   return { reply: await make(userId, where), ...OPTION_EXTRAS[optionId], kind: 'option' };
 }
 
-// ---------------------------------------------------------------- when Gemini cannot answer
-// The closest FAQ entry, then the closest quick option; null when nothing fits
 const PERSONAL_ACTIONS = { points: 'rewards', bookings: 'history', vouchers: 'vouchers', photos: 'history' };
 
 async function fallbackAnswer(userId, text, notice) {
   try {
-    // a question about the resident's own points, bookings, vouchers or photos is answered from their data
     const intents = personalIntents(text);
     if (intents.size) {
       const mine = await personalText(userId, intents);
@@ -213,8 +198,6 @@ async function fallbackAnswer(userId, text, notice) {
   return null;
 }
 
-// ---------------------------------------------------------------- typed questions
-// A call to Gemini that gives up after 15 seconds
 async function callGemini(facts, contents) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), chatConfig.timeoutMs);
@@ -249,8 +232,6 @@ async function callGemini(facts, contents) {
 
 const retryable = (err) => err.timeout === true || [429, 500, 503].includes(err.status ?? err.code);
 
-// Asks Gemini and checks the answer (used by the chat and by the guard test script).
-// A busy or slow Gemini is tried once more.
 export async function generateStructured({ facts, history, message }) {
   const contents = [...cleanHistory(history), { role: 'user', parts: [{ text: message }] }];
   let res;
@@ -269,7 +250,6 @@ export async function generateStructured({ facts, history, message }) {
   return out;
 }
 
-// Counts the question for today, and refuses it once the daily allowance is used
 async function takeDaily(userId, cap) {
   const [[row]] = await pool.query('SELECT messages FROM chat_usage WHERE user_id = ? AND day = CURDATE()', [userId]);
   if (Number(row?.messages ?? 0) >= cap) {
@@ -315,22 +295,19 @@ export async function askAssistant(userId, { message, history } = {}) {
     return { ...out, remaining: Math.max(0, settings.dailyChatCap - used) };
   } catch (err) {
     console.error('Assistant failed:', String(err.message).slice(0, 200));
-    await refundDaily(userId); // a failed answer does not use up a question
+    await refundDaily(userId);
     const fb = await fallbackAnswer(userId, text, BUSY);
     if (fb) return { ...fb, remaining: Math.max(0, settings.dailyChatCap - used + 1) };
     throw new AppError('The assistant is not available right now. You can still use the quick options.', 503);
   }
 }
 
-// ---------------------------------------------------------------- thumbs
-// Only the rating and a comment the resident chose to write. Typed questions are never stored.
 export async function saveFeedback(userId, { rating, comment }) {
   const text = rating === 'down' ? String(comment ?? '').replace(/\s+/g, ' ').trim().slice(0, 300) : '';
   await pool.query('INSERT INTO chat_feedback (user_id, rating, comment) VALUES (?, ?, ?)', [userId, rating, text || null]);
   return { ok: true };
 }
 
-// Feedback is kept for one day only
 export async function purgeOldFeedback() {
   const [res] = await pool.query('DELETE FROM chat_feedback WHERE created_at < DATE_SUB(NOW(), INTERVAL 1 DAY)');
   return res.affectedRows ?? 0;

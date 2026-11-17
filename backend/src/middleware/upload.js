@@ -3,7 +3,7 @@ import { MAX_UPLOAD_BYTES } from '../config/constants.js';
 import { AppError } from '../utils/error.js';
 
 const upload = multer({
-  storage: multer.memoryStorage(), // nothing is written to disk
+  storage: multer.memoryStorage(),
   limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 },
   fileFilter: (req, file, cb) => {
     if (['image/jpeg', 'image/png', 'image/webp'].includes(file.mimetype)) cb(null, true);
@@ -11,7 +11,6 @@ const upload = multer({
   },
 });
 
-// Wraps multer so its errors become clean JSON responses. Form field name: "photo".
 export const uploadPhoto = (req, res, next) =>
   upload.single('photo')(req, res, (err) => {
     if (!err) return next();

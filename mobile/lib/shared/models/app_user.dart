@@ -4,10 +4,10 @@ class AppUser {
   final String email;
   final String role;
   final int pointsBalance;
-  final String? adminRole; // administrators only: super, reviewer or moderator
-  final List<String> permissions; // administrators only: which admin tabs they may open
-  final String? username; // branch managers sign in with this
-  final int? branchId; // branch managers only: the one drop-off location they manage
+  final String? adminRole;
+  final List<String> permissions;
+  final String? username;
+  final int? branchId;
   final String? branchName;
 
   const AppUser({

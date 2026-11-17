@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/features/admin/widgets/admin_widgets.dart';
 
-// A white panel with a bold title (and an optional grey line under it)
 class SectionCard extends StatelessWidget {
   final String title;
   final String? subtitle;
@@ -107,7 +106,6 @@ class BarList extends StatelessWidget {
 
 const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
-// One rounded bar per day: the pale bar is everything submitted, the dark part is what was approved
 class DailyChart extends StatelessWidget {
   final List<Map<String, dynamic>> days;
   const DailyChart({super.key, required this.days});

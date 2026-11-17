@@ -4,7 +4,6 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { createFakeDb } from '../helpers/fakeDb.js';
 
-// The whole Express app runs for real (routes, middleware, validation); only the database is fake.
 const db = createFakeDb();
 jest.unstable_mockModule('../../src/config/db.js', () => ({ pool: db.pool }));
 
@@ -13,7 +12,6 @@ const { default: app } = await import('../../src/app.js');
 const token = (id) => jwt.sign({ sub: String(id) }, 'test-secret', { expiresIn: '1h' });
 const auth = (id) => ({ Authorization: `Bearer ${token(id)}` });
 
-// Users by id: what requireAuth finds in the database
 const USERS = {
   1: { role: 'admin', admin_role: 'super', is_active: 1 },
   2: { role: 'admin', admin_role: 'reviewer', is_active: 1 },
@@ -35,12 +33,12 @@ beforeEach(async () => {
         : p[0] === 'boss@example.com'
           ? [{ user_id: 1, name: 'Boss', email: 'boss@example.com', role: 'admin', admin_role: 'super', is_active: 1, password_hash: passwordHash }]
           : []],
-    [/COALESCE\(SUM\(status = 'scheduled'/, [{ today: 0, upcoming: 0, completed: 0, missed: 0 }]], // booking counts
-    [/SUM\(messages\)/, [{ n: 0 }]], // assistant numbers
+    [/COALESCE\(SUM\(status = 'scheduled'/, [{ today: 0, upcoming: 0, completed: 0, missed: 0 }]],
+    [/SUM\(messages\)/, [{ n: 0 }]],
     [/SUM\(rating = 'up'\)/, [{ up: 0, down: 0 }]],
     [/FROM chat_faq WHERE faq_id/, [{ faq_id: 1, question: 'How do I use my voucher?', answer: 'Show the code.', keywords: 'voucher', is_active: 1, updated_at: '2026-11-17' }]],
     [/SELECT 1/, [{ 1: 1 }]],
-    [/COUNT\(\*\) AS n/, [{ n: 0 }]], // list endpoints count their rows; there are none
+    [/COUNT\(\*\) AS n/, [{ n: 0 }]],
   ]);
 });
 
@@ -149,7 +147,6 @@ describe('branch managers', () => {
 
   test('can open the bookings and their own branch', async () => {
     expect((await get('/api/admin/schedules')).status).toBe(200);
-    // the fake database has no branch row, so these are not 403 (they are let through) rather than 200
     expect((await get('/api/admin/my-branch')).status).not.toBe(403);
     expect((await get('/api/auth/me')).status).not.toBe(403);
   });

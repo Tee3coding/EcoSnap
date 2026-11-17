@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:ecosnap/core/network/api_client.dart';
 
-// Asks for new text, saves it with PATCH [path] and returns the updated item from the response
-// (under [resultKey]), or null if cancelled, unchanged or failed (the error is shown to the user).
 Future<Map<String, dynamic>?> editText(
   BuildContext context,
   ApiClient api, {

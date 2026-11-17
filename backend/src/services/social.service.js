@@ -2,13 +2,10 @@ import { pool } from '../config/db.js';
 import { AppError } from '../utils/error.js';
 import { publicUrl } from './storage.service.js';
 
-// SQL that hides content written by people the viewer blocked, or who blocked the viewer.
-// `column` is the author column, e.g. "p.user_id". Needs the viewer id twice as parameters.
 export const notBlockedSql = (column) =>
   `${column} NOT IN (SELECT blocked_id FROM user_blocks WHERE blocker_id = ?)
    AND ${column} NOT IN (SELECT blocker_id FROM user_blocks WHERE blocked_id = ?)`;
 
-// ids the viewer should not see content from (either direction)
 export async function blockedIds(viewerId) {
   const [rows] = await pool.query(
     `SELECT blocked_id AS id FROM user_blocks WHERE blocker_id = ?
@@ -23,8 +20,6 @@ export async function isBlockedBetween(a, b) {
   return rows.length > 0;
 }
 
-// ---------------------------------------------------------------- likes
-// Which of these posts / comments the viewer has liked
 export async function likedSet(table, idColumn, viewerId, ids) {
   if (!ids.length) return new Set();
   const [rows] = await pool.query(
@@ -51,7 +46,6 @@ export const setCommentLike = (userId, id, liked) => setLike({
   userId, id, liked, visibleSql: "status = 'visible'",
 });
 
-// ---------------------------------------------------------------- blocks
 export async function block(userId, targetId) {
   if (userId === targetId) throw new AppError('You cannot block yourself', 400);
   const [rows] = await pool.query("SELECT role FROM users WHERE user_id = ?", [targetId]);
@@ -59,7 +53,6 @@ export async function block(userId, targetId) {
   if (rows[0].role !== 'user') throw new AppError('You cannot block an administrator', 400);
 
   await pool.query('INSERT IGNORE INTO user_blocks (blocker_id, blocked_id) VALUES (?, ?)', [userId, targetId]);
-  // Blocking ends any follow between the two
   await pool.query(
     `DELETE FROM follows WHERE (follower_id = ? AND following_id = ?) OR (follower_id = ? AND following_id = ?)`,
     [userId, targetId, targetId, userId]);
@@ -78,7 +71,6 @@ export async function listBlocked(userId) {
   return rows.map((r) => ({ id: r.user_id, name: r.name, avatarUrl: publicUrl(r.avatar_path, 96) }));
 }
 
-// ---------------------------------------------------------------- reports
 export async function createReport(reporterId, { targetType, targetId, reason }) {
   let ownerId;
   if (targetType === 'post') {

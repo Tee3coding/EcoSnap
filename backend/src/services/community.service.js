@@ -16,7 +16,6 @@ const snippet = (text, n = 80) => {
 
 const logFailure = (what) => (err) => console.error(`${what}:`, err.message);
 
-// ---------------------------------------------------------------- posts
 const POST_SQL = `
   SELECT p.post_id, p.user_id, p.content, p.image_path, p.status, p.created_at, p.edited_at, u.name, u.avatar_path,
          (SELECT COUNT(*) FROM comments c
@@ -34,12 +33,11 @@ const postDto = (r, viewerId) => ({
   editedAt: r.edited_at ?? null,
   commentCount: Number(r.comment_count ?? 0),
   likeCount: Number(r.like_count ?? 0),
-  likedByMe: false, // filled in by withLikes
+  likedByMe: false,
   isOwn: r.user_id === viewerId,
   author: { id: r.user_id, name: r.name, avatarUrl: publicUrl(r.avatar_path, 96) },
 });
 
-// Marks which of these posts the viewer has liked
 async function withLikes(viewerId, posts) {
   const liked = await likedSet('post_likes', 'post_id', viewerId, posts.map((p) => p.id));
   for (const p of posts) p.likedByMe = liked.has(p.id);
@@ -63,19 +61,18 @@ async function page(viewerId, { where, params, before, limit }) {
   return { items, hasMore: rows.length > l, nextBefore: items.length ? items[items.length - 1].id : null };
 }
 
-// search: words or a #hashtag to look for in the post text
 export function listFeed(viewerId, { filter = 'all', before, limit, search }) {
   if (!['all', 'following'].includes(filter)) throw new AppError('filter must be all or following', 400);
   const where = [];
   const params = [];
   if (filter === 'following') {
-    where.push('p.user_id IN (SELECT following_id FROM follows WHERE follower_id = ?)'); // only people you follow, not your own posts
+    where.push('p.user_id IN (SELECT following_id FROM follows WHERE follower_id = ?)');
     params.push(viewerId);
   }
   const term = String(search ?? '').trim().slice(0, 60);
   if (term) {
     where.push('p.content LIKE ?');
-    params.push(`%${term.replace(/[\\%_]/g, '\\$&')}%`); // escape LIKE wildcards in what the user typed
+    params.push(`%${term.replace(/[\\%_]/g, '\\$&')}%`);
   }
   return page(viewerId, { where, params, before, limit });
 }
@@ -106,7 +103,7 @@ export async function createPost(userId, file, rawContent) {
     throw new AppError(`You can post up to ${settings.dailyPostCap} times a day`, 429);
   }
 
-  const jpeg = file ? await toJpeg(file.buffer) : null; // validate the image before saving anything
+  const jpeg = file ? await toJpeg(file.buffer) : null;
 
   const [ins] = await pool.query('INSERT INTO posts (user_id, content) VALUES (?, ?)', [userId, content || null]);
   const postId = ins.insertId;
@@ -123,7 +120,6 @@ export async function createPost(userId, file, rawContent) {
     }
   }
 
-  // Tell the people who follow the author (at most 500 per post)
   const [followers] = await pool.query('SELECT follower_id FROM follows WHERE following_id = ? LIMIT 500', [userId]);
   if (followers.length) {
     const [[me]] = await pool.query('SELECT name FROM users WHERE user_id = ?', [userId]);
@@ -138,9 +134,6 @@ export async function createPost(userId, file, rawContent) {
   return getPost(userId, postId);
 }
 
-// Only the author can edit, and only while the post is visible. The text can change; the photo stays.
-// The text can change, and the photo can be replaced (`file`) or removed (`removeImage`).
-// A replaced or removed photo is also deleted from ImageKit.
 export async function editPost(userId, postId, { content: rawContent, file, removeImage } = {}) {
   const [rows] = await pool.query(
     'SELECT user_id, content, image_path, image_file_id, status FROM posts WHERE post_id = ?', [postId]);
@@ -154,7 +147,7 @@ export async function editPost(userId, postId, { content: rawContent, file, remo
   const hasImageAfter = file ? true : removeImage ? false : Boolean(post.image_path);
   if (!content && !hasImageAfter) throw new AppError('A post needs some text or a photo', 400);
 
-  const jpeg = file ? await toJpeg(file.buffer) : null; // validate before changing anything
+  const jpeg = file ? await toJpeg(file.buffer) : null;
   const textChanged = content !== (post.content ?? '');
   const imageChanged = Boolean(file) || (removeImage && Boolean(post.image_path));
   if (!textChanged && !imageChanged) return getPost(userId, postId);
@@ -184,7 +177,6 @@ export async function editPost(userId, postId, { content: rawContent, file, remo
     throw err;
   }
 
-  // The old file is no longer used, so remove it from ImageKit
   if (imageChanged && post.image_file_id) {
     deleteImage(post.image_file_id).catch(logFailure('Could not delete the old post image'));
   }
@@ -195,14 +187,13 @@ export async function deletePost(userId, postId) {
   const [rows] = await pool.query('SELECT user_id, image_file_id FROM posts WHERE post_id = ?', [postId]);
   if (!rows.length) throw new AppError('Post not found', 404);
   if (rows[0].user_id !== userId) throw new AppError('You can only delete your own posts', 403);
-  await pool.query('DELETE FROM posts WHERE post_id = ?', [postId]); // comments are removed with it
+  await pool.query('DELETE FROM posts WHERE post_id = ?', [postId]);
   if (rows[0].image_file_id) {
     deleteImage(rows[0].image_file_id).catch(logFailure('Could not delete the post image'));
   }
   return { id: postId };
 }
 
-// ------------------------------------------------------------- comments
 const commentDto = (r, viewerId, postOwnerId) => ({
   id: r.comment_id,
   content: r.content,
@@ -234,14 +225,12 @@ export async function listComments(viewerId, postId) {
   let [replies] = await pool.query(
     `${COMMENT_SQL} WHERE c.post_id = ? AND c.parent_id IS NOT NULL AND c.status = 'visible' ORDER BY c.comment_id ASC`, [postId]);
 
-  // Comments by people the viewer blocked (or who blocked the viewer) are left out
   const blocked = await blockedIds(viewerId);
   const likes = await likedSet('comment_likes', 'comment_id', viewerId, [...top, ...replies].map((r) => r.comment_id));
   const mark = (r) => ({ ...commentDto(r, viewerId, ownerId), likedByMe: likes.has(r.comment_id) });
   top = top.filter((r) => !blocked.has(r.user_id));
   replies = replies.filter((r) => !blocked.has(r.user_id));
 
-  // Replies under a hidden comment are hidden with it, so they are neither shown nor counted
   const visibleTop = new Set(top.map((r) => r.comment_id));
   const byParent = new Map();
   let shownReplies = 0;
@@ -265,7 +254,6 @@ export async function addComment(userId, postId, { content, parentId }) {
     throw new AppError('You cannot comment on this post', 403);
   }
 
-  // A reply always belongs to the top-level comment of its thread
   let threadId = null;
   let replyToUserId = null;
   if (parentId) {
@@ -281,7 +269,6 @@ export async function addComment(userId, postId, { content, parentId }) {
     [postId, userId, threadId, replyToUserId, content]
   );
 
-  // Notify the person replied to, and the post owner (each at most once, never the author)
   const [[me]] = await pool.query('SELECT name FROM users WHERE user_id = ?', [userId]);
   const notified = new Set([userId]);
   const related = { type: 'post', id: postId };
@@ -310,7 +297,6 @@ export async function addComment(userId, postId, { content, parentId }) {
   return commentDto(rows[0], userId, ownerId);
 }
 
-// Only the author can edit a comment, and only while it is visible
 export async function editComment(userId, commentId, content) {
   const [rows] = await pool.query(
     `SELECT c.user_id, c.content, c.status, p.user_id AS owner_id, p.status AS post_status
@@ -327,7 +313,6 @@ export async function editComment(userId, commentId, content) {
   return commentDto(out[0], userId, rows[0].owner_id);
 }
 
-// The author of a comment, or the owner of the post, can delete it (replies go with it)
 export async function deleteComment(userId, commentId) {
   const [rows] = await pool.query(
     `SELECT c.user_id, p.user_id AS owner_id
@@ -340,7 +325,6 @@ export async function deleteComment(userId, commentId) {
   return { id: commentId };
 }
 
-// ----------------------------------------------------------- moderation
 export async function adminListPosts({ status = 'all', page: pageParam = 1, limit = 20 }) {
   if (!['all', 'visible', 'hidden'].includes(status)) throw new AppError('Invalid status filter', 400);
   const p = Math.max(1, Number.parseInt(pageParam, 10) || 1);
@@ -396,8 +380,6 @@ export async function adminSetPostHidden(adminId, postId, hidden, reason) {
   return { id: postId, status };
 }
 
-// ------------------------------------------------- comment moderation (admin)
-// Every comment on a post, hidden ones included, oldest first
 export async function adminListComments(postId) {
   const [posts] = await pool.query(
     `SELECT p.post_id, p.content, p.status, u.user_id, u.name, u.email
@@ -460,7 +442,6 @@ export async function adminSetCommentHidden(adminId, commentId, hidden, reason) 
   return { id: commentId, status };
 }
 
-// Deletes a comment for good (its replies go with it) and tells the author why
 export async function adminDeleteComment(adminId, commentId, reason) {
   const [rows] = await pool.query('SELECT user_id, content FROM comments WHERE comment_id = ?', [commentId]);
   if (!rows.length) throw new AppError('Comment not found', 404);
@@ -476,8 +457,6 @@ export async function adminDeleteComment(adminId, commentId, reason) {
   return { id: commentId };
 }
 
-// ---------------------------------------------------------------- trending hashtags
-// The most used #hashtags in visible posts from the last 30 days (counted from the post text)
 export async function trendingHashtags(limit = 8) {
   const [rows] = await pool.query(
     `SELECT content FROM posts
@@ -486,7 +465,6 @@ export async function trendingHashtags(limit = 8) {
      ORDER BY post_id DESC LIMIT 500`);
   const counts = new Map();
   for (const r of rows) {
-    // one count per post, even if the tag is repeated
     for (const tag of new Set(String(r.content).toLowerCase().match(/#[\p{L}\p{N}_]+/gu) ?? [])) {
       counts.set(tag, (counts.get(tag) ?? 0) + 1);
     }

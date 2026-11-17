@@ -8,7 +8,6 @@ import 'package:ecosnap/shared/utils/format.dart';
 import 'package:ecosnap/shared/widgets/app_dropdown.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 
-// Recycling tips: shown in the residents' recycling guide and sometimes in the daily reminder
 class TipsCard extends StatefulWidget {
   const TipsCard({super.key});
 

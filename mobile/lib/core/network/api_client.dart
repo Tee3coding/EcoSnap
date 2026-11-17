@@ -20,7 +20,6 @@ class ApiClient {
 
   Map<String, String> get _headers => {
         'Content-Type': 'application/json',
-        // the server refuses administrator logins that come from the phone app
         'X-Client': kIsWeb ? 'web' : 'mobile',
         if (token != null) 'Authorization': 'Bearer $token',
       };
@@ -39,7 +38,6 @@ class ApiClient {
   Future<Map<String, dynamic>> delete(String path) =>
       _send(() => http.delete(_uri(path), headers: _headers));
 
-  // Sends one file as multipart/form-data (waste photos, post photos, profile pictures)
   Future<Map<String, dynamic>> uploadFile(
     String path, {
     required String field,
@@ -60,7 +58,6 @@ class ApiClient {
     }, timeout: const Duration(seconds: 90));
   }
 
-  // Downloads raw bytes (used for private photos)
   Future<Uint8List> getBytes(String path) async {
     try {
       final res = await http

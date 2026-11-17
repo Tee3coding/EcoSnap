@@ -21,7 +21,7 @@ class _SubmitScreenState extends State<SubmitScreen> {
   @override
   void initState() {
     super.initState();
-    ChatSettings.suppress(); // the assistant button would sit over the camera screen
+    ChatSettings.suppress();
   }
 
   @override
@@ -39,7 +39,7 @@ class _SubmitScreenState extends State<SubmitScreen> {
   Future<void> _pick(ImageSource source) async {
     try {
       final file = await _picker.pickImage(source: source, maxWidth: 1600, imageQuality: 85);
-      if (file == null) return; // the user cancelled
+      if (file == null) return;
       final bytes = await file.readAsBytes();
       if (!mounted) return;
       setState(() {
@@ -86,7 +86,6 @@ class _SubmitScreenState extends State<SubmitScreen> {
       );
     } on ApiException catch (e) {
       if (e.status == 401) {
-        // Session expired: sign out and return to the login page
         await auth.logout();
         navigator.popUntil((route) => route.isFirst);
         return;

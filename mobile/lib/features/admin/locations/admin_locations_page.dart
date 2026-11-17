@@ -8,7 +8,6 @@ import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/shared/utils/format.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 
-// Admin: the drop-off points residents see. Add, edit, hide or delete them.
 class AdminLocationsPage extends StatefulWidget {
   const AdminLocationsPage({super.key});
 

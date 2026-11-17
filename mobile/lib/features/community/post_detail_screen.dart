@@ -26,7 +26,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   bool _sending = false;
   String? _error;
   String? _sendError;
-  Map<String, dynamic>? _replyTo; // { id, name } of the comment being answered
+  Map<String, dynamic>? _replyTo;
   final _text = TextEditingController();
   final _focus = FocusNode();
 
@@ -399,7 +399,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
                   onAuthorTap: () => _openProfile((author['id'] as num).toInt()),
                   onDelete: isOwn ? _deletePost : null,
                   onEdit: isOwn ? _editPost : null,
-                  onBlocked: () => Navigator.of(context).pop(true), // leave a post by someone you blocked
+                  onBlocked: () => Navigator.of(context).pop(true),
                 ),
                 const SizedBox(height: 8),
                 Text('Comments (${_comments.length})', style: Theme.of(context).textTheme.titleMedium),

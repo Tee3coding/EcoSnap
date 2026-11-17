@@ -2,8 +2,6 @@ import { AppError } from '../utils/error.js';
 
 export const calculatePoints = (pointsPerUnit, quantity) => pointsPerUnit * quantity;
 
-// Must be called with a connection that is inside a transaction.
-// Updates the balance and writes the ledger row, and returns the new balance.
 export async function awardPoints(conn, { userId, submissionId, points, adminId, note }) {
   const [rows] = await conn.query(
     'SELECT points_balance FROM users WHERE user_id = ? FOR UPDATE',
@@ -21,8 +19,6 @@ export async function awardPoints(conn, { userId, submissionId, points, adminId,
   return newBalance;
 }
 
-// Must be called with a connection that is inside a transaction.
-// Checks the balance, subtracts the points, and writes the ledger row.
 export async function spendPoints(conn, { userId, redemptionId, points, note }) {
   const [rows] = await conn.query(
     'SELECT points_balance FROM users WHERE user_id = ? FOR UPDATE',

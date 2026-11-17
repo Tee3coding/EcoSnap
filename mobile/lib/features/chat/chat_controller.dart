@@ -2,17 +2,16 @@ import 'package:flutter/foundation.dart';
 import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/features/locations/dropoff_widgets.dart';
 
-// What kind of answer a message is. Thumbs are only offered under 'ai' answers (typed questions answered by Gemini).
 enum ChatKind { user, ai, option, fallback, refusal, error }
 
 class ChatMessage {
   final bool fromUser;
   final String text;
   final ChatKind kind;
-  final List<String> actions; // screens the answer offers a button for
-  final String? notice; // for example "The assistant is busy, so here is the closest answer:"
-  final Future<void> Function()? retry; // set on an error: sends the same request again
-  String? rating; // 'up' or 'down' once the resident has rated the answer
+  final List<String> actions;
+  final String? notice;
+  final Future<void> Function()? retry;
+  String? rating;
 
   ChatMessage({
     required this.fromUser,
@@ -27,9 +26,7 @@ class ChatMessage {
   bool get canRate => !fromUser && kind == ChatKind.ai;
 }
 
-// The conversation with the recycling assistant. It lives only while the app is open: nothing is saved.
 class ChatController extends ChangeNotifier {
-  // used if the options cannot be loaded, so the panel is never empty
   static const _fallbackOptions = [
     {'id': 'points', 'label': 'How do points work?'},
     {'id': 'recycle', 'label': 'What can I recycle?'},
@@ -42,9 +39,9 @@ class ChatController extends ChangeNotifier {
   final List<ChatMessage> messages = [];
   List<Map<String, dynamic>> options = [for (final o in _fallbackOptions) {...o}];
   bool sending = false;
-  int? remaining; // typed questions left today, known after the first answer
+  int? remaining;
   bool _optionsLoaded = false;
-  int _epoch = 0; // bumped by clear(): answers that arrive after it are dropped
+  int _epoch = 0;
 
   Future<void> loadOptions(ApiClient api) async {
     if (_optionsLoaded) return;
@@ -54,11 +51,9 @@ class ChatController extends ChangeNotifier {
       _optionsLoaded = true;
       notifyListeners();
     } on ApiException {
-      // keep the fallback list
     }
   }
 
-  // The last few turns the server may use as context (errors are not part of the conversation)
   List<Map<String, String>> _historyBefore(int count) => [
         for (final m in messages.take(count).where((m) => !m.error).toList().reversed.take(8).toList().reversed)
           {'role': m.fromUser ? 'user' : 'bot', 'text': m.text},
@@ -74,7 +69,6 @@ class ChatController extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Empties the chat at once (no confirmation). An answer still on its way is thrown away.
   void clear() {
     _epoch++;
     messages.clear();
@@ -100,7 +94,6 @@ class ChatController extends ChangeNotifier {
     );
   }
 
-  // A quick option: answered from the app's own data, so it does not use up a typed question
   Future<void> pick(ApiClient api, Map<String, dynamic> option) async {
     if (sending) return;
     _add(ChatMessage(fromUser: true, text: '${option['label']}', kind: ChatKind.user));
@@ -114,7 +107,7 @@ class ChatController extends ChangeNotifier {
     try {
       final body = <String, dynamic>{'optionId': option['id']};
       if (option['id'] == 'dropoff') {
-        final here = await currentPosition(); // null when location is off or not allowed
+        final here = await currentPosition();
         if (here != null) {
           body['lat'] = here.latitude;
           body['lng'] = here.longitude;
@@ -144,7 +137,6 @@ class ChatController extends ChangeNotifier {
     }
   }
 
-  // A typed question (or a follow-up chip): goes to Gemini
   Future<void> send(ApiClient api, String text) async {
     final question = text.trim();
     if (question.isEmpty || sending) return;
@@ -183,7 +175,6 @@ class ChatController extends ChangeNotifier {
     }
   }
 
-  // Thumbs under a typed answer. The rating is kept even if sending it fails; nothing else is sent.
   Future<void> rate(ApiClient api, ChatMessage message, String rating, {String? comment}) async {
     if (message.rating != null || !message.canRate) return;
     message.rating = rating;
@@ -191,7 +182,6 @@ class ChatController extends ChangeNotifier {
     try {
       await api.post('/chat/feedback', {'rating': rating, if (rating == 'down' && (comment ?? '').trim().isNotEmpty) 'comment': comment!.trim()});
     } on ApiException {
-      // the thumbs stay selected; a lost rating is not worth an error message
     }
   }
 }

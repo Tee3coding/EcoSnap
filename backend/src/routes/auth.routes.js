@@ -14,7 +14,6 @@ const registerSchema = z.object({
   password: z.string().min(8, 'Password must be at least 8 characters').max(72),
 });
 
-// "email" can also be a branch manager's username
 const loginSchema = z.object({
   email: z.string().trim().toLowerCase().min(1).max(255),
   password: z.string().min(1),
@@ -29,7 +28,6 @@ router.post('/login', authLimiter, validate(loginSchema),
 router.get('/me', requireAuth,
   asyncHandler(async (req, res) => res.json({ user: await auth.getMe(req.user.id) })));
 
-// ---------- Confirm email ----------
 const verifySchema = z.object({
   email: z.string().trim().toLowerCase().email(),
   code: z.string().trim().regex(/^\d{6}$/, 'The code has 6 digits'),
@@ -44,7 +42,6 @@ router.post('/resend-verification', authLimiter, validate(z.object({ email: z.st
     res.json({ message: 'If that email is waiting to be confirmed, a new code has been sent.' });
   }));
 
-// ---------- Forgot password ----------
 const forgotSchema = z.object({ email: z.string().trim().toLowerCase().email() });
 const resetSchema = z.object({
   email: z.string().trim().toLowerCase().email(),

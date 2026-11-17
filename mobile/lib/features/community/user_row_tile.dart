@@ -3,7 +3,6 @@ import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/features/community/follow_button.dart';
 import 'package:ecosnap/shared/widgets/user_avatar.dart';
 
-// One person in a list: picture, name, a grey line under it, and a follow button
 class UserRowTile extends StatelessWidget {
   final Map<String, dynamic> user;
   final VoidCallback onTap;

@@ -1,9 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:ecosnap/core/theme/app_theme.dart';
 
-// Bottom navigation with four tabs and a round Scan button in the middle that never changes.
 class AppBottomBar extends StatelessWidget {
-  final int selected; // 0 Home, 1 Community, 2 Rewards, 3 Profile
+  final int selected;
   final ValueChanged<int> onTab;
   final VoidCallback onScan;
   const AppBottomBar({super.key, required this.selected, required this.onTab, required this.onScan});
@@ -33,7 +32,6 @@ class AppBottomBar extends StatelessWidget {
                 duration: const Duration(milliseconds: 180),
                 width: 56,
                 height: 30,
-                decoration: BoxDecoration(color: on ? s.primaryContainer : Colors.transparent, borderRadius: BorderRadius.circular(15)),
                 child: Icon(on ? activeIcon : icon, size: 22, color: on ? s.primary : c.muted),
               ),
               const SizedBox(height: 4),
@@ -64,7 +62,7 @@ class AppBottomBar extends StatelessWidget {
                 children: [
                   _item(context, 0),
                   _item(context, 1),
-                  const Expanded(child: SizedBox()), // room for the Scan button
+                  const Expanded(child: SizedBox()),
                   _item(context, 2),
                   _item(context, 3),
                 ],

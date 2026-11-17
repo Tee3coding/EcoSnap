@@ -8,7 +8,6 @@ import 'package:ecosnap/shared/utils/format.dart';
 import 'package:ecosnap/shared/widgets/app_dropdown.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 
-// Every action administrators took (approvals, point changes, moderation...), newest first
 class AdminAuditPage extends StatefulWidget {
   const AdminAuditPage({super.key});
 
@@ -59,7 +58,6 @@ class _AdminAuditPageState extends State<AdminAuditPage> {
     return Tone.info;
   }
 
-  // {"amount":1,"reason":"bonus","newBalance":2783}  ->  "amount: 1, reason: bonus, new balance: 2783"
   String _details(dynamic d) {
     if (d == null) return '-';
     if (d is String) return d.isEmpty ? '-' : d;
@@ -75,12 +73,9 @@ class _AdminAuditPageState extends State<AdminAuditPage> {
     return '$d';
   }
 
-  Widget _circle(IconData icon, VoidCallback? onTap) => IconButton.filled(
+  Widget _circle(IconData icon, VoidCallback? onTap) => IconButton(
         style: IconButton.styleFrom(
-          backgroundColor: context.scheme.surface,
-          foregroundColor: context.scheme.onSurface,
-          disabledBackgroundColor: context.scheme.surface.withValues(alpha: 0.5),
-          elevation: 2,
+          foregroundColor: context.scheme.primary,
           shadowColor: context.scheme.shadow.withValues(alpha: 0.2),
           minimumSize: const Size(50, 50),
         ),

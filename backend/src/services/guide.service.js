@@ -1,7 +1,6 @@
 import { pool } from '../config/db.js';
 import { AppError } from '../utils/error.js';
 
-// Shown for a category that has no tip of its own yet, so no category ever looks empty
 const DEFAULT_TIPS = {
   plastic: ['Rinse bottles and remove the caps', 'Flatten bottles to save space', 'Check the number inside the recycling triangle'],
   paper: ['Keep paper dry and clean', 'Remove plastic windows and staples if you can', 'Flatten cardboard boxes'],
@@ -11,7 +10,6 @@ const DEFAULT_TIPS = {
   ewaste: ['Take old phones, chargers and batteries to a collection point', 'Never put batteries in the normal bin', 'Wipe your personal data before handing in a device'],
 };
 
-// ---------- Recycling guide for residents: what each category is worth, plus tips ----------
 export async function getGuide() {
   const [cats] = await pool.query(
     `SELECT category_id, category_name, points_per_unit, description FROM waste_categories
@@ -34,7 +32,6 @@ export async function getGuide() {
   };
 }
 
-// ---------- Admin: manage the tips ----------
 const toDto = (r) => ({
   id: r.tip_id, categoryId: r.category_id, category: r.category_name ?? null,
   text: r.tip_text, isActive: Boolean(r.is_active),
@@ -48,7 +45,6 @@ export async function listTips() {
   return rows.map(toDto);
 }
 
-// A category name (plastic, paper...) to its id; null means a general tip; undefined means unchanged
 async function categoryIdFor(name) {
   if (name === null || name === undefined) return name;
   const [rows] = await pool.query('SELECT category_id FROM waste_categories WHERE category_name = ?', [name]);

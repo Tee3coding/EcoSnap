@@ -8,10 +8,8 @@ import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/shared/utils/format.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 
-// Add or edit a drop-off location. The admin searches for the place by name and picks it from the list,
-// so there are no coordinates to type. Pops a map ready for the API, or {'delete': true}.
 class LocationFormDialog extends StatefulWidget {
-  final Map<String, dynamic>? location; // null means "add"
+  final Map<String, dynamic>? location;
   const LocationFormDialog({super.key, this.location});
 
   @override
@@ -29,7 +27,6 @@ class _LocationFormDialogState extends State<LocationFormDialog> {
   late final Set<String> _accepts = {...((widget.location?['accepts'] as List?) ?? const []).cast<String>()};
   late bool _visible = widget.location?['isActive'] != false;
 
-  // the chosen place (from the search, or the existing one when editing)
   late String? _address = widget.location?['address'] as String?;
   late String? _area = widget.location?['area'] as String?;
   late double? _lat = (widget.location?['latitude'] as num?)?.toDouble();

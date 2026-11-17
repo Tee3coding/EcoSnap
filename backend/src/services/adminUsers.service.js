@@ -75,7 +75,6 @@ export async function getUser(id) {
   };
 }
 
-// Manual correction: a positive or negative amount, always with a reason
 export async function adjustPoints(adminId, userId, amount, reason) {
   const conn = await pool.getConnection();
   try {
@@ -128,7 +127,6 @@ export async function setActive(adminId, userId, isActive) {
   return { userId, isActive };
 }
 
-// A formal warning: saved on the account and sent to the resident as a notification
 export async function warnUser(adminId, userId, reason) {
   const [rows] = await pool.query('SELECT role FROM users WHERE user_id = ?', [userId]);
   if (!rows.length) throw new AppError('User not found', 404);

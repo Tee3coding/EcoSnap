@@ -10,7 +10,6 @@ import 'package:ecosnap/shared/widgets/auth_image.dart';
 import 'package:ecosnap/shared/widgets/app_dropdown.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 
-// One submission: photo, what the AI saw, and the administrator's decision
 class ReviewDetailScreen extends StatefulWidget {
   final int submissionId;
   const ReviewDetailScreen({super.key, required this.submissionId});
@@ -24,7 +23,7 @@ class _ReviewDetailScreenState extends State<ReviewDetailScreen> {
   List<Map<String, dynamic>> _categories = [];
   String? _category;
   int _quantity = 1;
-  bool _manual = false; // the admin sets the points by hand instead of the formula
+  bool _manual = false;
   final _points = TextEditingController();
   final _reason = TextEditingController();
   bool _loading = true;
@@ -174,7 +173,6 @@ class _ReviewDetailScreenState extends State<ReviewDetailScreen> {
     }
   }
 
-  // "Label ............ value" with a hairline under it
   Widget _fact(String label, String value, {bool last = false}) {
     final c = context.colors;
     return Container(

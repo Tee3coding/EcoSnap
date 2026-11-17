@@ -1,6 +1,3 @@
-// Built-in motivational lines. They seed the motivation_messages table (which admins edit)
-// and are used as a fallback if the table cannot be read.
-// "daily" is the body of the daily reminder; the others are added to notifications of that type.
 export const DEFAULTS = {
   points_earned: [
     'Great job! Every item you recycle makes a difference.',

@@ -29,8 +29,6 @@ const audit = (actorId, action, targetId, details) =>
 
 const acceptsText = (list) => cleanAccepts(list).join(',');
 
-// ---------------------------------------------------------------- residents
-// Visible places. With lat and lng the nearest come first and each gets a distance.
 export async function listPublic({ search, accepts, lat, lng } = {}) {
   const where = ['is_active = 1'];
   const params = [];
@@ -61,11 +59,6 @@ export async function getPublic(id, { lat, lng } = {}) {
   return toDto(rows[0], here);
 }
 
-// ---------------------------------------------------------------- finding a place by name
-// The admin types part of a name ("sunway pyr") and picks the place from a list, so no coordinates are typed.
-// Both services below are free OpenStreetMap search, no key needed:
-//  - Photon answers while the name is still being typed (used first)
-//  - Nominatim wants the full name (used if Photon is not reachable)
 const UA = { 'User-Agent': 'EcoSnap/1.0 (student project)' };
 const NOT_A_PLACE = new Set(['highway', 'public_transport', 'railway', 'route', 'waterway', 'boundary']);
 
@@ -75,7 +68,6 @@ async function getJson(url) {
       const res = await fetch(url, { headers: UA, signal: AbortSignal.timeout(10000) });
       if (res.ok) return await res.json();
     } catch {
-      // try once more
     }
     if (attempt === 0) await new Promise((r) => setTimeout(r, 1000));
   }
@@ -94,7 +86,6 @@ const clean = (list) => {
 };
 
 async function searchPhoton(q) {
-  // lat and lon only bias the order toward Malaysia; the rows are then kept only if they are in Malaysia
   const data = await getJson('https://photon.komoot.io/api/?limit=12&lang=en&lat=3.14&lon=101.69&q=' + encodeURIComponent(q));
   if (!data?.features) return null;
   const rows = data.features.filter((f) => f.properties?.countrycode === 'MY' && !NOT_A_PLACE.has(f.properties.osm_key)).map((f) => {
@@ -105,7 +96,7 @@ async function searchPhoton(q) {
       area: p.city || p.county || p.district || p.state || '',
       latitude: Number(f.geometry.coordinates[1].toFixed(6)),
       longitude: Number(f.geometry.coordinates[0].toFixed(6)),
-      malls: p.osm_value === 'mall' ? 0 : 1, // malls first
+      malls: p.osm_value === 'mall' ? 0 : 1,
     };
   });
   rows.sort((a, b) => a.malls - b.malls);
@@ -135,7 +126,6 @@ export async function searchPlaces(query) {
   return found;
 }
 
-// ---------------------------------------------------------------- administrators
 export async function listAll() {
   const [rows] = await pool.query('SELECT * FROM drop_off_locations ORDER BY is_active DESC, name ASC');
   return rows.map((r) => toDto(r, null));
@@ -177,7 +167,6 @@ export async function updateLocation(adminId, id, d) {
   return toDto(after[0], null);
 }
 
-// A branch manager's own location (the id comes from the account, never from the request)
 export async function getBranch(locationId) {
   if (!locationId) throw new AppError('No branch is assigned to this account', 404);
   const [rows] = await pool.query('SELECT * FROM drop_off_locations WHERE location_id = ?', [locationId]);
@@ -185,7 +174,6 @@ export async function getBranch(locationId) {
   return toDto(rows[0], null);
 }
 
-// Only the opening hours, what is accepted and the note; the place itself stays with the super administrator
 export async function updateBranch(adminId, locationId, d) {
   if (!locationId) throw new AppError('No branch is assigned to this account', 404);
   const allowed = {};

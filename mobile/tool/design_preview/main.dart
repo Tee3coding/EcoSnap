@@ -1,7 +1,3 @@
-// Design preview: opens any screen with demo data, no backend or database needed.
-//   flutter run -d web-server --web-port 5002 -t tool/design_preview/main.dart
-// Then open http://localhost:5002/?as=resident&screen=home   (see _screens for the names)
-//   as=admin|resident   theme=dark|light   tab=0..3 (home tab or admin tab)
 import 'package:flutter/material.dart';
 import 'package:ecosnap/features/locations/dropoff_screen.dart';
 import 'package:ecosnap/features/chat/chat_layer.dart';
@@ -78,7 +74,6 @@ class _PreviewAuth extends AuthProvider {
   Future<void> logout() async {}
 }
 
-// A photo approved without an administrator: points on hold, Schedule drop-off available
 SubmissionResult _autoResult() => SubmissionResult.fromJson({
       'id': 12,
       'status': 'auto_approved',
@@ -154,7 +149,7 @@ final _screens = <String, Widget Function(int tab)>{
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   final q = Uri.base.queryParameters;
-  final branch = q['as'] == 'branch'; // a branch manager (the website only)
+  final branch = q['as'] == 'branch';
   final admin = q['as'] == 'admin' || branch;
   final screen = q['screen'] ?? (admin ? 'admin' : 'home');
   final tab = int.tryParse(q['tab'] ?? '') ?? 0;
@@ -177,7 +172,6 @@ void main() {
           navigatorKey: navigatorKey,
           builder: (context, child) => ChatLayer(child: child ?? const SizedBox.shrink()),
           home: Builder(builder: (context) {
-            // Home tabs: switch to the requested one after the first frame
             if (screen == 'home' && tab != 0) {
               WidgetsBinding.instance.addPostFrameCallback((_) => homeTabRequest.value = tab);
             }

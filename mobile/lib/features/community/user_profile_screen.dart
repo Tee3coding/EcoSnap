@@ -5,7 +5,6 @@ import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/features/community/profile_view.dart';
 import 'package:ecosnap/features/community/report_actions.dart';
 
-// Another resident's profile, opened from a post, a notification, or a follower list
 class UserProfileScreen extends StatefulWidget {
   final int userId;
   const UserProfileScreen({super.key, required this.userId});
@@ -17,7 +16,6 @@ class UserProfileScreen extends StatefulWidget {
 class _UserProfileScreenState extends State<UserProfileScreen> {
   String _name = '';
 
-  // Report and block in a bottom sheet, as in the design
   Future<void> _menu() async {
     final auth = context.read<AuthProvider>();
     final c = context.colors;

@@ -32,7 +32,6 @@ export async function getDashboardStats() {
   };
 }
 
-// ------------------------------------------------------------ calendar periods
 const num = (v) => (v === null || v === undefined ? 0 : Number(v));
 const rounded = (v, digits) => (v === null || v === undefined ? null : Number(Number(v).toFixed(digits)));
 const ratio = (a, b) => (b > 0 ? Number((a / b).toFixed(3)) : null);
@@ -48,7 +47,6 @@ function addDays(isoDate, n) {
   return iso(d);
 }
 
-// week = Monday to Sunday; month = the whole calendar month. offset 0 = this one, 1 = the one before...
 export function resolvePeriod(today, period, offset) {
   const base = new Date(`${today}T00:00:00Z`);
   if (period === 'week') {
@@ -78,7 +76,7 @@ export async function getAnalytics(query = {}) {
 
   const [[t]] = await pool.query("SELECT DATE_FORMAT(CURDATE(), '%Y-%m-%d') AS today");
   const { start, end } = resolvePeriod(t.today, period, offset);
-  const range = [start, addDays(end, 1)]; // start inclusive, day after the end exclusive
+  const range = [start, addDays(end, 1)];
   const dayList = [];
   for (let d = start; d <= end; d = addDays(d, 1)) dayList.push(d);
 
@@ -154,7 +152,7 @@ export async function getAnalytics(query = {}) {
     isCurrent: offset === 0,
     start,
     end,
-    since: start, // kept for older clients
+    since: start,
     to: end,
     days: dayList.length,
     summary: {

@@ -5,7 +5,6 @@ import 'package:ecosnap/features/locations/dropoff_screen.dart';
 import 'package:ecosnap/features/notifications/notification_router.dart';
 import 'package:ecosnap/features/rewards/vouchers_screen.dart';
 
-// The buttons an answer can offer, and what each one opens. The server only ever sends these names.
 const chatActionLabels = {
   'dropoff': ('Open Drop-off points', Icons.place_outlined),
   'rewards': ('Open Rewards', Icons.card_giftcard_outlined),
@@ -15,7 +14,6 @@ const chatActionLabels = {
   'scan': ('Scan a photo', Icons.photo_camera_outlined),
 };
 
-// Opens the screen for an action. A tab or the camera is reached by going back to the home screen first.
 void openChatAction(String action) {
   final nav = navigatorKey.currentState;
   if (nav == null) return;

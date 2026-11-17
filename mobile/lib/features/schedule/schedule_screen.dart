@@ -9,8 +9,6 @@ import 'package:ecosnap/shared/utils/format_schedule.dart';
 import 'package:ecosnap/shared/widgets/app_dropdown.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 
-// Book a drop-off: choose the branch (on the map or from the list), a day and a time.
-// With `booking` set it changes that booking instead of making a new one.
 class ScheduleScreen extends StatefulWidget {
   final int submissionId;
   final Map<String, dynamic>? booking;
@@ -160,7 +158,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     } on ApiException catch (e) {
       if (mounted) {
         setState(() => _error = e.message);
-        _loadSlots(); // the slot may have just been taken
+        _loadSlots();
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -241,7 +239,6 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     );
   }
 
-  // The times that are still free, as a dropdown so a long day stays tidy
   Widget _timePicker() {
     final c = context.colors;
     if (_slotsLoading && _slots.isEmpty) return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
@@ -256,12 +253,11 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     return Opacity(
       opacity: _slotsLoading ? 0.5 : 1,
       child: AppDropdown<String>(
-        // a new field for each day and branch, so a time that is gone is cleared
         key: ValueKey('time-${ymd(_day)}-${_place?['id']}-${free.length}'),
         value: free.any((x) => x['time'] == _time) ? _time : null,
         hint: 'Choose a time',
         icon: Icons.schedule,
-        menuHeight: 220, // short enough to open below the field on a phone
+        menuHeight: 220,
         items: [
           for (final slot in free)
             (slot['time'] as String, '${slot['time']}  -  ${slot['left']} ${slot['left'] == 1 ? 'place' : 'places'} left'),
@@ -292,7 +288,6 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                               borderRadius: BorderRadius.circular(22),
                               child: SizedBox(
                                 height: 150,
-                                // only the chosen branch: the places are spread over the whole country, so "Change" lists the others
                                 child: PlacesMap(places: [_place!], selectedId: _place!['id'] as int?, interactive: false, zoom: 15),
                               ),
                             ),

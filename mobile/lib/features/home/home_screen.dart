@@ -28,14 +28,13 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
-  // Tabs: 0 Home, 1 Community, 2 Rewards, 3 Profile. Scan is the button in the middle of the bar.
   static const _titles = ['EcoSnap', 'Community', 'Rewards', 'Profile'];
   static const _home = 0;
   static const _community = 1;
   static const _rewards = 2;
 
   int _index = 0;
-  int _reload = 0; // changing this makes the tabs reload their data
+  int _reload = 0;
   int _unread = 0;
   StreamSubscription<RemoteMessage>? _pushSub;
   StreamSubscription<RemoteMessage>? _openedSub;
@@ -54,7 +53,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     homeTabRequest.addListener(_onTabRequest);
     homeScanRequest.addListener(_onScanRequest);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      // A push tap that started the app
       final pending = PushService.instance.pendingOpen;
       PushService.instance.pendingOpen = null;
       if (pending != null) _onPushTapped(pending);
@@ -68,7 +66,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (mounted) setState(() => _index = tab);
   }
 
-  // the assistant's "Scan a photo" button
   void _onScanRequest() {
     if (mounted) _scan();
   }
@@ -124,7 +121,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       SnackBar(
         content: Text(n == null ? 'New notification' : '${n.title ?? ''}: ${n.body ?? ''}'),
         action: SnackBarAction(label: 'View', onPressed: _openNotifications),
-        persist: false, // a snackbar with an action stays until dismissed unless this is false
+        persist: false,
         duration: const Duration(seconds: 5),
       ),
     );
@@ -163,7 +160,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return IconButton(
       tooltip: 'Notifications',
       onPressed: _openNotifications,
-      style: IconButton.styleFrom(backgroundColor: context.scheme.surface, minimumSize: const Size(46, 46)),
+      style: IconButton.styleFrom(foregroundColor: context.scheme.primary, minimumSize: const Size(46, 46)),
       icon: Badge(
         isLabelVisible: _unread > 0,
         label: Text(_unread > 9 ? '9+' : '$_unread'),
@@ -172,9 +169,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     );
   }
 
-  // Round buttons at the right of each tab's title (Community: search; Rewards: vouchers; Profile: appearance)
   List<Widget> _tabActions() {
-    final style = IconButton.styleFrom(backgroundColor: context.scheme.surface, minimumSize: const Size(46, 46));
+    final style = IconButton.styleFrom(foregroundColor: context.scheme.primary, minimumSize: const Size(46, 46));
     switch (_index) {
       case _community:
         return [
@@ -224,7 +220,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // light and dark switch (the leaderboard is still one tap away: Ranking on this page)
         const ThemeToggleButton(),
         const SizedBox(width: 8),
         _bell(),
@@ -246,7 +241,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      // Home draws its own greeting row; the other tabs get a normal app bar
       appBar: _index == _home
           ? null
           : AppBar(

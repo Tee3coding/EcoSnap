@@ -47,7 +47,7 @@ export async function createReward(adminId, { name, description, pointCost, stoc
 }
 
 export async function updateReward(adminId, id, changes) {
-  await getReward(id); // 404 if it does not exist
+  await getReward(id);
 
   const fields = [];
   const params = [];
@@ -63,7 +63,6 @@ export async function updateReward(adminId, id, changes) {
   return getReward(id);
 }
 
-// Sets or replaces the reward's picture (a public ImageKit file)
 export async function setRewardImage(adminId, id, file) {
   const [rows] = await pool.query('SELECT image_file_id FROM rewards WHERE reward_id = ?', [id]);
   if (!rows.length) throw new AppError('Reward not found', 404);
@@ -86,7 +85,6 @@ export async function setRewardImage(adminId, id, file) {
   return getReward(id);
 }
 
-// ---------- Vouchers ----------
 const CODE_RE = /^ECO-[A-Z0-9]{4}-[A-Z0-9]{4}$/;
 
 export async function lookupVoucher(code) {

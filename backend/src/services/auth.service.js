@@ -20,11 +20,9 @@ function publicUser(u, branch = null) {
     email: u.email,
     role: u.role,
     pointsBalance: u.points_balance,
-    // Administrators only: their level and what it allows (the admin site hides the rest)
     ...(u.role === 'admin'
       ? { adminRole: u.admin_role ?? 'super', permissions: permissionsFor(u.admin_role) }
       : {}),
-    // Branch managers only: the one drop-off location they manage
     ...(u.admin_role === 'branch_manager'
       ? { username: u.username, branch: branch ? { id: branch.location_id, name: branch.name } : null }
       : {}),
@@ -37,13 +35,11 @@ async function branchOf(u) {
   return rows[0] ?? null;
 }
 
-// ---------- Email verification ----------
 const VERIFY_MINUTES = 15;
 const MAX_ATTEMPTS = 5;
 const hashCode = (code) => crypto.createHash('sha256').update(code).digest('hex');
 export const NOT_VERIFIED = 'Please confirm your email first. We sent you a 6-digit code.';
 
-// Emails a fresh 6-digit code (printed in the server console when no mail server is set up)
 async function sendVerificationCode(user) {
   const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
   await pool.query('UPDATE email_verifications SET used = 1 WHERE user_id = ? AND used = 0', [user.user_id]);
@@ -59,7 +55,6 @@ async function sendVerificationCode(user) {
   });
 }
 
-// The account is created but locked until the emailed code is entered.
 export async function register({ name, email, password }) {
   const hash = await bcrypt.hash(password, 10);
   const [found] = await pool.query('SELECT user_id, email_verified FROM users WHERE email = ?', [email]);
@@ -67,12 +62,10 @@ export async function register({ name, email, password }) {
 
   let userId;
   if (found.length) {
-    // registered before but never confirmed: the new details replace the old ones and a new code is sent
     userId = found[0].user_id;
     await pool.query('UPDATE users SET name = ?, password_hash = ? WHERE user_id = ?', [name, hash, userId]);
   } else {
     try {
-      // role is always 'user'; admins are created by the seed script only
       const [result] = await pool.query(
         'INSERT INTO users (name, email, password_hash, role, email_verified) VALUES (?, ?, ?, ?, 0)',
         [name, email, hash, 'user']
@@ -87,7 +80,6 @@ export async function register({ name, email, password }) {
   return { needsVerification: true, email };
 }
 
-// Used by "send a new code" and when an unconfirmed person tries to log in. Says nothing about unknown emails.
 export async function resendVerification(email) {
   const [rows] = await pool.query('SELECT user_id, name, email FROM users WHERE email = ? AND email_verified = 0 AND is_active = 1', [email]);
   if (rows.length) await sendVerificationCode(rows[0]);
@@ -116,8 +108,6 @@ export async function verifyEmail({ email, code }) {
   return { token: signToken(verified), user: publicUser(verified) };
 }
 
-// `email` may also be a branch manager's username. Administrators work on the website only: when the request
-// says it comes from the phone app (X-Client: mobile) their login is refused here, not just hidden in the app.
 export async function login({ email, password, client }) {
   const [rows] = await pool.query('SELECT * FROM users WHERE email = ? OR username = ?', [email, email]);
   const user = rows[0];
@@ -128,7 +118,7 @@ export async function login({ email, password, client }) {
     throw new AppError('Administrators log in on the website, not in the phone app', 403);
   }
   if (user.email_verified === 0) {
-    await sendVerificationCode(user); // a fresh code, so the person can finish right away
+    await sendVerificationCode(user);
     throw new AppError(NOT_VERIFIED, 403);
   }
 
@@ -142,11 +132,8 @@ export async function getMe(userId) {
   if (!user || !user.is_active) throw new AppError('Account not available', 401);
   return publicUser(user, await branchOf(user));
 }
-// ---------- Forgot password ----------
 const RESET_MINUTES = 15;
 
-// Always answers the same way, so nobody can use it to find out which emails are registered.
-// The 6-digit code is emailed (or printed in the server console when no mail server is set up).
 export async function requestPasswordReset(email) {
   const [rows] = await pool.query('SELECT user_id, name, is_active FROM users WHERE email = ?', [email]);
   const user = rows[0];
@@ -166,8 +153,6 @@ export async function requestPasswordReset(email) {
   });
 }
 
-// Finds the open code for an email and checks it. Wrong guesses are counted (5 at most);
-// a right code is not used up, so it can be checked first and used again for the new password.
 async function checkResetCode(email, code) {
   const [users] = await pool.query('SELECT user_id FROM users WHERE email = ?', [email]);
   const bad = () => new AppError('That code is not valid or has expired', 400);
@@ -188,7 +173,6 @@ async function checkResetCode(email, code) {
   return userId;
 }
 
-// Step 2 of the reset: the app checks the code before it shows the new-password page
 export async function verifyResetCode({ email, code }) {
   await checkResetCode(email, code);
   return { ok: true };

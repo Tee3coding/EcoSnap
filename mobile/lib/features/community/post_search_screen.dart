@@ -9,8 +9,6 @@ import 'package:ecosnap/features/community/user_profile_screen.dart';
 import 'package:ecosnap/shared/utils/recent_searches.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 
-// Search post text, including #hashtags. Opened from the search icon or by tapping a hashtag.
-// Before typing it shows the recent searches (newest first, at most 8) and trending hashtags.
 class PostSearchScreen extends StatefulWidget {
   final String initialQuery;
   const PostSearchScreen({super.key, this.initialQuery = ''});
@@ -20,7 +18,7 @@ class PostSearchScreen extends StatefulWidget {
 }
 
 class _PostSearchScreenState extends State<PostSearchScreen> {
-  late final RecentSearches _recent = RecentSearches('recent_post_searches_${context.read<AuthProvider>().user?.id}'); // one list per account
+  late final RecentSearches _recent = RecentSearches('recent_post_searches_${context.read<AuthProvider>().user?.id}');
 
   late final TextEditingController _query = TextEditingController(text: widget.initialQuery);
   final List<Map<String, dynamic>> _items = [];
@@ -28,7 +26,7 @@ class _PostSearchScreenState extends State<PostSearchScreen> {
   List<String> _trending = [];
   bool _loading = false;
   bool _searched = false;
-  int _seq = 0; // each new search replaces the older one
+  int _seq = 0;
   bool _hasMore = false;
   int? _next;
   String? _error;
@@ -75,7 +73,7 @@ class _PostSearchScreenState extends State<PostSearchScreen> {
     try {
       final q = 'search=${Uri.encodeQueryComponent(term)}&limit=15${more && _next != null ? '&before=$_next' : ''}';
       final data = await _api.get('/community/posts?$q');
-      if (!mounted || seq != _seq) return; // a newer search started: these results are old
+      if (!mounted || seq != _seq) return;
       setState(() {
         _items.addAll((data['items'] as List).cast<Map<String, dynamic>>());
         _hasMore = data['hasMore'] == true;
@@ -107,7 +105,7 @@ class _PostSearchScreenState extends State<PostSearchScreen> {
             autofocus: widget.initialQuery.isEmpty,
             textInputAction: TextInputAction.search,
             onChanged: (v) => setState(() {
-              if (v.trim().isEmpty) _searched = false; // back to recent searches
+              if (v.trim().isEmpty) _searched = false;
             }),
             onSubmitted: (_) => _search(),
             decoration: InputDecoration(
@@ -127,7 +125,6 @@ class _PostSearchScreenState extends State<PostSearchScreen> {
     );
   }
 
-  // Recent searches and trending hashtags, shown before anything is typed
   Widget _start() {
     final c = context.colors;
     return ListView(

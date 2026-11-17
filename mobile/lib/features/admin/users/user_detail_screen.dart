@@ -8,8 +8,6 @@ import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/shared/utils/format.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 
-// An administrator's view of one account: details, points, warnings, and the actions
-// Adjust points, Warn, and Suspend / Reactivate
 class UserDetailScreen extends StatefulWidget {
   final int userId;
   const UserDetailScreen({super.key, required this.userId});
@@ -219,7 +217,7 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
     final label = type.isEmpty ? '' : type[0].toUpperCase() + type.substring(1);
     if (note == null || note.isEmpty) return label;
     if (type == 'adjustment') return 'Adjusted by admin: $note';
-    return note[0].toUpperCase() + note.substring(1); // earn and redeem notes already read well
+    return note[0].toUpperCase() + note.substring(1);
 
   }
 

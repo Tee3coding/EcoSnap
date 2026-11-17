@@ -1,4 +1,3 @@
-//zod / joi schemas
 export const validate = (schema) => (req, res, next) => {
   const result = schema.safeParse(req.body);
   if (!result.success) {
@@ -7,6 +6,6 @@ export const validate = (schema) => (req, res, next) => {
       details: result.error.issues.map((i) => ({ field: i.path.join('.'), message: i.message })),
     });
   }
-  req.body = result.data; // cleaned values (trimmed, lowercased)
+  req.body = result.data;
   next();
 };

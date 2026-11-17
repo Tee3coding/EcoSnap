@@ -1,7 +1,5 @@
-// Helpers for the chat assistant (kept apart so they can be tested without a database or Gemini)
 import { AppError } from './error.js';
 
-// The quick options a resident can tap. They are answered from the app's own data, without Gemini.
 export const OPTIONS = [
   { id: 'points', label: 'How do points work?' },
   { id: 'recycle', label: 'What can I recycle?' },
@@ -12,10 +10,8 @@ export const OPTIONS = [
 ];
 export const OPTION_IDS = OPTIONS.map((o) => o.id);
 
-// Screens the assistant may offer a button for (the app maps each one to a screen)
 export const ACTIONS = ['dropoff', 'rewards', 'vouchers', 'history', 'guide', 'scan'];
 
-// What an option answer offers next: buttons that open a screen
 export const OPTION_EXTRAS = {
   points: { actions: ['guide'] },
   recycle: { actions: ['guide'] },
@@ -33,15 +29,12 @@ export const MAX_HISTORY = 8;
 const MAX_HISTORY_TEXT = 600;
 const MAX_ANSWER = 700;
 
-// "  hello   there \n " -> "hello there"; refuses an empty message and cuts a very long one
 export function cleanMessage(text) {
   const t = String(text ?? '').replace(/\s+/g, ' ').trim();
   if (!t) throw new AppError('Type a question first', 400);
   return t.slice(0, MAX_MESSAGE);
 }
 
-// The last few turns, in the shape Gemini expects. Only "user" and "bot" turns with text are kept,
-// so a caller cannot slip in a system turn.
 export function cleanHistory(history) {
   if (!Array.isArray(history)) return [];
   return history
@@ -50,9 +43,6 @@ export function cleanHistory(history) {
     .map((h) => ({ role: h.role === 'bot' ? 'model' : 'user', parts: [{ text: h.text.replace(/\s+/g, ' ').trim().slice(0, MAX_HISTORY_TEXT) }] }));
 }
 
-// ---------------------------------------------------------------- limits
-// At most `max` calls in any minute, for the whole server. Chat shares Gemini's free-tier limit with
-// photo checks, so it gets its own small allowance and cannot starve them.
 export function createMinuteLimiter(max, now = () => Date.now()) {
   let stamps = [];
   return {
@@ -67,8 +57,6 @@ export function createMinuteLimiter(max, now = () => Date.now()) {
   };
 }
 
-// The same, for each person: one chatty resident cannot use up everyone's allowance.
-// A refusal says how many seconds to wait.
 export function createUserLimiter(max, now = () => Date.now()) {
   const seen = new Map();
   return {
@@ -88,12 +76,10 @@ export function createUserLimiter(max, now = () => Date.now()) {
   };
 }
 
-// ---------------------------------------------------------------- keywords and matching (English, Malay, Chinese)
 export function normalizeText(s) {
   return String(s ?? '').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
 }
 
-// "Voucher, redeem ,baucar,  " -> ['voucher', 'redeem', 'baucar'] (at most 12, 30 characters each)
 export function parseKeywords(input) {
   const list = Array.isArray(input) ? input : String(input ?? '').split(',');
   return [...new Set(list.map((k) => String(k).replace(/,/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase().slice(0, 30)).filter(Boolean))].slice(0, 12);
@@ -101,9 +87,6 @@ export function parseKeywords(input) {
 
 const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-// How many of the keywords appear in the message. Latin words match at the start of a word
-// ("recycl" finds "recycled"); Chinese has no spaces, so it is matched anywhere.
-// A keyword and its longer form ("book" and "booking") count once, so listing both does not double the score.
 export function keywordHits(message, keywords) {
   const text = normalizeText(message);
   const matched = [];
@@ -118,7 +101,6 @@ export function keywordHits(message, keywords) {
 
 const words = (s) => normalizeText(s).split(' ').filter((w) => w.length >= 3);
 
-// The FAQ entries that fit a message best: a keyword hit, or most of the question's words shared
 export function matchFaqs(message, faqs, limit = 5) {
   const mine = new Set(words(message));
   return faqs
@@ -143,7 +125,6 @@ const OPTION_KEYWORDS = {
   voucher: ['voucher', 'redeem', 'reward', 'baucar', 'tebus', 'hadiah', '兑换', '奖励', '优惠券'],
 };
 
-// The quick option that best fits a message, or null
 export function matchOption(message) {
   let best = null;
   let bestHits = 0;
@@ -154,9 +135,6 @@ export function matchOption(message) {
   return best;
 }
 
-// Which of the resident's own data a question is about ("how many points do I have", "my booking", ...).
-// The question must be about themselves (I, my, me, saya, 我) AND ask for what they have (have, my, how many,
-// balance, when is ...), so a how-to question such as "how do I book a drop-off?" does not pull in their data.
 export function personalIntents(message) {
   const t = normalizeText(message);
   const english = /\b(i|ive|my|mine|me)\b/.test(t) && /\b(my|mine|have|got|own|left|balance|how many|how much|what is|whats|when is|status|current|total)\b/.test(t);
@@ -171,8 +149,6 @@ export function personalIntents(message) {
   return out;
 }
 
-// ---------------------------------------------------------------- the assistant's reply
-// Reads the JSON Gemini returns; null when it is not usable JSON
 export function parseAssistantJson(text) {
   try {
     const raw = String(text ?? '').trim().replace(/^```(?:json)?\s*|\s*```$/g, '');
@@ -183,8 +159,6 @@ export function parseAssistantJson(text) {
   }
 }
 
-// Whatever Gemini said, this is what the resident gets. An off-topic flag replaces the whole reply with
-// the standard refusal, so a joke that slips through never reaches the resident.
 export function finalizeAssistantReply(parsed) {
   if (parsed?.on_topic === false) return { reply: REFUSAL, actions: [], kind: 'refusal' };
   const reply = String(parsed?.answer ?? '').replace(/https?:\/\/\S+/g, '').replace(/[*_`#]+/g, '').replace(/[ \t]{2,}/g, ' ').replace(/[ \t]+\n/g, '\n').trim().slice(0, MAX_ANSWER);
@@ -195,7 +169,6 @@ export function finalizeAssistantReply(parsed) {
 const pretty = (c) => (c === 'ewaste' ? 'E-waste' : c.charAt(0).toUpperCase() + c.slice(1));
 export const prettyCategoryName = pretty;
 
-// "Suria KLCC (Kuala Lumpur), 1.2 km, open now. Accepts: Plastic, Paper"
 export function describePlace(p) {
   const bits = [`${p.name} (${p.area})`];
   if (p.distanceKm != null) bits.push(p.distanceKm < 1 ? `${Math.round(p.distanceKm * 1000)} m` : `${p.distanceKm.toFixed(1)} km`);

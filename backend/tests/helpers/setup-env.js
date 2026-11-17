@@ -1,5 +1,3 @@
-// Fake configuration so the app can be imported in tests. No real database, ImageKit,
-// Gemini or Firebase is ever contacted (the database is replaced by a fake in each test).
 // dotenv never overrides a variable that is already set, so a developer's real .env is ignored.
 Object.assign(process.env, {
   DB_HOST: 'test',

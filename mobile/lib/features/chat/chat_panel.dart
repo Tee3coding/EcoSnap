@@ -5,8 +5,6 @@ import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/features/chat/chat_actions.dart';
 import 'package:ecosnap/features/chat/chat_controller.dart';
 
-// The chat opened from the floating button: quick options to tap, or type a question.
-// Under an answer: buttons to open a screen, and thumbs (typed answers only).
 class ChatPanel extends StatefulWidget {
   final ChatController controller;
   final void Function(String action) onAction;
@@ -39,7 +37,6 @@ class _ChatPanelState extends State<ChatPanel> {
     super.dispose();
   }
 
-  // a new message: show it
   void _onChange() {
     if (!mounted) return;
     setState(() {});
@@ -56,7 +53,7 @@ class _ChatPanelState extends State<ChatPanel> {
   }
 
   void _action(String action) {
-    Navigator.of(context).pop(); // close the chat, then open the screen
+    Navigator.of(context).pop();
     widget.onAction(action);
   }
 
@@ -127,7 +124,6 @@ class _ChatPanelState extends State<ChatPanel> {
     );
   }
 
-  // Everything that sits under an answer
   Widget _extras(ChatMessage m) {
     final c = context.colors;
     final s = context.scheme;
@@ -196,7 +192,6 @@ class _ChatPanelState extends State<ChatPanel> {
     );
   }
 
-  // The quick options. Big chips on an empty chat, one scrolling row under a conversation.
   Widget _options({required bool compact}) {
     final api = context.read<AuthProvider>().api;
     final chips = [for (final o in _chat.options) _chip('${o['label']}', _chat.sending ? null : () => _chat.pick(api, o), compact: compact)];
@@ -297,7 +292,6 @@ class _ChatPanelState extends State<ChatPanel> {
   }
 }
 
-// After a thumbs down: an optional comment, sent only if the resident writes one
 class _CommentDialog extends StatefulWidget {
   const _CommentDialog();
 

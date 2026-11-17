@@ -14,7 +14,6 @@ const clamp = (n, min, max) => Math.min(max, Math.max(min, n));
 export async function createSubmission(userId, file, bodyQuantity) {
   const settings = await getSettings();
 
-  // 1. Daily limit
   const [capRows] = await pool.query(
     'SELECT COUNT(*) AS n FROM submissions WHERE user_id = ? AND DATE(submitted_at) = CURDATE()',
     [userId]
@@ -23,7 +22,6 @@ export async function createSubmission(userId, file, bodyQuantity) {
     throw new AppError(`Daily limit of ${settings.dailySubmissionCap} submissions reached`, 429);
   }
 
-  // 2. Convert to JPEG, hash, and block duplicates
   const jpeg = await toJpeg(file.buffer);
   const hash = sha256(jpeg);
   const [dups] = await pool.query(
@@ -32,7 +30,6 @@ export async function createSubmission(userId, file, bodyQuantity) {
   );
   if (dups.length) throw new AppError('You have already submitted this photo', 409);
 
-  // 3. Create the row (the ID becomes the image number)
   let submissionId;
   try {
     const [r] = await pool.query(
@@ -46,7 +43,6 @@ export async function createSubmission(userId, file, bodyQuantity) {
     throw err;
   }
 
-  // 4. Store the photo on ImageKit as EcoSnap_<id>.jpg
   try {
     const up = await uploadSubmissionImage(jpeg, submissionId);
     await pool.query('UPDATE submissions SET image_path = ?, image_file_id = ? WHERE submission_id = ?',
@@ -59,10 +55,8 @@ export async function createSubmission(userId, file, bodyQuantity) {
 
   const submittedMessage = 'Submitted. An administrator will confirm your item and award your points.';
 
-  // 5. Ask Gemini for a SUGGESTED category
   const ai = await classifyImage(jpeg, submissionId);
 
-  // Gemini unavailable: keep the photo and let an administrator decide
   if (!ai) {
     await pool.query(
       'UPDATE submissions SET status = ?, ai_reason = ? WHERE submission_id = ?',
@@ -74,7 +68,6 @@ export async function createSubmission(userId, file, bodyQuantity) {
     };
   }
 
-  // 6. Decide: unclear photos are rejected automatically, except "too many items"
   const [catRows] = await pool.query(
     'SELECT category_id, points_per_unit FROM waste_categories WHERE category_name = ? AND is_active = 1',
     [ai.category]
@@ -84,8 +77,6 @@ export async function createSubmission(userId, file, bodyQuantity) {
 
   const autoReject = ai.category === 'unclear' && ai.unclearReason !== 'too_many_items';
   const tooMany = ai.category === 'unclear' && ai.unclearReason === 'too_many_items';
-  // A clear, uncontaminated photo of a recyclable item that the AI is sure about is approved without an
-  // administrator. The points are held until a branch confirms the drop-off (see schedule.service.js).
   const autoApprove = !autoReject && !tooMany && isAutoApprovable(ai, catRows[0], settings.autoApproveConfidence);
   const pointsHeld = autoApprove ? calculatePoints(catRows[0].points_per_unit, quantity) : 0;
 
@@ -112,7 +103,6 @@ export async function createSubmission(userId, file, bodyQuantity) {
     ]
   );
 
-  // Record the automatic decision (actor NULL = the system)
   if (autoReject) {
     await pool.query(
       `INSERT INTO audit_logs (actor_id, action, target_type, target_id, details)
@@ -156,8 +146,6 @@ export async function createSubmission(userId, file, bodyQuantity) {
   };
 }
 
-// Auto-approval needs every one of these: a recognised recyclable category that gives points, a clear and
-// uncontaminated photo, and an AI confidence at or above the threshold
 export function isAutoApprovable(ai, category, threshold) {
   return Boolean(
     category && Number(category.points_per_unit) > 0 &&

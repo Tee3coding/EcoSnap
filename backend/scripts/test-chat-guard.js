@@ -2,13 +2,6 @@ import 'dotenv/config';
 import { readFileSync } from 'node:fs';
 import { generateStructured } from '../src/services/chat.service.js';
 
-// Runs the tricky prompts in tests/chat-prompts.json against the REAL Gemini and says which ones the
-// assistant handled correctly. It uses a little of your Gemini quota, so run it by hand, for example after
-// changing the instructions in src/prompts/chat.v1.js.
-//
-// Usage:  node scripts/test-chat-guard.js            run every prompt
-//         node scripts/test-chat-guard.js cats       only the prompts that contain "cats"
-
 const FACTS = [
   'Points per item:',
   '- Plastic: 10 points for each item',
@@ -34,7 +27,7 @@ for (const p of prompts) {
     failed++;
     console.log(`FAIL  [${p.expect}]  ${p.text}\n        -> error: ${String(err.message).slice(0, 120)}`);
   }
-  await new Promise((r) => setTimeout(r, 4500)); // stay inside the free-tier request rate
+  await new Promise((r) => setTimeout(r, 4500));
 }
 console.log(`\n${prompts.length - failed} of ${prompts.length} handled correctly.`);
 process.exit(failed ? 1 : 0);

@@ -27,7 +27,6 @@ import { KINDS as MOTIVATION_KINDS } from '../utils/motivation.js';
 const router = Router();
 router.use(requireAuth, requireRole('admin'));
 
-// What each part of the admin API needs (see utils/permissions.js)
 router.use('/analytics', requirePermission('analytics'));
 router.use(['/categories', '/submissions'], requirePermission('review'));
 router.use(['/rewards', '/vouchers'], requirePermission('rewards'));
@@ -56,7 +55,6 @@ router.get('/stats', asyncHandler(async (req, res) =>
 router.get('/analytics', asyncHandler(async (req, res) =>
   res.json(await analytics.getAnalytics(req.query))));
 
-// ---------- Submissions ----------
 router.get('/categories', asyncHandler(async (req, res) =>
   res.json({ categories: await review.listCategories() })));
 
@@ -76,7 +74,6 @@ router.get('/submissions/:id/image', asyncHandler(async (req, res) => {
 const approveSchema = z.object({
   category: z.enum(CATEGORIES).optional(),
   quantity: z.coerce.number().int().min(1).max(100).optional(),
-  // Optional: set the points by hand instead of the formula (a reason is then required)
   points: z.coerce.number().int().min(1).max(10000).optional(),
   pointsReason: z.string().trim().max(200).optional(),
 });
@@ -100,7 +97,6 @@ const bulkSchema = z.object({
 router.post('/submissions/bulk', validate(bulkSchema), asyncHandler(async (req, res) =>
   res.json(await review.bulkReview(req.user.id, req.body))));
 
-// ---------- Rewards ----------
 const rewardCreateSchema = z.object({
   name: z.string().trim().min(2).max(120),
   description: z.string().trim().max(500).optional(),
@@ -125,7 +121,6 @@ router.post('/rewards', validate(rewardCreateSchema), asyncHandler(async (req, r
 router.patch('/rewards/:id', validate(rewardUpdateSchema), asyncHandler(async (req, res) =>
   res.json({ reward: await adminRewards.updateReward(req.user.id, idParam(req), req.body) })));
 
-// ---------- Drop-off locations ----------
 const locationBase = {
   name: z.string().trim().min(2).max(120),
   address: z.string().trim().min(3).max(255),
@@ -149,13 +144,10 @@ router.patch('/locations/:id', validate(locationUpdateSchema), asyncHandler(asyn
 router.delete('/locations/:id', asyncHandler(async (req, res) =>
   res.json(await dropoff.deleteLocation(req.user.id, idParam(req)))));
 
-// ---------- Drop-off bookings ----------
-// A branch manager is always limited to its own branch (scopeOf); the others see every branch.
 router.get('/schedules', asyncHandler(async (req, res) =>
   res.json(await schedules.listForAdmin(schedules.scopeOf(req.user), req.query))));
 router.get('/schedules/:id', asyncHandler(async (req, res) =>
   res.json({ booking: await schedules.getForAdmin(schedules.scopeOf(req.user), idParam(req)) })));
-// The branch may give a different number of points than the AI's estimate (a reason is needed then)
 const completeSchema = z.object({
   points: z.coerce.number().int('Points must be a whole number').min(1, 'Points must be at least 1').max(10000, 'Points can be at most 10000').optional(),
   reason: z.string().trim().max(200).optional(),
@@ -165,7 +157,6 @@ router.post('/schedules/:id/complete', validate(completeSchema), asyncHandler(as
 router.post('/schedules/:id/miss', asyncHandler(async (req, res) =>
   res.json({ booking: await schedules.markMissed(req.user.id, schedules.scopeOf(req.user), idParam(req)) })));
 
-// A branch manager's own location: it can change the opening hours, what it accepts and the note
 const branchSchema = z.object({
   hours: locationBase.hours,
   accepts: locationBase.accepts,
@@ -176,7 +167,6 @@ router.get('/my-branch', asyncHandler(async (req, res) =>
 router.patch('/my-branch', validate(branchSchema), asyncHandler(async (req, res) =>
   res.json({ location: await dropoff.updateBranch(req.user.id, req.user.branchLocationId, req.body) })));
 
-// ---------- Recycling assistant: FAQ answers and feedback ----------
 const faqSchema = z.object({
   question: z.string().trim().min(3).max(200),
   answer: z.string().trim().min(3).max(1000),
@@ -191,14 +181,12 @@ router.patch('/assistant/faq/:id', validate(faqSchema.partial().refine((o) => Ob
 router.delete('/assistant/faq/:id', asyncHandler(async (req, res) =>
   res.json(await assistant.deleteFaq(req.user.id, idParam(req)))));
 
-// ---------- Vouchers ----------
 router.get('/vouchers/:code', asyncHandler(async (req, res) =>
   res.json({ voucher: await adminRewards.lookupVoucher(req.params.code) })));
 
 router.post('/vouchers/:code/use', asyncHandler(async (req, res) =>
   res.json({ voucher: await adminRewards.useVoucher(req.user.id, req.params.code) })));
 
-// ---------- Users ----------
 const adjustSchema = z.object({
   amount: z.coerce.number().int().min(-100000).max(100000)
     .refine((n) => n !== 0, 'Amount cannot be 0'),
@@ -219,7 +207,6 @@ router.post('/users/:id/points', validate(adjustSchema), asyncHandler(async (req
 router.patch('/users/:id/status', validate(statusSchema), asyncHandler(async (req, res) =>
   res.json({ result: await adminUsers.setActive(req.user.id, idParam(req), req.body.isActive) })));
 
-// ---------- Community moderation ----------
 router.get('/community/posts', asyncHandler(async (req, res) =>
   res.json(await community.adminListPosts(req.query))));
 
@@ -231,13 +218,11 @@ router.post('/community/posts/:id/hide', validate(hideSchema), asyncHandler(asyn
 router.post('/community/posts/:id/unhide', asyncHandler(async (req, res) =>
   res.json({ post: await community.adminSetPostHidden(req.user.id, idParam(req), false, null) })));
 
-// ---------- Reward picture ----------
 router.post('/rewards/:id/image', uploadPhoto, asyncHandler(async (req, res) => {
   if (!req.file) throw new AppError('Attach a picture in the "photo" field', 400);
   res.json({ reward: await adminRewards.setRewardImage(req.user.id, idParam(req), req.file) });
 }));
 
-// ---------- Comment moderation ----------
 router.get('/community/posts/:id/comments', asyncHandler(async (req, res) =>
   res.json(await community.adminListComments(idParam(req)))));
 
@@ -250,7 +235,6 @@ router.post('/community/comments/:id/unhide', asyncHandler(async (req, res) =>
 router.post('/community/comments/:id/delete', validate(hideSchema), asyncHandler(async (req, res) =>
   res.json({ comment: await community.adminDeleteComment(req.user.id, idParam(req), req.body.reason) })));
 
-// ---------- Motivational messages ----------
 const motivationCreateSchema = z.object({
   kind: z.enum(MOTIVATION_KINDS),
   message: z.string().trim().min(3, 'Message is too short').max(255),
@@ -272,7 +256,6 @@ router.patch('/motivation/:id', validate(motivationUpdateSchema), asyncHandler(a
 router.delete('/motivation/:id', asyncHandler(async (req, res) =>
   res.json(await motivation.deleteMessage(idParam(req)))));
 
-// ---------- Recycling tips (shown in the residents' guide and the daily reminder) ----------
 const tipCreateSchema = z.object({
   text: z.string().trim().min(5, 'Tip is too short').max(500),
   category: z.enum(CATEGORIES).nullable().optional(),
@@ -290,7 +273,6 @@ router.patch('/tips/:id', validate(tipUpdateSchema), asyncHandler(async (req, re
   res.json({ tip: await guide.updateTip(idParam(req), req.body) })));
 router.delete('/tips/:id', asyncHandler(async (req, res) => res.json(await guide.deleteTip(idParam(req)))));
 
-// ---------- Announcements ----------
 const announcementSchema = z.object({
   title: z.string().trim().min(3, 'Title is too short').max(100),
   body: z.string().trim().min(3, 'Message is too short').max(400),
@@ -299,16 +281,13 @@ const announcementSchema = z.object({
 router.post('/announcements', validate(announcementSchema), asyncHandler(async (req, res) =>
   res.status(201).json(await announcements.sendAnnouncement(req.user.id, req.body))));
 
-// ---------- Audit log ----------
 router.get('/audit', asyncHandler(async (req, res) => res.json(await audit.listAuditLogs(req.query))));
 
-// ---------- Administrator accounts ----------
 const adminCreateSchema = z.object({
   name: z.string().trim().min(2).max(100),
   email: z.string().trim().toLowerCase().email().max(255).optional(),
   password: z.string().min(8, 'Password must be at least 8 characters').max(72),
   adminRole: z.enum(ADMIN_ROLES),
-  // branch managers only
   username: z.string().trim().toLowerCase().regex(/^[a-z0-9._-]{3,30}$/, 'The username needs 3 to 30 letters, numbers, dots, dashes or underscores').optional(),
   branchLocationId: z.coerce.number().int().positive().optional(),
 });
@@ -326,7 +305,6 @@ router.post('/admins', validate(adminCreateSchema), asyncHandler(async (req, res
 router.patch('/admins/:id', validate(adminUpdateSchema), asyncHandler(async (req, res) =>
   res.json({ admin: await adminAccounts.updateAdmin(req.user.id, idParam(req), req.body) })));
 
-// ---------- Reports from residents ----------
 router.get('/reports', asyncHandler(async (req, res) => res.json(await moderation.listReports(req.query))));
 
 const resolveSchema = z.object({
@@ -337,15 +315,13 @@ const resolveSchema = z.object({
 router.post('/reports/:id/resolve', validate(resolveSchema), asyncHandler(async (req, res) =>
   res.json({ report: await moderation.resolveReport(req.user.id, idParam(req), req.body) })));
 
-// ---------- CSV exports ----------
 router.get('/export/:kind', asyncHandler(async (req, res) => {
   const { filename, csv } = await exports_.exportCsv(req.params.kind, req.query);
   res.set('Content-Type', 'text/csv; charset=utf-8');
   res.set('Content-Disposition', `attachment; filename="${filename}"`);
-  res.send(`﻿${csv}`); // the byte-order mark makes Excel read the file as UTF-8
+  res.send(`﻿${csv}`);
 }));
 
-// ---------- Warn a resident ----------
 router.post('/users/:id/warn', validate(hideSchema), asyncHandler(async (req, res) =>
   res.json({ result: await adminUsers.warnUser(req.user.id, idParam(req), req.body.reason) })));
 

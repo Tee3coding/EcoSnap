@@ -7,7 +7,6 @@ import 'package:ecosnap/features/admin/widgets/admin_widgets.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 
-// Admin view of every comment on one post: read, hide, delete, and open the author's account
 class AdminPostCommentsScreen extends StatefulWidget {
   final int postId;
   const AdminPostCommentsScreen({super.key, required this.postId});

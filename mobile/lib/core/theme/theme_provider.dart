@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-// Remembers whether the user wants System, Light or Dark and keeps it between launches
 class ThemeProvider extends ChangeNotifier {
   static const _key = 'theme_mode';
   ThemeMode mode = ThemeMode.system;

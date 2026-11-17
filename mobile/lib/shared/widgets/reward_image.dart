@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-// The picture of a reward / voucher. Shows nothing when the reward has no picture.
 class RewardImage extends StatelessWidget {
   final String? url;
   final double height;

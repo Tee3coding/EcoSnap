@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-// Lays cards out in [columns] columns where every card in a row is as tall as the tallest one
 class EqualGrid extends StatelessWidget {
   final List<Widget> children;
   final int columns;

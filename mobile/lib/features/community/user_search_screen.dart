@@ -9,8 +9,6 @@ import 'package:ecosnap/features/community/user_row_tile.dart';
 import 'package:ecosnap/shared/utils/recent_searches.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 
-// Find residents by name and follow them. Nothing is listed until something is typed;
-// before that the recent searches (newest first, at most 8) are shown.
 class UserSearchScreen extends StatefulWidget {
   const UserSearchScreen({super.key});
 
@@ -19,7 +17,7 @@ class UserSearchScreen extends StatefulWidget {
 }
 
 class _UserSearchScreenState extends State<UserSearchScreen> {
-  late final RecentSearches _recent = RecentSearches('recent_people_searches_${context.read<AuthProvider>().user?.id}'); // one list per account
+  late final RecentSearches _recent = RecentSearches('recent_people_searches_${context.read<AuthProvider>().user?.id}');
   final _query = TextEditingController();
   List<String> _recents = [];
   Timer? _debounce;
@@ -65,7 +63,7 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
     });
     try {
       final data = await context.read<AuthProvider>().api.get('/community/users?search=${Uri.encodeQueryComponent(term)}');
-      if (!mounted || term != _query.text.trim()) return; // the text changed while waiting
+      if (!mounted || term != _query.text.trim()) return;
       setState(() {
         _items = (data['items'] as List).cast<Map<String, dynamic>>();
         _loading = false;

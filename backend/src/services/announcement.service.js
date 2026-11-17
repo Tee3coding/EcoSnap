@@ -1,8 +1,6 @@
 import { pool } from '../config/db.js';
 import { notifyMany } from './notification.service.js';
 
-// Sends one announcement to every active resident who has not switched announcements off.
-// Returns how many residents were targeted (before their own preference is applied).
 export async function sendAnnouncement(adminId, { title, body }) {
   const [users] = await pool.query("SELECT user_id FROM users WHERE role = 'user' AND is_active = 1");
   const ids = users.map((u) => u.user_id);

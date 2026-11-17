@@ -9,7 +9,6 @@ import 'package:ecosnap/features/admin/widgets/grid_rows.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 
-// Admin moderation: see community posts and hide or restore them
 class AdminCommunityPage extends StatefulWidget {
   const AdminCommunityPage({super.key});
 

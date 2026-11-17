@@ -4,8 +4,6 @@ import { notifyMany } from '../services/notification.service.js';
 import { pick } from '../utils/motivation.js';
 import { randomMessage } from '../services/motivation.service.js';
 
-// Sends one motivational notification to every active resident who has not submitted a photo today.
-// Returns how many residents were notified.
 export async function sendDailyReminder() {
   const [users] = await pool.query(
     `SELECT u.user_id FROM users u
@@ -27,11 +25,8 @@ export async function sendDailyReminder() {
   return users.length;
 }
 
-// Days before a voucher expires when the resident gets a reminder
 export const EXPIRY_WARNING_DAYS = 3;
 
-// Tells residents about unused vouchers that expire within EXPIRY_WARNING_DAYS (once per voucher).
-// Returns how many vouchers were reminded about.
 export async function sendVoucherExpiryReminders() {
   const [rows] = await pool.query(
     `SELECT d.redemption_id, d.user_id, d.voucher_code, d.expires_at, w.reward_name
@@ -56,8 +51,6 @@ export async function sendVoucherExpiryReminders() {
   return rows.length;
 }
 
-// Runs every day at 10:00 server time. Set REMINDERS_ENABLED=false to turn it off,
-// or REMINDER_CRON to change the time (for example "0 18 * * *" for 18:00).
 export function startReminders() {
   if (process.env.REMINDERS_ENABLED === 'false') {
     console.log('Daily reminders are off (REMINDERS_ENABLED=false).');

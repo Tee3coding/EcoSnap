@@ -5,9 +5,6 @@ import { addMinutes, isValidDate, prettySlot, slotStarts, toDateTime, TIME_RE } 
 import { awardPoints } from './points.service.js';
 import { notifyUser } from './notification.service.js';
 
-// A booking is a drop-off appointment: a resident whose photo was approved automatically brings the item
-// to a branch (a drop-off location) at a chosen time. The points stay on hold until the branch confirms it.
-
 const SELECT = `
   SELECT sc.schedule_id, sc.submission_id, sc.user_id, sc.location_id, sc.status,
          DATE_FORMAT(sc.slot_start, '%Y-%m-%d') AS d, DATE_FORMAT(sc.slot_start, '%H:%i') AS t,
@@ -38,7 +35,6 @@ const toDto = (r) => ({
   },
   resident: { id: r.user_id, name: r.user_name, email: r.user_email },
   item: { description: r.item_description, category: r.category_name, quantity: r.quantity },
-  // held while waiting, the amount that was given once completed
   points: r.status === 'completed' ? Number(r.points_awarded) : Number(r.points_held),
   dropOffBy: r.hold_until,
 });
@@ -49,12 +45,9 @@ const audit = (actorId, action, targetId, details) =>
     [actorId, action, targetId, JSON.stringify(details)]
   );
 
-// Who an administrator may see: a branch manager only its own branch, everyone else all of them.
-// A manager without a branch sees nothing (-1 matches no location).
 export const scopeOf = (user) =>
   user?.adminRole === 'branch_manager' ? { locationId: user.branchLocationId ?? -1 } : { locationId: null };
 
-// ---------------------------------------------------------------- time slots
 async function clock(db = pool) {
   const [[r]] = await db.query(
     `SELECT DATE_FORMAT(NOW(), '%Y-%m-%d') AS today, DATE_FORMAT(NOW(), '%H:%i') AS now_time,
@@ -62,7 +55,6 @@ async function clock(db = pool) {
   return r;
 }
 
-// Every slot of one day at one place, with how many places are left
 export async function listSlots(locationId, date) {
   if (!isValidDate(date)) throw new AppError('Choose a valid date', 400);
   const [places] = await pool.query('SELECT location_id, name, hours FROM drop_off_locations WHERE location_id = ? AND is_active = 1', [locationId]);
@@ -86,7 +78,6 @@ export async function listSlots(locationId, date) {
   };
 }
 
-// Checks that a slot can be booked (inside a transaction, so two people cannot take the last place)
 async function checkSlot(conn, { location, submissionId, date, time, ignoreId = 0 }) {
   if (!isValidDate(date) || !TIME_RE.test(time)) throw new AppError('Choose a valid day and time', 400);
   if (!slotStarts(location.hours, BOOKING.SLOT_MINUTES).includes(time)) {
@@ -107,7 +98,6 @@ async function checkSlot(conn, { location, submissionId, date, time, ignoreId = 
   return { start, end: addMinutes(date, time, BOOKING.SLOT_MINUTES) };
 }
 
-// ---------------------------------------------------------------- residents
 export async function createBooking(userId, { submissionId, locationId, date, time }) {
   const conn = await pool.getConnection();
   let id;
@@ -165,7 +155,6 @@ export async function getMine(userId, id) {
   return toDto(rows[0]);
 }
 
-// Locks the booking and checks the 2-hour change window
 async function lockOwn(conn, userId, id) {
   const [rows] = await conn.query(
     `SELECT sc.*, TIMESTAMPDIFF(MINUTE, NOW(), sc.slot_start) AS mins_left FROM schedules sc WHERE sc.schedule_id = ? AND sc.user_id = ? FOR UPDATE`,
@@ -216,7 +205,6 @@ export async function cancelBooking(userId, id) {
   return getMine(userId, id);
 }
 
-// ---------------------------------------------------------------- administrators
 const FILTERS = {
   upcoming: `sc.status = 'scheduled' AND sc.slot_start >= NOW()`,
   today: `sc.status = 'scheduled' AND DATE(sc.slot_start) = CURDATE()`,
@@ -252,7 +240,6 @@ export async function listForAdmin(scope, { status = 'upcoming', locationId, dat
   };
 }
 
-// A booking outside the manager's branch looks like it does not exist
 async function ownedBy(db, scope, id, lock = false) {
   const [rows] = await db.query(`${SELECT} WHERE sc.schedule_id = ? ${lock ? 'FOR UPDATE' : ''}`, [id]);
   const row = rows[0];
@@ -264,9 +251,6 @@ export async function getForAdmin(scope, id) {
   return toDto(await ownedBy(pool, scope, id));
 }
 
-// The branch confirms the resident came: the held points are given and the photo becomes approved
-// The AI's estimate of the points can be wrong, so the branch may give a different number (1 to 10000).
-// A changed number needs a short reason, which is kept in the points history and the audit log.
 export async function completeBooking(adminId, scope, id, { points: manualPoints, reason } = {}) {
   const conn = await pool.getConnection();
   let result;
@@ -341,11 +325,9 @@ export async function markMissed(adminId, scope, id) {
   return getForAdmin(scope, id);
 }
 
-// ---------------------------------------------------------------- background work (every few minutes)
 export async function runScheduleMaintenance() {
   const done = { missed: 0, expired: 0, reminded: 0 };
 
-  // 1. bookings nobody completed become Missed an hour after their slot
   const [late] = await pool.query(
     `${SELECT} WHERE sc.status = 'scheduled' AND sc.slot_end < DATE_SUB(NOW(), INTERVAL ? MINUTE)`, [BOOKING.MISSED_AFTER_MINUTES]);
   for (const r of late) {
@@ -359,7 +341,6 @@ export async function runScheduleMaintenance() {
     });
   }
 
-  // 2. held points are lost when the deadline passes
   const [expired] = await pool.query(
     `SELECT submission_id, user_id, points_held FROM submissions WHERE status = ? AND hold_expires_at IS NOT NULL AND hold_expires_at < NOW()`,
     [STATUS.AUTO_APPROVED]);
@@ -379,7 +360,6 @@ export async function runScheduleMaintenance() {
     });
   }
 
-  // 3. a reminder before the booking
   const [soon] = await pool.query(
     `${SELECT} WHERE sc.status = 'scheduled' AND sc.reminded = 0 AND sc.slot_start BETWEEN NOW() AND DATE_ADD(NOW(), INTERVAL ? MINUTE)`,
     [BOOKING.REMIND_BEFORE_MINUTES]);

@@ -16,8 +16,8 @@ class AdminAnalyticsPage extends StatefulWidget {
 }
 
 class _AdminAnalyticsPageState extends State<AdminAnalyticsPage> {
-  String _period = 'week'; // 'week' = Monday to Sunday, 'month' = a calendar month
-  int _offset = 0; // 0 = this week/month, 1 = the one before, and so on
+  String _period = 'week';
+  int _offset = 0;
   late Future<Map<String, dynamic>> _future;
 
   @override
@@ -45,7 +45,6 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage> {
   String _ms(num? v) => v == null ? '-' : '${v.round()} ms';
   int _i(Object? v) => (v as num?)?.toInt() ?? 0;
 
-  // Two cards side by side on a wide screen, stacked on a narrow one
   Widget _pair(Widget a, Widget b, {int flexA = 1, int flexB = 1}) {
     return LayoutBuilder(builder: (context, box) {
       if (box.maxWidth < 820) return Column(children: [a, const SizedBox(height: 20), b]);
@@ -57,12 +56,9 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage> {
   }
 
   Widget _circleButton(IconData icon, String tip, VoidCallback? onTap) {
-    return IconButton.filled(
+    return IconButton(
       style: IconButton.styleFrom(
-        backgroundColor: context.scheme.surface,
-        foregroundColor: context.scheme.onSurface,
-        disabledBackgroundColor: context.scheme.surface.withValues(alpha: 0.5),
-        elevation: 2,
+        foregroundColor: context.scheme.primary,
         shadowColor: context.scheme.shadow.withValues(alpha: 0.2),
         minimumSize: const Size(52, 52),
       ),

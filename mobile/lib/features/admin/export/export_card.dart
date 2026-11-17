@@ -9,7 +9,6 @@ import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/shared/utils/file_download.dart';
 import 'package:ecosnap/shared/widgets/app_dropdown.dart';
 
-// Download a report as a CSV file (opens in Excel or Google Sheets)
 class ExportCard extends StatefulWidget {
   const ExportCard({super.key});
 
@@ -56,7 +55,6 @@ class _ExportCardState extends State<ExportCard> {
       if (saved) {
         messenger.showSnackBar(SnackBar(content: Text('Downloaded $name')));
       } else {
-        // Not on the website: copy the CSV text instead
         await Clipboard.setData(ClipboardData(text: utf8.decode(bytes, allowMalformed: true)));
         messenger.showSnackBar(const SnackBar(content: Text('CSV copied to the clipboard. Paste it into a spreadsheet.')));
       }

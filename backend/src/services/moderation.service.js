@@ -9,7 +9,6 @@ const snippet = (t, n = 140) => {
   return s.length > n ? `${s.slice(0, n - 3)}...` : s;
 };
 
-// Reports from residents, with a preview of what was reported
 export async function listReports({ status = 'open', page = 1, limit = 20 } = {}) {
   if (!['open', 'resolved', 'dismissed', 'all'].includes(status)) throw new AppError('Invalid status', 400);
   const p = Math.max(1, Number.parseInt(page, 10) || 1);
@@ -50,7 +49,7 @@ export async function listReports({ status = 'open', page = 1, limit = 20 } = {}
       handledAt: r.handled_at,
       reporterName: r.reporter_name,
       preview: r.target_type === 'user' ? null : (r.content === null ? null : snippet(r.content)),
-      contentStatus: r.content_status ?? null, // 'hidden' once moderated; null if the content was deleted
+      contentStatus: r.content_status ?? null,
       owner: r.owner_id ? { id: r.owner_id, name: r.owner_name } : null,
       reportCount: Number(r.report_count),
     })),
@@ -58,8 +57,6 @@ export async function listReports({ status = 'open', page = 1, limit = 20 } = {}
   };
 }
 
-// dismiss: nothing wrong. hide: hide the post or comment. delete: remove the comment.
-// warn: send the author a warning. Every other open report on the same target is closed too.
 export async function resolveReport(adminId, reportId, { action, note }) {
   const [rows] = await pool.query('SELECT * FROM reports WHERE report_id = ?', [reportId]);
   if (!rows.length) throw new AppError('Report not found', 404);
@@ -78,7 +75,7 @@ export async function resolveReport(adminId, reportId, { action, note }) {
       if (type === 'post') await adminSetPostHidden(adminId, id, true, note);
       else await adminSetCommentHidden(adminId, id, true, note);
     } catch (err) {
-      if (err.status !== 409) throw err; // already hidden is fine
+      if (err.status !== 409) throw err;
     }
   } else if (action === 'delete') {
     await adminDeleteComment(adminId, id, note);

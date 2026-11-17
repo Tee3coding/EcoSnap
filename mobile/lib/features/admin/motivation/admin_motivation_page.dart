@@ -8,7 +8,6 @@ import 'package:ecosnap/features/admin/widgets/admin_widgets.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 
-// Lets an admin edit the motivational lines added to notifications and the daily reminder.
 class AdminMotivationPage extends StatefulWidget {
   const AdminMotivationPage({super.key});
 
@@ -124,7 +123,6 @@ class _AdminMotivationPageState extends State<AdminMotivationPage> {
   }
 }
 
-// Every message of one kind: edit, delete, switch on or off, add a new one
 class _KindDialog extends StatefulWidget {
   final String kind;
   final ApiClient api;

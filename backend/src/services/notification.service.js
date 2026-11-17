@@ -4,8 +4,6 @@ import { randomMessage } from './motivation.service.js';
 
 const MOTIVATED_TYPES = new Set(['points_earned', 'review_result', 'redemption']);
 
-// Optional notifications a resident can switch off. Everything else (points, rejections,
-// redemptions, warnings) is always sent.
 const PREF_BY_TYPE = {
   tip: 'reminders',
   new_follower: 'community',
@@ -30,10 +28,9 @@ async function sendToTokens(tokens, title, body, data) {
     const res = await messaging.sendEachForMulticast({
       tokens: chunk,
       notification: { title, body },
-      data, // FCM requires every value to be a string
+      data,
       android: { priority: 'high' },
     });
-    // Forget tokens that no longer work (app uninstalled, data cleared)
     const dead = [];
     res.responses.forEach((r, j) => {
       if (!r.success && DEAD_TOKEN_CODES.has(r.error?.code)) dead.push(chunk[j]);
@@ -42,14 +39,10 @@ async function sendToTokens(tokens, title, body, data) {
   }
 }
 
-// Saves the notification for each user (the in-app list) and sends one push batch.
-// `related` ({ type: 'post' | 'user', id }) says what to open when it is tapped.
-// It never throws, so a notification problem can never break the real action.
 export async function notifyMany(userIds, { type, title, body, related = null, data = {}, pref = null }) {
   let ids = [...new Set(userIds)].filter(Boolean);
   if (!ids.length) return;
 
-  // Leave out the people who switched this kind of notification off
   const prefKey = pref ?? PREF_BY_TYPE[type];
   if (prefKey && PREF_KEYS.includes(prefKey)) {
     try {
@@ -63,12 +56,10 @@ export async function notifyMany(userIds, { type, title, body, related = null, d
     if (!ids.length) return;
   }
 
-  // What the app opens when this is tapped: a post or user, or a screen name (history, vouchers, ...)
   const target = related ?? (data.screen && data.screen !== 'post' ? { type: data.screen, id: null } : null);
 
-  // Approvals, rejections and redemptions end with a short encouraging line
   const motivation = MOTIVATED_TYPES.has(type) ? await randomMessage(type) : null;
-  const sentence = /[.!?]$/.test(body.trim()) ? body.trim() : `${body.trim()}.`; // keep the two sentences apart
+  const sentence = /[.!?]$/.test(body.trim()) ? body.trim() : `${body.trim()}.`;
   const fullBody = motivation ? `${sentence} ${motivation}` : body;
 
   try {
@@ -131,7 +122,6 @@ export async function markAllRead(userId) {
   await pool.query('UPDATE notifications SET is_read = 1 WHERE user_id = ? AND is_read = 0', [userId]);
 }
 
-// A device token belongs to one user. If another account logs in on the same phone, it moves.
 export async function registerDevice(userId, token, platform) {
   await pool.query(
     `INSERT INTO device_tokens (user_id, fcm_token, platform) VALUES (?, ?, ?)
@@ -144,7 +134,6 @@ export async function removeDevice(userId, token) {
   await pool.query('DELETE FROM device_tokens WHERE fcm_token = ? AND user_id = ?', [token, userId]);
 }
 
-// ---------- Preferences ----------
 export async function getPreferences(userId) {
   const [rows] = await pool.query(
     'SELECT reminders, community, announcements FROM user_notification_prefs WHERE user_id = ?', [userId]);

@@ -1,9 +1,5 @@
 import 'package:flutter/material.dart';
 
-// The EcoSnap look. Green is the brand and the main action, amber is only for points and rewards,
-// red only for danger, blue only for information. The mockups in design/ show every screen.
-
-// Extra colours that Material's ColorScheme has no slot for. Read them with context.colors.
 @immutable
 class AppColors extends ThemeExtension<AppColors> {
   final Color success;
@@ -12,7 +8,7 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color warnSoft;
   final Color info;
   final Color infoSoft;
-  final Color accent; // points and rewards
+  final Color accent;
   final Color accentSoft;
   final Color accentDark;
   final Color dangerSoft;
@@ -112,7 +108,7 @@ class AppTheme {
           onPrimaryContainer: Color(0xFF155C39),
           secondary: Color(0xFFF2A93B),
           onSecondary: Color(0xFF2A1B00),
-          secondaryContainer: Color(0xFFDDF0E4), // tonal buttons are green; amber is only for points and rewards
+          secondaryContainer: Color(0xFFDDF0E4),
           onSecondaryContainer: Color(0xFF155C39),
           tertiary: Color(0xFF2F6FDE),
           onTertiary: Colors.white,
@@ -175,7 +171,7 @@ class AppTheme {
       brightness: b,
       colorScheme: s,
       useMaterial3: true,
-      fontFamily: 'Segoe UI', // the mockups use it; devices without it fall back to Roboto
+      fontFamily: 'Segoe UI',
       fontFamilyFallback: const ['Roboto', 'Helvetica Neue', 'Arial'],
     );
     final text = base.textTheme

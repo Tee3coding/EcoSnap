@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 const _palette = [Color(0xFF3A7CA5), Color(0xFF2E8B57), Color(0xFF5B8C5A), Color(0xFFC0703A), Color(0xFFB5506C), Color(0xFF7B5EA7)];
 
-// A round profile picture, or the first letter of the name on a colour taken from the name
 class UserAvatar extends StatelessWidget {
   final String? url;
   final String name;

@@ -11,8 +11,6 @@ import 'package:ecosnap/shared/utils/format_schedule.dart';
 import 'package:ecosnap/shared/widgets/app_dropdown.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 
-// Admin: drop-off bookings. A super administrator sees every branch (and can filter by branch);
-// a branch manager sees only its own branch, and the server enforces that on every request.
 class AdminSchedulesPage extends StatefulWidget {
   const AdminSchedulesPage({super.key});
 
@@ -24,7 +22,7 @@ class _AdminSchedulesPageState extends State<AdminSchedulesPage> {
   late Future<Map<String, dynamic>> _future;
   List<Map<String, dynamic>> _branches = [];
   String _status = 'upcoming';
-  int? _branch; // super administrators only
+  int? _branch;
   String _query = '';
   bool _busy = false;
 
@@ -42,14 +40,12 @@ class _AdminSchedulesPageState extends State<AdminSchedulesPage> {
   Future<Map<String, dynamic>> _load() => _api.get('/admin/schedules?status=$_status${_branch == null ? '' : '&locationId=$_branch'}');
   void _reload() => setState(() { _future = _load(); });
 
-  // The branch filter lists every location (a branch manager has no filter and may not read this)
   Future<void> _loadBranches() async {
     if (_manager || context.read<AuthProvider>().user?.can('locations') != true) return;
     try {
       final data = await _api.get('/admin/locations');
       if (mounted) setState(() => _branches = (data['locations'] as List).cast<Map<String, dynamic>>());
     } on ApiException {
-      // the filter just stays empty
     }
   }
 
@@ -65,7 +61,7 @@ class _AdminSchedulesPageState extends State<AdminSchedulesPage> {
           if (result['reason'] != null) 'reason': result['reason'],
         });
         messenger.showSnackBar(SnackBar(content: Text('Drop-off completed. ${res['points']} points given to ${b['resident']['name']}.')));
-        _status = 'completed'; // show it where it went
+        _status = 'completed';
       } else {
         await _api.post('/admin/schedules/${b['id']}/miss', {});
         messenger.showSnackBar(const SnackBar(content: Text('Marked as missed.')));
@@ -228,8 +224,6 @@ Widget _statusChip(String status) => switch (status) {
       _ => const StatusChip('Scheduled', tone: Tone.info),
     };
 
-// Details of one booking. For a booking that is still scheduled it pops
-// { action: 'complete', points, reason } (the branch may change the AI's points) or { action: 'miss' }.
 class _BookingDialog extends StatefulWidget {
   final Map<String, dynamic> booking;
   const _BookingDialog({required this.booking});

@@ -29,7 +29,6 @@ class SubmissionResultScreen extends StatelessWidget {
     final rejected = result.status == 'rejected';
     final c = context.colors;
     final confidence = result.confidence;
-    // approved automatically: the points are on hold until a branch confirms the drop-off
     final auto = result.canSchedule;
     final tone = rejected ? Tone.danger : (auto ? Tone.success : Tone.warn);
     final (bg, fg) = toneColors(context, tone);

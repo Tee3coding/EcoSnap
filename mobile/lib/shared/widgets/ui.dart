@@ -1,11 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:ecosnap/core/theme/app_theme.dart';
 
-// Small building blocks that give every screen the same look (see design/png/system).
-
 enum Tone { success, warn, danger, info, neutral, accent }
 
-// (soft background, strong foreground) for a tone, in the current light or dark theme
 (Color, Color) toneColors(BuildContext context, Tone tone) {
   final c = context.colors;
   switch (tone) {
@@ -24,14 +21,12 @@ enum Tone { success, warn, danger, info, neutral, accent }
   }
 }
 
-// Status pill: replaces coloured words such as "Approved" or "Waiting"
 class StatusChip extends StatelessWidget {
   final String label;
   final Tone tone;
   final IconData? icon;
   const StatusChip(this.label, {super.key, this.tone = Tone.neutral, this.icon});
 
-  // Picks a tone for the status words used in the app
   factory StatusChip.status(String status, {Key? key}) {
     switch (status) {
       case 'approved':
@@ -70,10 +65,9 @@ class StatusChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (bg, fg) = toneColors(context, tone);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(99)),
+    final (_, fg) = toneColors(context, tone);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -85,7 +79,6 @@ class StatusChip extends StatelessWidget {
   }
 }
 
-// Rounded square with an icon in a soft colour (leading element of list rows)
 class IconTile extends StatelessWidget {
   final IconData icon;
   final Tone tone;
@@ -104,7 +97,6 @@ class IconTile extends StatelessWidget {
   }
 }
 
-// The one big green card per screen that shows the key number
 class HeroCard extends StatelessWidget {
   final Widget child;
   final EdgeInsets padding;
@@ -154,7 +146,6 @@ class SectionHeader extends StatelessWidget {
   }
 }
 
-// Friendly empty state with an optional next step
 class EmptyState extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -195,7 +186,6 @@ class EmptyState extends StatelessWidget {
   }
 }
 
-// Error with a retry button
 class ErrorState extends StatelessWidget {
   final String message;
   final VoidCallback? onRetry;
@@ -231,7 +221,6 @@ class ErrorState extends StatelessWidget {
   }
 }
 
-// A light band that sweeps from left to right over its child (used on the loading skeletons)
 class Shimmer extends StatefulWidget {
   final Widget child;
   const Shimmer({super.key, required this.child});
@@ -268,16 +257,14 @@ class _ShimmerState extends State<Shimmer> with SingleTickerProviderStateMixin {
   }
 }
 
-// Moves a gradient from fully left of the box to fully right of it
 class _SlideGradient extends GradientTransform {
-  final double t; // 0 to 1
+  final double t;
   const _SlideGradient(this.t);
 
   @override
   Matrix4? transform(Rect bounds, {TextDirection? textDirection}) => Matrix4.translationValues(bounds.width * (t * 2 - 1) * 1.4, 0, 0);
 }
 
-// Grey placeholder rows shown while a list loads (instead of a bare spinner)
 class SkeletonList extends StatelessWidget {
   final int rows;
   final double rowHeight;
@@ -319,7 +306,6 @@ class SkeletonList extends StatelessWidget {
   }
 }
 
-// A card row: leading tile, title, subtitle, trailing value or chevron
 class AppRow extends StatelessWidget {
   final Widget? leading;
   final String title;
@@ -358,8 +344,6 @@ class AppRow extends StatelessWidget {
   }
 }
 
-// Asks a yes/no question in a centred dialog (icon, title, text, Cancel and a confirm button).
-// The confirm button is red when [danger] is true. Returns true if confirmed.
 Future<bool> confirmSheet(BuildContext context, {required String title, String? message, required String confirmLabel, bool danger = false, IconData? icon}) async {
   final ok = await showDialog<bool>(
     context: context,

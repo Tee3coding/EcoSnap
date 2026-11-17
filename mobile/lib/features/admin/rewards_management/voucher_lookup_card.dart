@@ -6,7 +6,6 @@ import 'package:ecosnap/features/admin/widgets/admin_widgets.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/shared/utils/format.dart';
 
-// "Check a voucher": look a code up and mark it as used when the resident collects the reward
 class VoucherLookupCard extends StatefulWidget {
   const VoucherLookupCard({super.key});
 

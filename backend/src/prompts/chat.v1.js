@@ -1,8 +1,5 @@
 export const CHAT_PROMPT_VERSION = 'v2';
 
-// The rules Gemini follows when a resident types a question. `facts` is built from the database
-// (point values, limits, FAQ answers, and the resident's own data when they ask about it), so the
-// assistant never has to guess a number. The reply is JSON so the server can check it.
 export const chatSystemPrompt = (facts) => `You are EcoSnap's recycling assistant, inside a phone app where residents photograph recyclable waste, earn points, redeem rewards and drop items off at branches.
 
 Rules you must follow:

@@ -6,7 +6,6 @@ import { asyncHandler, AppError } from '../utils/error.js';
 import { DATE_RE, TIME_RE } from '../utils/schedule.js';
 import * as schedules from '../services/schedule.service.js';
 
-// Residents book, change and cancel their own drop-offs
 const router = Router();
 router.use(requireAuth);
 

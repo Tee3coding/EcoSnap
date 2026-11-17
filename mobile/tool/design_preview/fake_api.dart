@@ -3,7 +3,6 @@ import 'dart:typed_data';
 import 'package:http_parser/http_parser.dart' show MediaType;
 import 'package:ecosnap/core/network/api_client.dart';
 
-// Demo data for the design preview: every screen can be opened without a backend or database.
 const _photoB64 = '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';
 final photoUrl = 'data:image/jpeg;base64,$_photoB64';
 
@@ -54,7 +53,7 @@ String _ago(int hours) => DateTime.now().subtract(Duration(hours: hours)).toUtc(
 
 class FakeApi extends ApiClient {
   final bool admin;
-  final bool branch; // a branch manager (Suria KLCC) instead of the super administrator
+  final bool branch;
   FakeApi({this.admin = false, this.branch = false});
 
   static const permissions = ['review', 'rewards', 'analytics', 'users', 'community', 'messages', 'audit', 'admins', 'export', 'locations', 'schedules', 'dashboard'];
@@ -133,10 +132,8 @@ class FakeApi extends ApiClient {
     final p = path.split('?').first;
     final q = Uri.parse('http://x$path').queryParameters;
 
-    // ---------------- account
     if (p == '/auth/me') return {'user': _me};
 
-    // ---------------- resident
     if (p == '/me/impact') {
       return {
         'totalSubmissions': 51,
@@ -223,7 +220,6 @@ class FakeApi extends ApiClient {
       };
     }
 
-    // ---------------- community
     if (p == '/admin/locations/search') {
       return {
         'places': [
@@ -232,7 +228,6 @@ class FakeApi extends ApiClient {
         ]
       };
     }
-    // ---------------- chat assistant
     if (p == '/chat/options') {
       return {
         'options': [
@@ -268,7 +263,6 @@ class FakeApi extends ApiClient {
         ],
       };
     }
-    // ---------------- drop-off bookings
     if (p == '/schedules/slots') {
       final day = q['date'] ?? _ymd(0);
       final slots = <Map<String, dynamic>>[];
@@ -383,7 +377,6 @@ class FakeApi extends ApiClient {
       return {'items': [{'id': 3, 'name': 'Daniel Wong', 'avatarUrl': null}, {'id': 7, 'name': 'Farid Ismail', 'avatarUrl': null}]};
     }
 
-    // ---------------- admin
     if (p == '/admin/stats') {
       return {
         'pendingReviews': 7,

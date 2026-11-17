@@ -2,11 +2,6 @@ import 'dotenv/config';
 import { pool } from '../src/config/db.js';
 import { runMigrations } from '../src/config/migrate.js';
 
-// Usage:  node scripts/seed-locations.js            add the demo drop-off points (and correct ones added earlier)
-//         node scripts/seed-locations.js --clean    remove the demo drop-off points (matched by name)
-// These are real malls, but the opening hours and accepted items are made up for the demo.
-// Coordinates were checked against OpenStreetMap (2026-11-12).
-
 const SAMPLES = [
   ['Suria KLCC', 'Kuala Lumpur City Centre, Kuala Lumpur', 'Kuala Lumpur', 3.1574, 101.7124, '10:00 - 22:00', 'plastic,paper,glass', 'Next to the Customer Service counter'],
   ['Mid Valley Megamall', 'Lingkaran Syed Putra, Kuala Lumpur', 'Kuala Lumpur', 3.1177, 101.6774, '10:00 - 22:00', 'ewaste,metal', 'E-waste bin on the lower ground floor'],
@@ -26,11 +21,9 @@ if (process.argv.includes('--clean')) {
 } else {
   let added = 0;
   for (const [name, address, area, lat, lng, hours, accepts, note] of SAMPLES) {
-    // places added earlier were called "... (sample)"; drop that ending
     await pool.query('UPDATE drop_off_locations SET name = ? WHERE name = ?', [name, `${name} (sample)`]);
     const [exists] = await pool.query('SELECT 1 FROM drop_off_locations WHERE name = ?', [name]);
     if (exists.length) {
-      // a place added earlier: bring its details up to date
       await pool.query('UPDATE drop_off_locations SET address = ?, area = ?, latitude = ?, longitude = ? WHERE name = ?', [address, area, lat, lng, name]);
       continue;
     }

@@ -2,9 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/features/admin/widgets/admin_widgets.dart';
 
-// Add or edit one FAQ answer for the recycling assistant. Pops a map ready for the API, or {'delete': true}.
 class FaqFormDialog extends StatefulWidget {
-  final Map<String, dynamic>? faq; // null means "add"
+  final Map<String, dynamic>? faq;
   const FaqFormDialog({super.key, this.faq});
 
   @override
@@ -30,7 +29,6 @@ class _FaqFormDialogState extends State<FaqFormDialog> {
     super.dispose();
   }
 
-  // Adds what is typed as a keyword (lower case, no repeats). A comma adds several at once.
   void _addKeyword() {
     final words = _keyword.text.split(',').map((w) => w.replaceAll(RegExp(r'\s+'), ' ').trim().toLowerCase()).where((w) => w.isNotEmpty);
     setState(() {
@@ -49,7 +47,7 @@ class _FaqFormDialogState extends State<FaqFormDialog> {
   }
 
   void _save() {
-    if (_keyword.text.trim().isNotEmpty) _addKeyword(); // a word still being typed counts
+    if (_keyword.text.trim().isNotEmpty) _addKeyword();
     if (!_formKey.currentState!.validate()) return;
     Navigator.pop(context, {
       'question': _question.text.trim(),

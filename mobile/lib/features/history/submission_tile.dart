@@ -8,13 +8,11 @@ import 'package:ecosnap/shared/utils/format_history.dart';
 import 'package:ecosnap/shared/widgets/auth_image.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 
-// One row of the Submissions history: the photo, what it was, when, and one status chip
 class SubmissionTile extends StatelessWidget {
   final Map<String, dynamic> s;
-  final VoidCallback? onChanged; // called after a booking was made or changed, so the list can reload
+  final VoidCallback? onChanged;
   const SubmissionTile({super.key, required this.s, this.onChanged});
 
-  // An automatically approved photo: tap to book a drop-off, or to see the booking
   Future<void> _open(BuildContext context) async {
     final id = (s['id'] as num).toInt();
     final bookingId = (s['bookingId'] as num?)?.toInt();
@@ -34,7 +32,7 @@ class SubmissionTile extends StatelessWidget {
     final category = (s['finalCategory'] ?? s['aiCategory']) as String?;
 
     final held = (s['pointsHeld'] as num?)?.toInt() ?? 0;
-    final bookingAt = s['bookingAt'] as String?; // "2026-11-20 14:30"
+    final bookingAt = s['bookingAt'] as String?;
     String title;
     Widget chip;
     switch (status) {

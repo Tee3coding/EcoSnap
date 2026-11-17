@@ -2,9 +2,8 @@ import { pool } from '../config/db.js';
 import { AppError } from '../utils/error.js';
 import { publicUrl } from './storage.service.js';
 
-// Points earned from approved photos in the period (adjustments and redemptions do not count)
 const PERIOD_START = {
-  week: 'DATE_SUB(CURDATE(), INTERVAL WEEKDAY(CURDATE()) DAY)', // Monday
+  week: 'DATE_SUB(CURDATE(), INTERVAL WEEKDAY(CURDATE()) DAY)',
   month: "DATE_FORMAT(CURDATE(), '%Y-%m-01')",
   all: "'2000-01-01'",
 };

@@ -6,7 +6,6 @@ import { spendPoints } from './points.service.js';
 import { notifyUser } from './notification.service.js';
 import { publicUrl } from './storage.service.js';
 
-// No 0, O, 1 or I, so codes are easy to read out
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 function makeVoucherCode() {
@@ -42,7 +41,6 @@ export async function redeemReward(userId, rewardId) {
   try {
     await conn.beginTransaction();
 
-    // Lock the reward so two residents cannot take the last one
     const [rewards] = await conn.query(
       'SELECT * FROM rewards WHERE reward_id = ? AND is_active = 1 FOR UPDATE',
       [rewardId]
@@ -51,7 +49,6 @@ export async function redeemReward(userId, rewardId) {
     if (!reward) throw new AppError('Reward not found', 404);
     if (reward.stock_quantity <= 0) throw new AppError('Sorry, this reward is out of stock', 409);
 
-    // Create the redemption with a unique voucher code
     let redemptionId = null;
     let code = null;
     for (let attempt = 0; attempt < 5 && !redemptionId; attempt++) {
@@ -69,7 +66,6 @@ export async function redeemReward(userId, rewardId) {
     }
     if (!redemptionId) throw new AppError('Could not create a voucher code. Please try again.', 500);
 
-    // Checks the balance, subtracts the points and writes the ledger row
     const newBalance = await spendPoints(conn, {
       userId,
       redemptionId,

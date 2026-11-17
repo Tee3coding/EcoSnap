@@ -19,7 +19,7 @@ class ReviewPage extends StatefulWidget {
 class _ReviewPageState extends State<ReviewPage> {
   String _status = 'pending_review';
   late Future<Map<String, dynamic>> _future;
-  bool _selecting = false; // bulk mode: tick several waiting submissions, then approve or reject them
+  bool _selecting = false;
   final Set<int> _selected = {};
   List<int> _visibleIds = [];
   String _query = '';
@@ -236,7 +236,6 @@ class _ReviewPageState extends State<ReviewPage> {
     ];
   }
 
-  // Dark floating bar: "3 selected | Select all | Reject | Approve"
   Widget _bulkBar() {
     final all = _selected.length == _visibleIds.length && _visibleIds.isNotEmpty;
     final c = context.colors;

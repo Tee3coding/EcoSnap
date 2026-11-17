@@ -11,9 +11,6 @@ if (env.smtp.host) {
   });
 }
 
-// Sends an email. When no mail server is configured (SMTP_HOST is empty) the message is printed
-// in the server console instead, which is enough for development and demos.
-// It never throws, so a mail problem cannot reveal whether an account exists.
 export async function sendMail({ to, subject, text }) {
   if (!transporter) {
     console.log(`\n[mail not configured] To: ${to}\nSubject: ${subject}\n${text}\n`);

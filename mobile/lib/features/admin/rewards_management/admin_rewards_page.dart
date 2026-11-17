@@ -60,7 +60,7 @@ class _AdminRewardsPageState extends State<AdminRewardsPage> {
       if (mounted) _reload();
     } on ApiException catch (e) {
       await _fail(e);
-      if (mounted) _reload(); // a partly done save (reward created, picture failed) should show up
+      if (mounted) _reload();
     } finally {
       if (mounted) {
         setState(() {
@@ -84,7 +84,6 @@ class _AdminRewardsPageState extends State<AdminRewardsPage> {
         return await _api.uploadFile('/admin/rewards/$id/image',
             field: 'photo', bytes: bytes, filename: imageName, contentType: _type(imageName));
       } on ApiException catch (e) {
-        // The reward exists already; only the picture failed
         throw ApiException('Reward added, but the picture failed: ${e.message}', e.status);
       }
     }, bytes == null ? 'Reward added.' : 'Reward added with picture.');
@@ -119,9 +118,7 @@ class _AdminRewardsPageState extends State<AdminRewardsPage> {
     return MediaType('image', 'jpeg');
   }
 
-  // Pick a picture for the voucher / reward and upload it
   Future<void> _setImage(Map<String, dynamic> r) async {
-    // The website has no camera, so the file picker opens straight away. Only a phone asks camera or gallery.
     final source = kIsWeb ? ImageSource.gallery : await showModalBottomSheet<ImageSource>(
       context: context,
       builder: (ctx) => SafeArea(
@@ -176,9 +173,8 @@ class _AdminRewardsPageState extends State<AdminRewardsPage> {
   }
 
   Widget _roundIcon(IconData icon, String tip, VoidCallback? onTap) {
-    final c = context.colors;
-    return IconButton.filled(
-      style: IconButton.styleFrom(backgroundColor: c.surfaceAlt, foregroundColor: context.scheme.onSurface, minimumSize: const Size(46, 46)),
+    return IconButton(
+      style: IconButton.styleFrom(foregroundColor: context.scheme.primary, minimumSize: const Size(46, 46)),
       icon: Icon(icon, size: 21),
       tooltip: tip,
       onPressed: onTap,

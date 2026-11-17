@@ -2,9 +2,6 @@ import { pool } from '../config/db.js';
 import { AppError } from '../utils/error.js';
 import { parseKeywords } from '../utils/chat.js';
 
-// Admin side of the recycling assistant: the FAQ entries it uses, and a look at today's feedback.
-// Feedback is deleted after one day, so the counts and comments are always the last 24 hours.
-
 const toDto = (r) => ({
   id: r.faq_id,
   question: r.question,

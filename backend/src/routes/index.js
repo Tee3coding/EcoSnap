@@ -19,9 +19,7 @@ router.use('/schedules', scheduleRoutes);
 router.use('/chat', chatRoutes);
 router.use('/me',meRoutes);
 router.use('/rewards', rewardRoutes);
-// Recycling guide: what each category is worth, plus tips (any signed-in user)
 router.get('/guide', requireAuth, asyncHandler(async (req, res) => res.json(await getGuide())));
-// Drop-off points for residents; ?lat=&lng= adds distances and sorts nearest first
 router.get('/locations', requireAuth, asyncHandler(async (req, res) =>
   res.json({ locations: await dropoff.listPublic(req.query) })));
 router.get('/locations/:id', requireAuth, asyncHandler(async (req, res) =>

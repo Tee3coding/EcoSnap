@@ -7,9 +7,6 @@ import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/shared/utils/format.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 
-// Shared pieces of the drop-off points screens (list, map, details)
-
-// The phone's position, or null when location is off or not allowed
 Future<Position?> currentPosition() async {
   try {
     if (!await Geolocator.isLocationServiceEnabled()) return null;
@@ -22,7 +19,6 @@ Future<Position?> currentPosition() async {
   }
 }
 
-// Opens Google Maps showing the place (a pin on the map, no route)
 Future<bool> openInMap(Map<String, dynamic> place) {
   final uri = Uri.parse('https://www.google.com/maps/search/?api=1&query=${place['latitude']},${place['longitude']}');
   return launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -35,7 +31,6 @@ String distanceLabel(num? km) {
 
 List<String> acceptedOf(Map<String, dynamic> p) => ((p['accepts'] as List?) ?? const []).cast<String>();
 
-// A place as a card: pin tile, name and area, distance, accepted items, opening hours, open or closed
 class PlaceCard extends StatelessWidget {
   final Map<String, dynamic> place;
   final VoidCallback? onTap;
@@ -94,14 +89,13 @@ class PlaceCard extends StatelessWidget {
   }
 }
 
-// An OpenStreetMap map (free, no key) with a pin for every place; the selected pin is red
 class PlacesMap extends StatelessWidget {
   final List<Map<String, dynamic>> places;
   final int? selectedId;
   final ValueChanged<Map<String, dynamic>>? onPin;
   final double? zoom;
   final bool interactive;
-  final EdgeInsets? fitPadding; // room around the pins when several are shown (the default leaves space for a card)
+  final EdgeInsets? fitPadding;
   const PlacesMap({super.key, required this.places, this.selectedId, this.onPin, this.zoom, this.interactive = true, this.fitPadding});
 
   @override

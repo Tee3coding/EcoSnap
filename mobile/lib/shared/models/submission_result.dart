@@ -7,8 +7,8 @@ class SubmissionResult {
   final String? reason;
   final int quantity;
   final int pointsAwarded;
-  final int pointsHeld; // automatic approval: given when a branch confirms the drop-off
-  final String? dropOffBy; // last day to drop off (yyyy-mm-dd)
+  final int pointsHeld;
+  final String? dropOffBy;
   final bool canSchedule;
   final String message;
 

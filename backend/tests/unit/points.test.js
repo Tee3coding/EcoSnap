@@ -16,9 +16,8 @@ describe('awardPoints', () => {
     const balance = await awardPoints(db.conn, { userId: 7, submissionId: 3, points: 25, adminId: 1, note: 'ok' });
 
     expect(balance).toBe(125);
-    expect(db.conn.query.mock.calls[0][0]).toMatch(/FOR UPDATE/); // the user row is locked
+    expect(db.conn.query.mock.calls[0][0]).toMatch(/FOR UPDATE/);
     expect(db.paramsOf('UPDATE users SET points_balance')).toEqual([125, 7]);
-    // user_id, submission_id, amount, balance_after, note, created_by
     expect(db.paramsOf('INSERT INTO point_transactions')).toEqual([7, 3, 25, 125, 'ok', 1]);
   });
 

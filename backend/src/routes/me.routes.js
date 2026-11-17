@@ -17,7 +17,6 @@ router.use(requireAuth);
 router.get('/points', asyncHandler(async (req, res) => res.json(await me.getPoints(req.user.id))));
 router.get('/submissions', asyncHandler(async (req, res) =>
   res.json(await me.listSubmissions(req.user.id, req.query))));
-// The photo of one of the resident's own submissions (for the History thumbnails)
 router.get('/submissions/:id/image', asyncHandler(async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id < 1) throw new AppError('Invalid id', 400);
@@ -31,7 +30,6 @@ router.get('/impact', asyncHandler(async (req, res) => res.json(await me.getImpa
 router.get('/redemptions', asyncHandler(async (req, res) =>
   res.json(await me.listRedemptions(req.user.id))));
 
-// ---------- Profile ----------
 const profileSchema = z.object({
   name: z.string().trim().min(2).max(100).optional(),
   bio: z.string().trim().max(150).nullable().optional(),
@@ -50,7 +48,6 @@ router.post('/avatar', communityLimiter, uploadPhoto, asyncHandler(async (req, r
   res.json({ profile: await profiles.setAvatar(req.user.id, req.file) });
 }));
 
-// ---------- Notifications ----------
 router.get('/notifications', asyncHandler(async (req, res) =>
   res.json(await notifications.listNotifications(req.user.id, req.query))));
 
@@ -66,7 +63,6 @@ router.post('/notifications/:id/read', asyncHandler(async (req, res) => {
   res.json({ ok: true });
 }));
 
-// ---------- Notification preferences ----------
 const prefsSchema = z.object({
   reminders: z.boolean().optional(),
   community: z.boolean().optional(),
@@ -79,7 +75,6 @@ router.get('/notification-preferences', asyncHandler(async (req, res) =>
 router.patch('/notification-preferences', validate(prefsSchema), asyncHandler(async (req, res) =>
   res.json({ preferences: await notifications.updatePreferences(req.user.id, req.body) })));
 
-// ---------- Push device tokens ----------
 const tokenSchema = z.object({
   token: z.string().trim().min(20).max(512),
   platform: z.enum(['android', 'web']).default('android'),

@@ -3,7 +3,6 @@ import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/features/admin/widgets/admin_widgets.dart';
 import 'package:ecosnap/shared/utils/format.dart';
 
-// Give or take points: amount, reason, and a preview of the new balance
 class AdjustPointsDialog extends StatefulWidget {
   final String name;
   final int balance;

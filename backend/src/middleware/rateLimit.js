@@ -8,7 +8,6 @@ export const authLimiter = rateLimit({
   message: { error: 'Too many attempts, please try again later' },
 });
 
-// Limits community writes (posts, comments, follows, deletes) per signed-in user
 export const communityLimiter = rateLimit({
   windowMs: 5 * 60 * 1000,
   limit: 60,
@@ -18,7 +17,6 @@ export const communityLimiter = rateLimit({
   message: { error: 'You are doing that too fast. Please wait a moment.' },
 });
 
-// Limits the chat assistant per signed-in user (typed questions also have a daily allowance)
 export const chatRouteLimiter = rateLimit({
   windowMs: 5 * 60 * 1000,
   limit: 40,

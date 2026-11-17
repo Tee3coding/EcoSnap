@@ -82,7 +82,7 @@ class _SubmissionsListState extends State<_SubmissionsList> {
   bool _hasMore = false;
   bool _loading = true;
   bool _loadingMore = false;
-  int _seq = 0; // the newest load wins
+  int _seq = 0;
   String? _error;
 
   @override
@@ -212,7 +212,6 @@ class _PointsListState extends State<_PointsList> {
     } catch (_) {}
   }
 
-  // "Plastic x2 confirmed", "Redeemed: Tote Bag", "Points adjusted by admin"
   String _title(Map<String, dynamic> t) {
     final note = ((t['note'] as String?) ?? '').trim();
     switch (t['type'] as String) {

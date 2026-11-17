@@ -22,7 +22,6 @@ describe('blocking and unblocking', () => {
     const res = await unblock(1, 2);
     expect(res).toEqual({ userId: 2, blocked: false });
     expect(db.paramsOf('DELETE FROM user_blocks')).toEqual([1, 2]);
-    // nothing about their posts or comments was changed: hiding is worked out from the block row when a list loads
     expect(db.ran('UPDATE posts')).toBe(false);
     expect(db.ran('UPDATE comments')).toBe(false);
   });

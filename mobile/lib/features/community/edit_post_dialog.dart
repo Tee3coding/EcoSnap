@@ -5,8 +5,6 @@ import 'package:http_parser/http_parser.dart' show MediaType;
 import 'package:image_picker/image_picker.dart';
 import 'package:ecosnap/core/network/api_client.dart';
 
-// Lets the author change a post's text and add, replace or remove its photo.
-// Returns the updated post, or null if cancelled, unchanged or failed (the error is shown).
 Future<Map<String, dynamic>?> editPost(BuildContext context, ApiClient api, Map<String, dynamic> post) async {
   final result = await showDialog<_EditResult>(
     context: context,
@@ -55,7 +53,7 @@ class _EditPostDialog extends StatefulWidget {
 class _EditPostDialogState extends State<_EditPostDialog> {
   late final TextEditingController _text = TextEditingController(text: (widget.post['content'] as String?) ?? '');
   late final String? _currentUrl = widget.post['imageUrl'] as String?;
-  bool _removed = false; // the existing photo is to be removed
+  bool _removed = false;
   Uint8List? _newBytes;
   String _newName = 'post.jpg';
   String? _error;

@@ -10,11 +10,10 @@ import 'package:ecosnap/shared/utils/format_history.dart';
 import 'package:ecosnap/shared/utils/format.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 
-// Home: greeting, points hero, quick actions, impact and recent activity
 class DashboardTab extends StatefulWidget {
   final int reloadToken;
   final VoidCallback onSeeAll;
-  final Widget headerActions; // trophy and notification bell, built by the shell
+  final Widget headerActions;
   const DashboardTab({
     super.key,
     required this.reloadToken,
@@ -45,7 +44,6 @@ class _DashboardTabState extends State<DashboardTab> {
     super.initState();
     _future = _load();
     _lastGreeting = _greeting();
-    // check the time every 30 seconds so the greeting changes by itself at 12:00 and 18:00
     _clock = Timer.periodic(const Duration(seconds: 30), (_) {
       if (mounted && _greeting() != _lastGreeting) setState(() => _lastGreeting = _greeting());
     });
@@ -84,11 +82,11 @@ class _DashboardTabState extends State<DashboardTab> {
   }
 
   String _greeting() {
-    final h = DateTime.now().hour; // the phone's own clock and time zone
-    if (h < 6) return 'Good night'; // midnight to 5:59
-    if (h < 12) return 'Good morning'; // 6:00 to 11:59
-    if (h < 18) return 'Good afternoon'; // 12:00 to 17:59
-    return 'Good evening'; // 18:00 to 23:59
+    final h = DateTime.now().hour;
+    if (h < 6) return 'Good night';
+    if (h < 12) return 'Good morning';
+    if (h < 18) return 'Good afternoon';
+    return 'Good evening';
   }
 
   Widget _quickAction(IconData icon, String label, Tone tone, VoidCallback onTap) {
@@ -125,7 +123,6 @@ class _DashboardTabState extends State<DashboardTab> {
     );
   }
 
-  // Points earned today and the cheapest reward the resident cannot afford yet
   Widget _hero(int points, List<Map<String, dynamic>>? data) {
     int today = 0;
     int? nextCost;
@@ -186,7 +183,6 @@ class _DashboardTabState extends State<DashboardTab> {
     );
   }
 
-  // Compact row for the Recent activity list on Home
   Widget _recentRow(Map<String, dynamic> s) {
     final c = context.colors;
     final status = s['status'] as String;

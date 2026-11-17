@@ -10,7 +10,6 @@ import 'package:ecosnap/shared/widgets/auth_field.dart';
 import 'package:ecosnap/shared/widgets/brand.dart';
 
 class LoginScreen extends StatefulWidget {
-  // true = administrator-only login (used on the website)
   final bool adminOnly;
   const LoginScreen({super.key, this.adminOnly = false});
 
@@ -43,7 +42,6 @@ class _LoginScreenState extends State<LoginScreen> {
     } on ApiException catch (e) {
       if (!mounted) return;
       if (AuthProvider.isNotVerified(e)) {
-        // a new code was just emailed; ask for it
         await Navigator.of(context).push(MaterialPageRoute(builder: (_) => VerifyEmailScreen(email: _email.text.trim())));
       } else {
         setState(() => _error = e.message);
@@ -62,7 +60,6 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _register() async {
-    // the register page ends with the email confirmation page, which logs the person in
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RegisterScreen()));
   }
 
@@ -85,7 +82,6 @@ class _LoginScreenState extends State<LoginScreen> {
                     title: widget.adminOnly ? 'Admin log in' : 'Welcome back',
                     subtitle: widget.adminOnly ? 'Use your administrator account' : 'Log in to keep recycling and earning',
                   ),
-                  // the website's login also takes a branch manager's username
                   AuthField(
                     label: widget.adminOnly ? 'Email or username' : 'Email',
                     controller: _email,
@@ -106,7 +102,6 @@ class _LoginScreenState extends State<LoginScreen> {
                     onSubmitted: (_) => _submit(),
                     errorText: _error,
                   ),
-                  // Administrators cannot reset their password here, so the link is for residents only
                   if (!widget.adminOnly)
                     Align(
                       alignment: Alignment.centerRight,
@@ -118,7 +113,6 @@ class _LoginScreenState extends State<LoginScreen> {
                     onPressed: _loading ? null : _submit,
                     child: _loading ? const SizedBox(height: 22, width: 22, child: CircularProgressIndicator(strokeWidth: 2.5)) : const Text('Log in'),
                   ),
-                  // Registration is only for residents, so hide it on the admin site
                   if (!widget.adminOnly) ...[
                     const SizedBox(height: 14),
                     Row(children: [

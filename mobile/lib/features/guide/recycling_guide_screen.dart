@@ -5,7 +5,6 @@ import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/shared/utils/format.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 
-// What each kind of waste is worth, plus tips on how to recycle it
 class RecyclingGuideScreen extends StatefulWidget {
   const RecyclingGuideScreen({super.key});
 

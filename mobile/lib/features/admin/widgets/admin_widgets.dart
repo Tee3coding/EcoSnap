@@ -2,12 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 
-// Building blocks shared by every admin page, matching design/png/admin:
-// page header with actions in the top bar, pill tabs, tables, tonal buttons, letter avatars, dialogs.
-
-// ---------------------------------------------------------------- top bar plumbing
-
-// What the page asks the top bar to show
 class AdminHeader {
   final String? title;
   final String? subtitle;
@@ -27,10 +21,9 @@ class AdminHeader {
   });
 }
 
-// Lets a page reach the shell's top bar
 class AdminChrome extends InheritedWidget {
   final ValueNotifier<AdminHeader?> header;
-  final void Function(String tabTitle) goTo; // switch to a sidebar tab by its name
+  final void Function(String tabTitle) goTo;
   const AdminChrome({super.key, required this.header, required this.goTo, required super.child});
 
   static void open(BuildContext context, String tabTitle) =>
@@ -43,7 +36,6 @@ class AdminChrome extends InheritedWidget {
   bool updateShouldNotify(AdminChrome old) => header != old.header;
 }
 
-// Wrap a page in this to put its title and buttons in the top bar
 class AdminPage extends StatefulWidget {
   final String? title;
   final String? subtitle;
@@ -111,7 +103,6 @@ class _AdminPageState extends State<AdminPage> {
   }
 }
 
-// A button for the top bar: green fill (main action) or pale green (secondary)
 class AdminActionButton extends StatelessWidget {
   final String label;
   final IconData? icon;
@@ -133,7 +124,6 @@ class AdminActionButton extends StatelessWidget {
   }
 }
 
-// The round search field in the top bar
 class HeaderSearch extends StatefulWidget {
   final ValueChanged<String> onChanged;
   final String hint;
@@ -176,9 +166,6 @@ class _HeaderSearchState extends State<HeaderSearch> {
   }
 }
 
-// ---------------------------------------------------------------- tabs, cards, avatars
-
-// "Waiting (7) | Approved | Rejected": the selected one is a white pill
 class PillTabs<T> extends StatelessWidget {
   final List<(T, String)> items;
   final T value;
@@ -216,7 +203,6 @@ class PillTabs<T> extends StatelessWidget {
   }
 }
 
-// White rounded panel
 class AdminCard extends StatelessWidget {
   final Widget child;
   final EdgeInsets padding;
@@ -231,7 +217,6 @@ class AdminCard extends StatelessWidget {
 
 const _avatarColors = [Color(0xFF3A7CA5), Color(0xFF2E8B57), Color(0xFF5B8C5A), Color(0xFFC0703A), Color(0xFFB5506C), Color(0xFF7B5EA7)];
 
-// Round picture, or the first letter on a colour taken from the name
 class LetterAvatar extends StatelessWidget {
   final String name;
   final String? url;
@@ -252,7 +237,6 @@ class LetterAvatar extends StatelessWidget {
   }
 }
 
-// Avatar + bold name + grey email, used in tables
 class NameCell extends StatelessWidget {
   final String name;
   final String? email;
@@ -280,7 +264,6 @@ class NameCell extends StatelessWidget {
   }
 }
 
-// A table in a card: small grey header, then rows split by hairlines
 class AdminTable extends StatelessWidget {
   final List<String> headers;
   final List<int> flex;
@@ -331,11 +314,8 @@ class AdminTable extends StatelessWidget {
   }
 }
 
-// ---------------------------------------------------------------- buttons
-
 enum SoftTone { neutral, danger, success }
 
-// Pill button in a soft tint: grey, red or green (Delete, Hide, Unhide, Comments...)
 class SoftButton extends StatelessWidget {
   final String label;
   final VoidCallback? onPressed;
@@ -376,9 +356,6 @@ class SoftButton extends StatelessWidget {
   }
 }
 
-// ---------------------------------------------------------------- dialogs
-
-// Small label above a field, as in the mockups
 class LabeledField extends StatelessWidget {
   final String label;
   final Widget child;
@@ -396,7 +373,6 @@ class LabeledField extends StatelessWidget {
   }
 }
 
-// The one dialog pattern: big title, grey subtitle, content, Cancel + main button
 class AdminDialog extends StatelessWidget {
   final String title;
   final String? subtitle;
@@ -462,7 +438,6 @@ class AdminDialog extends StatelessWidget {
   }
 }
 
-// Reason prompt used by "Reject with a reason" and "Hide this post/comment"
 Future<String?> askReason(
   BuildContext context, {
   required String title,
@@ -518,7 +493,6 @@ Future<String?> askReason(
   );
 }
 
-// A plain yes/no question in the same dialog style. Returns true when confirmed.
 Future<bool> askConfirm(
   BuildContext context, {
   required String title,
@@ -541,7 +515,6 @@ Future<bool> askConfirm(
   return ok == true;
 }
 
-// Status words as flat pills (no icon), the way the admin mockups show them
 Widget adminChip(BuildContext context, String status) {
   final (label, tone) = switch (status) {
     'pending_review' || 'waiting' || 'open' => ('Waiting', Tone.warn),

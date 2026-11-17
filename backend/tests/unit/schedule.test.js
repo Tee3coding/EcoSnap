@@ -277,7 +277,7 @@ describe('branch manager accounts', () => {
     expect(permissionsFor('branch_manager')).toEqual(['schedules', 'branch']);
     expect(permissionsFor('reviewer')).not.toContain('schedules');
     expect(permissionsFor('super')).toContain('schedules');
-    expect(permissionsFor('super')).not.toContain('branch'); // the My branch page is for branch managers only
+    expect(permissionsFor('super')).not.toContain('branch');
     expect(permissionsFor('branch_manager')).not.toContain('dashboard');
   });
 

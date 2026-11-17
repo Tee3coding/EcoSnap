@@ -13,7 +13,6 @@ import 'package:ecosnap/features/notifications/notification_settings_screen.dart
 import 'package:ecosnap/shared/utils/format.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 
-// One line of the Profile menu: opens a screen (page), or does something else (onTap) with an optional switch (trailing)
 class _MenuRow {
   final IconData icon;
   final String label;
@@ -25,7 +24,6 @@ class _MenuRow {
   const _MenuRow(this.icon, this.label, this.tone, {this.subtitle, this.page, this.onTap, this.trailing});
 }
 
-// The resident's own profile (picture, followers, posts) plus shortcuts, appearance and log out
 class ProfileTab extends StatelessWidget {
   final int reloadToken;
   const ProfileTab({super.key, required this.reloadToken});
@@ -77,7 +75,6 @@ class ProfileTab extends StatelessWidget {
       userId: user.id,
       own: true,
       reloadToken: reloadToken,
-      // points sit next to the Edit profile button
       headerExtra: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(color: c.accentSoft, borderRadius: BorderRadius.circular(99)),
@@ -97,7 +94,6 @@ class ProfileTab extends StatelessWidget {
             _MenuRow(Icons.menu_book_outlined, 'Recycling guide', Tone.info, page: () => const RecyclingGuideScreen()),
             _MenuRow(Icons.place_outlined, 'Drop-off points', Tone.success, page: () => const DropoffScreen()),
             _MenuRow(Icons.emoji_events_outlined, 'Leaderboard', Tone.accent, page: () => const LeaderboardScreen()),
-            // the floating assistant button: on or off for this account
             _MenuRow(
               Icons.eco_outlined,
               'Recycling assistant',

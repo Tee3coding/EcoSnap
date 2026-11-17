@@ -23,7 +23,6 @@ const toDto = (r, threshold) => {
   return {
     id: r.id,
     status: r.status,
-    // Rejected by the AI pipeline (no administrator involved): an admin may still approve it
     autoRejected: r.status === STATUS.REJECTED && r.reviewed_by === null,
     confidence,
     lowConfidence: confidence === null || confidence < threshold,
@@ -64,7 +63,7 @@ export async function listSubmissions({ status = 'pending_review', page = 1, lim
   const l = Math.min(50, Math.max(1, Number.parseInt(limit, 10) || 20));
   const where = status === 'all' ? '' : 'WHERE s.status = ?';
   const params = status === 'all' ? [] : [status];
-  const order = status === 'pending_review' ? 'ASC' : 'DESC'; // oldest waiting first
+  const order = status === 'pending_review' ? 'ASC' : 'DESC';
 
   const settings = await getSettings();
   const [rows] = await pool.query(
@@ -100,10 +99,6 @@ export async function getSubmissionImage(id) {
   }
 }
 
-// The administrator confirms the item was received and gives points.
-// - The points follow the formula (points per item x quantity) unless the admin sets them by hand,
-//   which needs a short reason.
-// - A photo rejected automatically by the AI can be approved here too ("reopened").
 export async function approveSubmission(adminId, submissionId, { category, quantity, points: manualPoints, pointsReason }) {
   const settings = await getSettings();
   const conn = await pool.getConnection();
@@ -123,7 +118,6 @@ export async function approveSubmission(adminId, submissionId, { category, quant
       throw new AppError('This submission has already been reviewed', 409);
     }
 
-    // Final category: the admin's choice, otherwise the AI suggestion
     if (category) {
       const [c] = await conn.query('SELECT * FROM waste_categories WHERE category_name = ? AND is_active = 1', [category]);
       cat = c[0];
@@ -201,8 +195,6 @@ export async function approveSubmission(adminId, submissionId, { category, quant
     data: { screen: 'history' },
   });
 
-  // After the commit: rename EcoSnap_<id>.jpg to <category>_<id>.jpg.
-  // A failed rename must never undo the approval or the points.
   try {
     const newName = `${cat.category_name}_${submissionId}.jpg`;
     if (!sub.image_path.endsWith(`/${newName}`)) {
@@ -246,8 +238,6 @@ export async function rejectSubmission(adminId, submissionId, reason) {
   return { id: submissionId, status: STATUS.REJECTED, rejectionReason: reason };
 }
 
-// Approves or rejects several submissions in one go. Each one is processed on its own, so a
-// problem with one (already reviewed, a category with no points) does not stop the others.
 export async function bulkReview(adminId, { ids, action, reason }) {
   const unique = [...new Set(ids)];
   if (!unique.length) throw new AppError('Choose at least one submission', 400);

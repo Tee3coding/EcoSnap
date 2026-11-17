@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:ecosnap/core/theme/app_theme.dart';
 
-// A text field with its label above it (green while focused, red when it has an error),
-// an optional eye button for passwords, and a grey hint or red error underneath.
 class AuthField extends StatefulWidget {
   final String label;
   final TextEditingController controller;
@@ -13,7 +11,7 @@ class AuthField extends StatefulWidget {
   final TextInputType? keyboardType;
   final String? Function(String?)? validator;
   final ValueChanged<String>? onSubmitted;
-  final String? errorText; // an error from the server, shown under the field
+  final String? errorText;
   final TextInputAction? textInputAction;
   const AuthField({
     super.key,

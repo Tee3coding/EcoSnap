@@ -2,8 +2,6 @@ import 'dart:typed_data';
 import 'package:crop_your_image/crop_your_image.dart';
 import 'package:flutter/material.dart';
 
-// Lets the user move and resize a round crop area over the picked photo.
-// Returns the cropped picture bytes, or null if they cancel.
 class AvatarCropper extends StatefulWidget {
   final Uint8List image;
   const AvatarCropper({super.key, required this.image});

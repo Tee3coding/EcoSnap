@@ -7,8 +7,6 @@ import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/shared/utils/format.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 
-// A branch manager's own location: it can change the opening hours, what it accepts and the note.
-// The place itself (name and map position) stays with the super administrator.
 class AdminMyBranchPage extends StatefulWidget {
   const AdminMyBranchPage({super.key});
 

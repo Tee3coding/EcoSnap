@@ -8,7 +8,6 @@ import 'package:ecosnap/features/schedule/schedule_screen.dart';
 import 'package:ecosnap/shared/utils/format_schedule.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 
-// One drop-off booking: when and where, the points waiting for it, and reschedule or cancel
 class BookingScreen extends StatefulWidget {
   final int bookingId;
   const BookingScreen({super.key, required this.bookingId});

@@ -1,7 +1,5 @@
 import { pool } from './db.js';
 
-// Small automatic migrations for existing databases, run once when the server starts.
-// (A fresh database built from schema.sql already has all of this.)
 async function addColumnIfMissing(table, column, definition) {
   const [rows] = await pool.query(
     `SELECT 1 FROM information_schema.COLUMNS
@@ -15,7 +13,6 @@ async function addColumnIfMissing(table, column, definition) {
 }
 
 const TABLES = [
-  // Which optional notifications a resident wants (no row = everything on)
   `CREATE TABLE IF NOT EXISTS user_notification_prefs (
     user_id       INT UNSIGNED NOT NULL,
     reminders     TINYINT(1) NOT NULL DEFAULT 1,
@@ -52,7 +49,6 @@ const TABLES = [
     CONSTRAINT fk_block_blocker FOREIGN KEY (blocker_id) REFERENCES users(user_id) ON DELETE CASCADE,
     CONSTRAINT fk_block_blocked FOREIGN KEY (blocked_id) REFERENCES users(user_id) ON DELETE CASCADE
   ) ENGINE=InnoDB`,
-  // A resident's report about a post, comment or user. One report per person per target.
   `CREATE TABLE IF NOT EXISTS reports (
     report_id   INT UNSIGNED NOT NULL AUTO_INCREMENT,
     reporter_id INT UNSIGNED NOT NULL,
@@ -70,7 +66,6 @@ const TABLES = [
     CONSTRAINT fk_report_reporter FOREIGN KEY (reporter_id) REFERENCES users(user_id) ON DELETE CASCADE,
     CONSTRAINT fk_report_handler  FOREIGN KEY (handled_by)  REFERENCES users(user_id) ON DELETE SET NULL
   ) ENGINE=InnoDB`,
-  // One-time codes for "forgot password" (only a hash is stored)
   `CREATE TABLE IF NOT EXISTS password_resets (
     reset_id   INT UNSIGNED NOT NULL AUTO_INCREMENT,
     user_id    INT UNSIGNED NOT NULL,
@@ -83,7 +78,6 @@ const TABLES = [
     KEY idx_reset_user (user_id, reset_id),
     CONSTRAINT fk_reset_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
   ) ENGINE=InnoDB`,
-  // Answers the EcoSnap team wrote for the recycling assistant (edited on the admin site)
   `CREATE TABLE IF NOT EXISTS chat_faq (
     faq_id     INT UNSIGNED NOT NULL AUTO_INCREMENT,
     question   VARCHAR(200) NOT NULL,
@@ -94,7 +88,6 @@ const TABLES = [
     updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (faq_id)
   ) ENGINE=InnoDB`,
-  // Thumbs on the assistant's typed answers: the rating and an optional comment. Deleted after one day.
   `CREATE TABLE IF NOT EXISTS chat_feedback (
     feedback_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
     user_id     INT UNSIGNED NOT NULL,
@@ -105,7 +98,6 @@ const TABLES = [
     KEY idx_chat_feedback_created (created_at),
     CONSTRAINT fk_chat_feedback_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
   ) ENGINE=InnoDB`,
-  // How many questions each resident has typed to the chat assistant today (nothing they wrote is stored)
   `CREATE TABLE IF NOT EXISTS chat_usage (
     user_id  INT UNSIGNED NOT NULL,
     day      DATE NOT NULL,
@@ -113,7 +105,6 @@ const TABLES = [
     PRIMARY KEY (user_id, day),
     CONSTRAINT fk_chat_usage_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
   ) ENGINE=InnoDB`,
-  // One-time codes that prove an email address belongs to the person who registered (only a hash is stored)
   `CREATE TABLE IF NOT EXISTS email_verifications (
     verification_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
     user_id    INT UNSIGNED NOT NULL,
@@ -126,7 +117,6 @@ const TABLES = [
     KEY idx_verification_user (user_id, verification_id),
     CONSTRAINT fk_verification_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
   ) ENGINE=InnoDB`,
-  // Places where residents can take their recycling (managed by administrators)
   `CREATE TABLE IF NOT EXISTS drop_off_locations (
     location_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
     name        VARCHAR(120) NOT NULL,
@@ -142,7 +132,6 @@ const TABLES = [
     PRIMARY KEY (location_id),
     KEY idx_location_area (area)
   ) ENGINE=InnoDB`,
-  // Drop-off bookings: a resident brings an automatically approved item to a branch at a chosen time
   `CREATE TABLE IF NOT EXISTS schedules (
     schedule_id   INT UNSIGNED NOT NULL AUTO_INCREMENT,
     submission_id INT UNSIGNED NOT NULL,
@@ -167,7 +156,6 @@ const TABLES = [
   ) ENGINE=InnoDB`,
 ];
 
-// Adds a value to the submission status list when it is not there yet
 async function addStatusIfMissing(value) {
   const [rows] = await pool.query(
     `SELECT COLUMN_TYPE FROM information_schema.COLUMNS
@@ -189,21 +177,15 @@ async function addUniqueIfMissing(table, column, indexName) {
 
 export async function runMigrations() {
   try {
-    // Set when the author edits a post or comment, so the app can show "(edited)"
     await addColumnIfMissing('posts', 'edited_at', 'DATETIME NULL');
     await addColumnIfMissing('comments', 'edited_at', 'DATETIME NULL');
-    // Administrator level: super, reviewer or moderator (NULL for residents)
     await addColumnIfMissing('users', 'admin_role', 'VARCHAR(20) NULL');
     await pool.query("UPDATE users SET admin_role = 'super' WHERE role = 'admin' AND admin_role IS NULL");
-    // Existing accounts count as verified; only new registrations have to confirm their email
     await addColumnIfMissing('users', 'email_verified', 'TINYINT(1) NOT NULL DEFAULT 1');
-    // Set once the "your voucher expires soon" reminder has been sent
     await addColumnIfMissing('redemptions', 'expiry_reminded', 'TINYINT(1) NOT NULL DEFAULT 0');
-    // Branch managers sign in with a username and manage one drop-off location
     await addColumnIfMissing('users', 'username', 'VARCHAR(40) NULL');
     await addUniqueIfMissing('users', 'username', 'uq_users_username');
     await addColumnIfMissing('users', 'branch_location_id', 'INT UNSIGNED NULL');
-    // Automatically approved photos: points are held until a branch confirms the drop-off
     await addColumnIfMissing('submissions', 'points_held', 'INT UNSIGNED NOT NULL DEFAULT 0');
     await addColumnIfMissing('submissions', 'hold_expires_at', 'DATETIME NULL');
     await addStatusIfMissing('expired');

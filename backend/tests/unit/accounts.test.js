@@ -41,7 +41,7 @@ describe('administrator accounts', () => {
     ]);
     await updateAdmin(1, 2, { adminRole: 'moderator' });
     expect(db.paramsOf('UPDATE users SET admin_role')).toEqual(['moderator', 2]);
-    expect(db.paramsOf('INSERT INTO audit_logs')[1]).toBe('update_admin'); // recorded in the audit log
+    expect(db.paramsOf('INSERT INTO audit_logs')[1]).toBe('update_admin');
   });
 
   test('an unknown level or administrator is refused', async () => {
@@ -84,7 +84,7 @@ describe('password reset', () => {
     const code = await issueCode();
     db.calls.length = 0;
     await resetPassword({ email: 'ben@example.com', code, newPassword: 'Newpassword1' });
-    expect(db.paramsOf('UPDATE users SET password_hash')[0]).toMatch(/^\$2[aby]\$/); // a bcrypt hash
+    expect(db.paramsOf('UPDATE users SET password_hash')[0]).toMatch(/^\$2[aby]\$/);
     expect(db.ran('UPDATE password_resets SET used = 1')).toBe(true);
   });
 

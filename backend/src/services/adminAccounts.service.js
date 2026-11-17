@@ -16,7 +16,6 @@ const toDto = (r) => ({
   createdAt: r.created_at,
 });
 
-// Stored in the email column (it must be unique and not empty); never shown or used for sending
 export const branchEmail = (username) => `${username}@branch.ecosnap.local`;
 
 const audit = (actorId, action, targetId, details) =>
@@ -33,8 +32,6 @@ export async function listAdmins() {
   return rows.map(toDto);
 }
 
-// A branch manager has no email: it signs in with a username and manages exactly one drop-off location.
-// Only a super administrator creates one (there is no sign-up), and each branch has one manager.
 export async function createAdmin(actorId, { name, email, password, adminRole, username, branchLocationId }) {
   if (!ADMIN_ROLES.includes(adminRole)) throw new AppError('Unknown administrator level', 400);
   const isBranch = adminRole === 'branch_manager';
@@ -63,8 +60,6 @@ export async function createAdmin(actorId, { name, email, password, adminRole, u
   }
 }
 
-// A super administrator can change another administrator's level or switch them on and off.
-// You cannot change yourself, and at least one active super administrator must always remain.
 export async function updateAdmin(actorId, id, { adminRole, isActive, password }) {
   if (id === actorId) throw new AppError('You cannot change your own administrator account', 400);
   if (adminRole !== undefined && !ADMIN_ROLES.includes(adminRole)) {

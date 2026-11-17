@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/features/admin/assistant/faq_form_dialog.dart';
 
-// Opens the dialog and keeps whatever it returns
 Future<void> _open(WidgetTester t, {Map<String, dynamic>? faq, required void Function(Object?) onResult}) async {
   t.view.physicalSize = const Size(1000, 1200);
   t.view.devicePixelRatio = 1;
@@ -37,7 +36,7 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Enter the question'), findsOneWidget);
     expect(find.text('Enter the answer'), findsOneWidget);
-    expect(result, 'untouched'); // still open
+    expect(result, 'untouched');
 
     await t.enterText(_question, 'How do I use my voucher?');
     await t.enterText(_answer, 'Show the code to the staff.');
@@ -55,7 +54,7 @@ void main() {
     await t.enterText(find.byType(TextField).at(2), 'voucher, Baucar, 兑换');
     await t.testTextInput.receiveAction(TextInputAction.done);
     await t.pump();
-    expect(find.byType(InputChip), findsNWidgets(3)); // voucher, baucar, 兑换
+    expect(find.byType(InputChip), findsNWidgets(3));
 
     await t.tap(find.descendant(of: find.widgetWithText(InputChip, 'baucar'), matching: find.byIcon(Icons.clear)));
     await t.pump();
@@ -95,7 +94,7 @@ void main() {
     expect(find.text('Q one'), findsOneWidget);
     expect(find.text('A one'), findsOneWidget);
     expect(find.byType(InputChip), findsNWidgets(2));
-    expect(tester(t).value, isFalse); // hidden stays hidden
+    expect(tester(t).value, isFalse);
 
     await t.tap(find.text('Delete this FAQ'));
     await t.pumpAndSettle();
@@ -103,5 +102,4 @@ void main() {
   });
 }
 
-// the "Visible to the assistant" switch
 Switch tester(WidgetTester t) => t.widget<Switch>(find.byType(Switch));

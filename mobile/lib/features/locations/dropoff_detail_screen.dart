@@ -4,7 +4,6 @@ import 'package:ecosnap/features/locations/dropoff_widgets.dart';
 import 'package:ecosnap/shared/utils/format.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 
-// One drop-off point: a small map, hours, accepted items and a Directions button
 class DropoffDetailScreen extends StatelessWidget {
   final Map<String, dynamic> place;
   const DropoffDetailScreen({super.key, required this.place});
