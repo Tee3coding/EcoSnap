@@ -253,6 +253,21 @@ class FakeApi extends ApiClient {
     if (p == '/chat/message') {
       return {'reply': 'Yes, plastic bottles can be recycled. Rinse them first and take the cap off if you can.', 'remaining': 28};
     }
+    if (p == '/admin/assistant') {
+      return {
+        'faqs': [
+          {'id': 1, 'question': 'How do I use my voucher at the shop?', 'answer': 'Open Rewards, then My vouchers, and show the code to the staff.', 'keywords': ['voucher', 'redeem', 'baucar'], 'isActive': true, 'updatedAt': _ago(20)},
+          {'id': 2, 'question': 'Can I recycle dirty containers?', 'answer': 'Rinse them first.', 'keywords': ['dirty', 'clean', 'kotor'], 'isActive': true, 'updatedAt': _ago(44)},
+          {'id': 3, 'question': 'What happens if I miss a drop-off?', 'answer': 'You can book again before the deadline.', 'keywords': ['missed', 'booking', 'tempahan'], 'isActive': true, 'updatedAt': _ago(68)},
+          {'id': 4, 'question': 'Where do I take old batteries?', 'answer': 'To an e-waste point.', 'keywords': ['battery', 'ewaste', '电池'], 'isActive': false, 'updatedAt': _ago(120)},
+        ],
+        'stats': {'questionsToday': 42, 'helpful': 18, 'notHelpful': 3},
+        'comments': [
+          {'comment': 'The pizza box answer was wrong', 'createdAt': _ago(2)},
+          {'comment': 'It did not know my branch hours', 'createdAt': _ago(5)},
+        ],
+      };
+    }
     // ---------------- drop-off bookings
     if (p == '/schedules/slots') {
       final day = q['date'] ?? _ymd(0);

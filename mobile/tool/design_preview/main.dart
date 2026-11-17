@@ -4,6 +4,7 @@
 //   as=admin|resident   theme=dark|light   tab=0..3 (home tab or admin tab)
 import 'package:flutter/material.dart';
 import 'package:ecosnap/features/locations/dropoff_screen.dart';
+import 'package:ecosnap/features/chat/chat_layer.dart';
 import 'package:ecosnap/features/schedule/booking_screen.dart';
 import 'package:ecosnap/features/schedule/schedule_screen.dart';
 import 'package:provider/provider.dart';
@@ -174,6 +175,7 @@ void main() {
           darkTheme: AppTheme.dark(),
           themeMode: mode,
           navigatorKey: navigatorKey,
+          builder: (context, child) => ChatLayer(child: child ?? const SizedBox.shrink()),
           home: Builder(builder: (context) {
             // Home tabs: switch to the requested one after the first frame
             if (screen == 'home' && tab != 0) {
