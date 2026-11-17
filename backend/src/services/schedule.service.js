@@ -265,7 +265,9 @@ export async function getForAdmin(scope, id) {
 }
 
 // The branch confirms the resident came: the held points are given and the photo becomes approved
-export async function completeBooking(adminId, scope, id) {
+// The AI's estimate of the points can be wrong, so the branch may give a different number (1 to 10000).
+// A changed number needs a short reason, which is kept in the points history and the audit log.
+export async function completeBooking(adminId, scope, id, { points: manualPoints, reason } = {}) {
   const conn = await pool.getConnection();
   let result;
   let row;
@@ -284,10 +286,20 @@ export async function completeBooking(adminId, scope, id) {
     const [[late]] = await conn.query('SELECT (NOW() > ?) AS late', [sub.hold_expires_at]);
     if (late.late) throw new AppError('The drop-off deadline for this photo has passed', 409);
 
-    const points = Number(sub.points_held);
+    const held = Number(sub.points_held);
+    const adjusted = manualPoints !== undefined && manualPoints !== held;
+    if (adjusted) {
+      if (!Number.isInteger(manualPoints) || manualPoints < 1 || manualPoints > 10000) {
+        throw new AppError('Points must be a whole number from 1 to 10000', 400);
+      }
+      if (!reason || reason.trim().length < 3) throw new AppError('Please give a reason for changing the points', 400);
+    }
+    const points = adjusted ? manualPoints : held;
+    const note = adjusted
+      ? `Drop-off confirmed at the branch; points set by the branch (estimate ${held}): ${reason.trim()}`
+      : `Drop-off confirmed at the branch (${sub.quantity} item${sub.quantity === 1 ? '' : 's'})`;
     const newBalance = await awardPoints(conn, {
-      userId: sub.user_id, submissionId: sub.submission_id, points, adminId,
-      note: `Drop-off confirmed at the branch (${sub.quantity} item${sub.quantity === 1 ? '' : 's'})`,
+      userId: sub.user_id, submissionId: sub.submission_id, points, adminId, note: note.slice(0, 255),
     });
     await conn.query(
       `UPDATE submissions SET status = ?, points_awarded = ?, points_held = 0, reviewed_by = ?, reviewed_at = NOW() WHERE submission_id = ?`,
@@ -295,7 +307,10 @@ export async function completeBooking(adminId, scope, id) {
     await conn.query(`UPDATE schedules SET status = 'completed', completed_by = ?, completed_at = NOW() WHERE schedule_id = ?`, [adminId, id]);
     await conn.query(
       `INSERT INTO audit_logs (actor_id, action, target_type, target_id, details) VALUES (?, 'complete_booking', 'schedule', ?, ?)`,
-      [adminId, id, JSON.stringify({ submissionId: sub.submission_id, points, locationId: locked.location_id })]);
+      [adminId, id, JSON.stringify({
+        submissionId: sub.submission_id, points, estimate: held, adjusted,
+        pointsReason: adjusted ? reason.trim() : null, locationId: locked.location_id,
+      })]);
     await conn.commit();
     result = { points, newBalance };
     row = locked;

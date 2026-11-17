@@ -174,6 +174,33 @@ describe('the branch confirms a drop-off', () => {
     expect(notifyUser).toHaveBeenCalledWith(4, expect.objectContaining({ type: 'points_earned' }));
   });
 
+  test('the branch can give different points than the AI estimate, with a reason', async () => {
+    db.setRules(rules());
+    const res = await schedules.completeBooking(9, { locationId: 3 }, 7, { points: 80, reason: 'One bottle was dirty' });
+    expect(res.points).toBe(80);
+    const ledger = db.paramsOf('INSERT INTO point_transactions');
+    expect(ledger.slice(2, 4)).toEqual([80, 90]);
+    expect(ledger[4]).toContain('One bottle was dirty');
+    expect(db.paramsOf('UPDATE submissions SET status')).toEqual(['approved', 80, 9, 5]);
+    const audit = JSON.parse(db.paramsOf("INSERT INTO audit_logs (actor_id, action, target_type, target_id, details) VALUES (?, 'complete_booking'")[2]);
+    expect(audit).toMatchObject({ points: 80, estimate: 120, adjusted: true, pointsReason: 'One bottle was dirty' });
+  });
+
+  test('a changed number needs a reason and must be between 1 and 10000', async () => {
+    db.setRules(rules());
+    await expect(schedules.completeBooking(9, { locationId: 3 }, 7, { points: 80 })).rejects.toMatchObject({ status: 400 });
+    await expect(schedules.completeBooking(9, { locationId: 3 }, 7, { points: 80, reason: ' ' })).rejects.toMatchObject({ status: 400 });
+    await expect(schedules.completeBooking(9, { locationId: 3 }, 7, { points: 0, reason: 'None' })).rejects.toMatchObject({ status: 400 });
+    await expect(schedules.completeBooking(9, { locationId: 3 }, 7, { points: 10001, reason: 'Too many' })).rejects.toMatchObject({ status: 400 });
+    expect(db.ran('INSERT INTO point_transactions')).toBe(false);
+  });
+
+  test('giving the same number as the estimate needs no reason', async () => {
+    db.setRules(rules());
+    const res = await schedules.completeBooking(9, { locationId: 3 }, 7, { points: 120 });
+    expect(res.points).toBe(120);
+  });
+
   test('a branch manager cannot complete a booking of another branch', async () => {
     db.setRules(rules());
     await expect(schedules.completeBooking(9, { locationId: 8 }, 7)).rejects.toMatchObject({ status: 404 });
