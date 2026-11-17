@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
@@ -120,7 +121,8 @@ class _AdminRewardsPageState extends State<AdminRewardsPage> {
 
   // Pick a picture for the voucher / reward and upload it
   Future<void> _setImage(Map<String, dynamic> r) async {
-    final source = await showModalBottomSheet<ImageSource>(
+    // The website has no camera, so the file picker opens straight away. Only a phone asks camera or gallery.
+    final source = kIsWeb ? ImageSource.gallery : await showModalBottomSheet<ImageSource>(
       context: context,
       builder: (ctx) => SafeArea(
         child: Column(
