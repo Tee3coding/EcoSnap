@@ -72,7 +72,7 @@ class ProfileTab extends StatelessWidget {
       menu: Column(
         children: [
           _menu(context, [
-            (Icons.history, 'History', Tone.neutral, () => const HistoryScreen()),
+            (Icons.history, 'Recent activity', Tone.neutral, () => const HistoryScreen()),
             (Icons.menu_book_outlined, 'Recycling guide', Tone.info, () => const RecyclingGuideScreen()),
             (Icons.place_outlined, 'Drop-off points', Tone.success, () => const DropoffScreen()),
             (Icons.emoji_events_outlined, 'Leaderboard', Tone.accent, () => const LeaderboardScreen()),

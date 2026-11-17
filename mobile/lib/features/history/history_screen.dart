@@ -8,7 +8,7 @@ class HistoryScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('History')),
+      appBar: AppBar(title: const Text('Recent activity')),
       body: const HistoryTab(reloadToken: 0),
     );
   }

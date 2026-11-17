@@ -77,11 +77,11 @@ class DropoffDetailScreen extends StatelessWidget {
                 style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56), textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                 onPressed: () async {
                   final messenger = ScaffoldMessenger.of(context);
-                  final ok = await openDirections(place);
+                  final ok = await openInMap(place);
                   if (!ok) messenger.showSnackBar(const SnackBar(content: Text('Could not open the map.')));
                 },
-                icon: const Icon(Icons.place_outlined),
-                label: const Text('Directions'),
+                icon: const Icon(Icons.map_outlined),
+                label: const Text('View in map'),
               ),
             ),
           ],

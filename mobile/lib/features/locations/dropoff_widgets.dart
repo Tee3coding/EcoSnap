@@ -16,15 +16,15 @@ Future<Position?> currentPosition() async {
     var permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
     if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) return null;
-    return await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.low, timeLimit: Duration(seconds: 8)));
+    return await Geolocator.getCurrentPosition(locationSettings: const LocationSettings(accuracy: LocationAccuracy.high, timeLimit: Duration(seconds: 12)));
   } catch (_) {
     return null;
   }
 }
 
-// Opens Google Maps with the place already chosen as the destination
-Future<bool> openDirections(Map<String, dynamic> place) {
-  final uri = Uri.parse('https://www.google.com/maps/dir/?api=1&destination=${place['latitude']},${place['longitude']}');
+// Opens Google Maps showing the place (a pin on the map, no route)
+Future<bool> openInMap(Map<String, dynamic> place) {
+  final uri = Uri.parse('https://www.google.com/maps/search/?api=1&query=${place['latitude']},${place['longitude']}');
   return launchUrl(uri, mode: LaunchMode.externalApplication);
 }
 

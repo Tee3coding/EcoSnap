@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/theme/app_theme.dart';
@@ -27,6 +28,8 @@ class DashboardTab extends StatefulWidget {
 
 class _DashboardTabState extends State<DashboardTab> {
   late Future<List<Map<String, dynamic>>> _future;
+  Timer? _clock;
+  String _lastGreeting = '';
 
   static const _categoryColors = {
     'plastic': Color(0xFF3A8DDE),
@@ -41,6 +44,17 @@ class _DashboardTabState extends State<DashboardTab> {
   void initState() {
     super.initState();
     _future = _load();
+    _lastGreeting = _greeting();
+    // check the time every 30 seconds so the greeting changes by itself at 12:00 and 18:00
+    _clock = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted && _greeting() != _lastGreeting) setState(() => _lastGreeting = _greeting());
+    });
+  }
+
+  @override
+  void dispose() {
+    _clock?.cancel();
+    super.dispose();
   }
 
   @override
@@ -70,8 +84,11 @@ class _DashboardTabState extends State<DashboardTab> {
   }
 
   String _greeting() {
-    final h = DateTime.now().hour;
-    return h < 12 ? 'Good morning' : (h < 18 ? 'Good afternoon' : 'Good evening');
+    final h = DateTime.now().hour; // the phone's own clock and time zone
+    if (h < 6) return 'Good night'; // midnight to 5:59
+    if (h < 12) return 'Good morning'; // 6:00 to 11:59
+    if (h < 18) return 'Good afternoon'; // 12:00 to 17:59
+    return 'Good evening'; // 18:00 to 23:59
   }
 
   Widget _quickAction(IconData icon, String label, Tone tone, VoidCallback onTap) {
@@ -208,7 +225,6 @@ class _DashboardTabState extends State<DashboardTab> {
     final user = context.watch<AuthProvider>().user;
     final points = user?.pointsBalance ?? 0;
     final c = context.colors;
-    final firstName = (user?.name ?? '').split(' ').first;
 
     return SafeArea(
       bottom: false,
@@ -224,7 +240,7 @@ class _DashboardTabState extends State<DashboardTab> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('${_greeting()}${firstName.isEmpty ? '' : ', $firstName'}',
+                      Text(_greeting(),
                           style: Theme.of(context).textTheme.headlineSmall, maxLines: 1, overflow: TextOverflow.ellipsis),
                       Text('What will you recycle today?', style: TextStyle(color: c.muted)),
                     ],
