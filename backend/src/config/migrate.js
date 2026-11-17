@@ -83,6 +83,14 @@ const TABLES = [
     KEY idx_reset_user (user_id, reset_id),
     CONSTRAINT fk_reset_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
   ) ENGINE=InnoDB`,
+  // How many questions each resident has typed to the chat assistant today (nothing they wrote is stored)
+  `CREATE TABLE IF NOT EXISTS chat_usage (
+    user_id  INT UNSIGNED NOT NULL,
+    day      DATE NOT NULL,
+    messages INT UNSIGNED NOT NULL DEFAULT 0,
+    PRIMARY KEY (user_id, day),
+    CONSTRAINT fk_chat_usage_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+  ) ENGINE=InnoDB`,
   // One-time codes that prove an email address belongs to the person who registered (only a hash is stored)
   `CREATE TABLE IF NOT EXISTS email_verifications (
     verification_id INT UNSIGNED NOT NULL AUTO_INCREMENT,

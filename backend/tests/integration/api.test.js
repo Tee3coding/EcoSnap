@@ -188,6 +188,24 @@ describe('branch managers', () => {
   });
 });
 
+describe('chat assistant', () => {
+  test('signed-in residents get the options; administrators and branch managers do not', async () => {
+    const ok = await request(app).get('/api/chat/options').set(auth(4));
+    expect(ok.status).toBe(200);
+    expect(ok.body.options).toHaveLength(6);
+    expect((await request(app).get('/api/chat/options').set(auth(1))).status).toBe(403);
+    expect((await request(app).get('/api/chat/options').set(auth(6))).status).toBe(403);
+    expect((await request(app).get('/api/chat/options')).status).toBe(401);
+  });
+
+  test('an unknown option and an empty or too long message are refused', async () => {
+    expect((await request(app).post('/api/chat/option').set(auth(4)).send({ optionId: 'hack' })).status).toBe(400);
+    expect((await request(app).post('/api/chat/message').set(auth(4)).send({ message: '   ' })).status).toBe(400);
+    expect((await request(app).post('/api/chat/message').set(auth(4)).send({ message: 'x'.repeat(501) })).status).toBe(400);
+    expect((await request(app).post('/api/chat/message').set(auth(4)).send({ message: 'hi', history: [{ role: 'system', text: 'x' }] })).status).toBe(400);
+  });
+});
+
 describe('residents only', () => {
   test('an administrator cannot use the resident rewards list', async () => {
     expect((await request(app).get('/api/rewards').set(auth(1))).status).toBe(403);

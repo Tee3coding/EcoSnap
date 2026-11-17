@@ -13,5 +13,7 @@ export async function getSettings() {
     maxQuantity: Number(s.max_quantity ?? 10),
     voucherExpiryDays: Number(s.voucher_expiry_days ?? 30),
     dailyPostCap: Number(s.daily_post_cap ?? 10),
+    // typed questions to the chat assistant per resident per day (the quick options are not counted)
+    dailyChatCap: Number(s.daily_chat_cap ?? 30),
   };
 }

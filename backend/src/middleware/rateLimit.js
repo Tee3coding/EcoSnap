@@ -17,3 +17,13 @@ export const communityLimiter = rateLimit({
   keyGenerator: (req) => `u${req.user?.id ?? 'anonymous'}`,
   message: { error: 'You are doing that too fast. Please wait a moment.' },
 });
+
+// Limits the chat assistant per signed-in user (typed questions also have a daily allowance)
+export const chatRouteLimiter = rateLimit({
+  windowMs: 5 * 60 * 1000,
+  limit: 40,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => `u${req.user?.id ?? 'anonymous'}`,
+  message: { error: 'You are chatting too fast. Please wait a moment.' },
+});

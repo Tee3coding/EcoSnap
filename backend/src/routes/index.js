@@ -1,6 +1,7 @@
 import meRoutes from './me.routes.js';
 import submissionRoutes from './submission.routes.js';
 import scheduleRoutes from './schedule.routes.js';
+import chatRoutes from './chat.routes.js';
 import { Router } from 'express';
 import { pool } from '../config/db.js';
 import authRoutes from './auth.routes.js';
@@ -15,6 +16,7 @@ import * as dropoff from '../services/dropoff.service.js';
 const router = Router();
 router.use('/submissions', submissionRoutes);
 router.use('/schedules', scheduleRoutes);
+router.use('/chat', chatRoutes);
 router.use('/me',meRoutes);
 router.use('/rewards', rewardRoutes);
 // Recycling guide: what each category is worth, plus tips (any signed-in user)
