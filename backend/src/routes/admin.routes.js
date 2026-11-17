@@ -135,6 +135,7 @@ const locationBase = {
 const locationCreateSchema = z.object(locationBase);
 const locationUpdateSchema = z.object(locationBase).partial().refine((o) => Object.keys(o).length > 0, { message: 'Nothing to update' });
 
+router.get('/locations/search', asyncHandler(async (req, res) => res.json({ places: await dropoff.searchPlaces(req.query.q) })));
 router.get('/locations', asyncHandler(async (req, res) => res.json({ locations: await dropoff.listAll() })));
 router.post('/locations', validate(locationCreateSchema), asyncHandler(async (req, res) =>
   res.status(201).json({ location: await dropoff.createLocation(req.user.id, req.body) })));
