@@ -4,6 +4,7 @@ import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/core/theme/appearance_widgets.dart';
 import 'package:ecosnap/features/admin/admins/admin_accounts_page.dart';
 import 'package:ecosnap/features/admin/analytics/admin_analytics_page.dart';
+import 'package:ecosnap/features/admin/assistant/admin_assistant_page.dart';
 import 'package:ecosnap/features/admin/audit/admin_audit_page.dart';
 import 'package:ecosnap/features/admin/community/admin_community_page.dart';
 import 'package:ecosnap/features/admin/dashboard/dashboard_page.dart';
@@ -57,6 +58,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     _Tab('Reports', 'Reports', Icons.flag_outlined, 'community', () => const AdminReportsPage()),
     _Tab('Analytics', 'Analytics', Icons.bar_chart_outlined, 'analytics', () => const AdminAnalyticsPage()),
     _Tab('Messages', 'Messages', Icons.campaign_outlined, 'messages', () => const AdminMotivationPage()),
+    _Tab('Assistant', 'Assistant', Icons.menu_book_outlined, 'messages', () => const AdminAssistantPage()),
     _Tab('Audit log', 'Audit log', Icons.format_list_bulleted, 'audit', () => const AdminAuditPage()),
     _Tab('Admins', 'Administrators', Icons.shield_outlined, 'admins', () => const AdminAccountsPage()),
   ];
