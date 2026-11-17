@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/core/theme/theme_provider.dart';
 import 'package:ecosnap/features/admin/dashboard/admin_dashboard_screen.dart';
+import 'package:ecosnap/features/chat/chat_layer.dart';
 import 'package:ecosnap/features/notifications/notification_router.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/features/auth/presentation/login_screen.dart';
@@ -22,6 +23,8 @@ class EcoSnapApp extends StatelessWidget {
       darkTheme: AppTheme.dark(),
       themeMode: mode,
       navigatorKey: navigatorKey,
+      // the assistant button floats over every resident screen (it hides itself for everyone else)
+      builder: (context, child) => ChatLayer(child: child ?? const SizedBox.shrink()),
       home: const AuthGate(),
     );
   }

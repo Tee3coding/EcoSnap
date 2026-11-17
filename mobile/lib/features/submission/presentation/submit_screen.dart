@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
+import 'package:ecosnap/features/chat/chat_settings.dart';
 import 'package:ecosnap/features/submission/presentation/submission_result_screen.dart';
 import 'package:ecosnap/shared/models/submission_result.dart';
 
@@ -17,6 +18,18 @@ class SubmitScreen extends StatefulWidget {
 }
 
 class _SubmitScreenState extends State<SubmitScreen> {
+  @override
+  void initState() {
+    super.initState();
+    ChatSettings.suppress(); // the assistant button would sit over the camera screen
+  }
+
+  @override
+  void dispose() {
+    ChatSettings.release();
+    super.dispose();
+  }
+
   final _picker = ImagePicker();
   XFile? _photo;
   Uint8List? _bytes;

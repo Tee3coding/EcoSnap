@@ -4,10 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
-import 'package:ecosnap/features/chat/chat_bubble_host.dart';
 import 'package:ecosnap/features/community/community_tab.dart';
 import 'package:ecosnap/features/community/create_post_screen.dart';
-import 'package:ecosnap/features/community/leaderboard_screen.dart';
 import 'package:ecosnap/features/community/post_search_screen.dart';
 import 'package:ecosnap/features/community/user_search_screen.dart';
 import 'package:ecosnap/features/rewards/vouchers_screen.dart';
@@ -54,6 +52,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _openedSub = PushService.instance.opened.listen(_onPushTapped);
     }
     homeTabRequest.addListener(_onTabRequest);
+    homeScanRequest.addListener(_onScanRequest);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       // A push tap that started the app
       final pending = PushService.instance.pendingOpen;
@@ -69,6 +68,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (mounted) setState(() => _index = tab);
   }
 
+  // the assistant's "Scan a photo" button
+  void _onScanRequest() {
+    if (mounted) _scan();
+  }
+
   void _onPushTapped(RemoteMessage m) {
     final id = int.tryParse('${m.data['relatedId'] ?? ''}');
     openNotificationTarget(m.data['relatedType'] as String?, id);
@@ -81,6 +85,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     _pushSub?.cancel();
     _openedSub?.cancel();
     homeTabRequest.removeListener(_onTabRequest);
+    homeScanRequest.removeListener(_onScanRequest);
     super.dispose();
   }
 
@@ -219,12 +224,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        IconButton(
-          tooltip: 'Leaderboard',
-          style: IconButton.styleFrom(backgroundColor: context.scheme.surface, minimumSize: const Size(46, 46)),
-          icon: const Icon(Icons.emoji_events_outlined),
-          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LeaderboardScreen())),
-        ),
+        // light and dark switch (the leaderboard is still one tap away: Ranking on this page)
+        const ThemeToggleButton(),
         const SizedBox(width: 8),
         _bell(),
       ],
@@ -253,21 +254,18 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               toolbarHeight: 64,
               actions: [..._tabActions(), const SizedBox(width: 12)],
             ),
-      // The small draggable chat button floats over the tabs (residents only: this screen is not used by admins)
-      body: ChatBubbleHost(
-        child: IndexedStack(
-          index: _index,
-          children: [
-            DashboardTab(
-              reloadToken: _reload,
-              onSeeAll: _openHistory,
-              headerActions: _headerActions(),
-            ),
-            CommunityTab(reloadToken: _reload),
-            RewardsTab(reloadToken: _reload, onRedeemed: _bump),
-            ProfileTab(reloadToken: _reload),
-          ],
-        ),
+      body: IndexedStack(
+        index: _index,
+        children: [
+          DashboardTab(
+            reloadToken: _reload,
+            onSeeAll: _openHistory,
+            headerActions: _headerActions(),
+          ),
+          CommunityTab(reloadToken: _reload),
+          RewardsTab(reloadToken: _reload, onRedeemed: _bump),
+          ProfileTab(reloadToken: _reload),
+        ],
       ),
       floatingActionButton: _fab(),
       bottomNavigationBar: AppBottomBar(
