@@ -17,7 +17,7 @@ USE ecosnap;
 
 -- Drop in reverse dependency order so the script can be re-run in development.
 SET FOREIGN_KEY_CHECKS = 0;
-DROP TABLE IF EXISTS password_resets, reports, user_blocks, comment_likes, post_likes, user_notification_prefs, motivation_messages, user_warnings, comments, posts, follows, refresh_tokens, app_settings, tips, classification_logs, audit_logs,
+DROP TABLE IF EXISTS email_verifications, password_resets,reports, user_blocks, comment_likes, post_likes, user_notification_prefs, motivation_messages, user_warnings, comments, posts, follows, refresh_tokens, app_settings, tips, classification_logs, audit_logs,
   notifications, device_tokens, point_transactions, redemptions, rewards,
   submissions, waste_categories, users;
 SET FOREIGN_KEY_CHECKS = 1;
@@ -32,6 +32,7 @@ CREATE TABLE users (
   password_hash  VARCHAR(255)  NOT NULL,
   role           ENUM('user','admin') NOT NULL DEFAULT 'user',
   admin_role     VARCHAR(20)   NULL,                  -- administrators only: super, reviewer or moderator
+  email_verified TINYINT(1)    NOT NULL DEFAULT 1,    -- new registrations start at 0 until the emailed code is entered
   avatar_path    VARCHAR(500)  NULL,                  -- profile picture: ImageKit path, public file
   avatar_file_id VARCHAR(64)   NULL,
   bio            VARCHAR(150)  NULL,
@@ -430,4 +431,17 @@ CREATE TABLE password_resets (
   PRIMARY KEY (reset_id),
   KEY idx_reset_user (user_id, reset_id),
   CONSTRAINT fk_reset_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE email_verifications (
+  verification_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  user_id    INT UNSIGNED NOT NULL,
+  code_hash  CHAR(64) NOT NULL,
+  expires_at DATETIME NOT NULL,
+  attempts   TINYINT UNSIGNED NOT NULL DEFAULT 0,
+  used       TINYINT(1) NOT NULL DEFAULT 0,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (verification_id),
+  KEY idx_verification_user (user_id, verification_id),
+  CONSTRAINT fk_verification_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
 ) ENGINE=InnoDB;

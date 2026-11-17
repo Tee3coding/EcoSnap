@@ -28,6 +28,21 @@ router.post('/login', authLimiter, validate(loginSchema),
 router.get('/me', requireAuth,
   asyncHandler(async (req, res) => res.json({ user: await auth.getMe(req.user.id) })));
 
+// ---------- Confirm email ----------
+const verifySchema = z.object({
+  email: z.string().trim().toLowerCase().email(),
+  code: z.string().trim().regex(/^\d{6}$/, 'The code has 6 digits'),
+});
+
+router.post('/verify-email', authLimiter, validate(verifySchema),
+  asyncHandler(async (req, res) => res.json(await auth.verifyEmail(req.body))));
+
+router.post('/resend-verification', authLimiter, validate(z.object({ email: z.string().trim().toLowerCase().email() })),
+  asyncHandler(async (req, res) => {
+    await auth.resendVerification(req.body.email);
+    res.json({ message: 'If that email is waiting to be confirmed, a new code has been sent.' });
+  }));
+
 // ---------- Forgot password ----------
 const forgotSchema = z.object({ email: z.string().trim().toLowerCase().email() });
 const resetSchema = z.object({

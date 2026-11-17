@@ -83,6 +83,19 @@ const TABLES = [
     KEY idx_reset_user (user_id, reset_id),
     CONSTRAINT fk_reset_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
   ) ENGINE=InnoDB`,
+  // One-time codes that prove an email address belongs to the person who registered (only a hash is stored)
+  `CREATE TABLE IF NOT EXISTS email_verifications (
+    verification_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    user_id    INT UNSIGNED NOT NULL,
+    code_hash  CHAR(64) NOT NULL,
+    expires_at DATETIME NOT NULL,
+    attempts   TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    used       TINYINT(1) NOT NULL DEFAULT 0,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (verification_id),
+    KEY idx_verification_user (user_id, verification_id),
+    CONSTRAINT fk_verification_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+  ) ENGINE=InnoDB`,
   // Places where residents can take their recycling (managed by administrators)
   `CREATE TABLE IF NOT EXISTS drop_off_locations (
     location_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -109,6 +122,8 @@ export async function runMigrations() {
     // Administrator level: super, reviewer or moderator (NULL for residents)
     await addColumnIfMissing('users', 'admin_role', 'VARCHAR(20) NULL');
     await pool.query("UPDATE users SET admin_role = 'super' WHERE role = 'admin' AND admin_role IS NULL");
+    // Existing accounts count as verified; only new registrations have to confirm their email
+    await addColumnIfMissing('users', 'email_verified', 'TINYINT(1) NOT NULL DEFAULT 1');
     // Set once the "your voucher expires soon" reminder has been sent
     await addColumnIfMissing('redemptions', 'expiry_reminded', 'TINYINT(1) NOT NULL DEFAULT 0');
     for (const sql of TABLES) await pool.query(sql);
