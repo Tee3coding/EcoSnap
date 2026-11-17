@@ -11,6 +11,8 @@ import 'package:ecosnap/features/admin/locations/admin_locations_page.dart';
 import 'package:ecosnap/features/admin/motivation/admin_motivation_page.dart';
 import 'package:ecosnap/features/admin/reports/admin_reports_page.dart';
 import 'package:ecosnap/features/admin/review/review_page.dart';
+import 'package:ecosnap/features/admin/schedules/admin_my_branch_page.dart';
+import 'package:ecosnap/features/admin/schedules/admin_schedules_page.dart';
 import 'package:ecosnap/features/admin/rewards_management/admin_rewards_page.dart';
 import 'package:ecosnap/features/admin/users/admin_users_page.dart';
 import 'package:ecosnap/features/admin/widgets/admin_widgets.dart';
@@ -44,10 +46,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   int _openReports = 0;
 
   static final _allTabs = <_Tab>[
-    _Tab('Dashboard', 'Overview', Icons.grid_view_outlined, null, () => const DashboardPage()),
+    _Tab('Dashboard', 'Overview', Icons.grid_view_outlined, 'dashboard', () => const DashboardPage()),
     _Tab('Reviews', 'Submissions', Icons.fact_check_outlined, 'review', () => const ReviewPage()),
     _Tab('Rewards', 'Rewards', Icons.card_giftcard_outlined, 'rewards', () => const AdminRewardsPage()),
     _Tab('Locations', 'Drop-off locations', Icons.place_outlined, 'locations', () => const AdminLocationsPage()),
+    _Tab('Schedules', 'Schedules', Icons.calendar_month_outlined, 'schedules', () => const AdminSchedulesPage()),
+    _Tab('My branch', 'My branch', Icons.storefront_outlined, 'branch', () => const AdminMyBranchPage()),
     _Tab('Users', 'Users', Icons.people_outline, 'users', () => const AdminUsersPage()),
     _Tab('Community', 'Posts', Icons.chat_bubble_outline, 'community', () => const AdminCommunityPage()),
     _Tab('Reports', 'Reports', Icons.flag_outlined, 'community', () => const AdminReportsPage()),
@@ -57,7 +61,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     _Tab('Admins', 'Administrators', Icons.shield_outlined, 'admins', () => const AdminAccountsPage()),
   ];
 
-  static const _levelNames = {'super': 'Super admin', 'reviewer': 'Reviewer', 'moderator': 'Moderator'};
+  static const _levelNames = {'super': 'Super admin', 'reviewer': 'Reviewer', 'moderator': 'Moderator', 'branch_manager': 'Branch manager'};
 
   @override
   void initState() {
@@ -168,7 +172,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(auth.user!.email, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                        Text(auth.user!.isBranchManager ? (auth.user!.username ?? auth.user!.name) : auth.user!.email, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
                         const SizedBox(height: 3),
                         StatusChip(_levelNames[auth.user!.adminRole] ?? 'Admin', tone: Tone.success),
                       ],

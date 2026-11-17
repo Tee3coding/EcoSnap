@@ -85,13 +85,16 @@ class _LoginScreenState extends State<LoginScreen> {
                     title: widget.adminOnly ? 'Admin log in' : 'Welcome back',
                     subtitle: widget.adminOnly ? 'Use your administrator account' : 'Log in to keep recycling and earning',
                   ),
+                  // the website's login also takes a branch manager's username
                   AuthField(
-                    label: 'Email',
+                    label: widget.adminOnly ? 'Email or username' : 'Email',
                     controller: _email,
-                    icon: Icons.mail_outline,
-                    keyboardType: TextInputType.emailAddress,
+                    icon: widget.adminOnly ? Icons.person_outline : Icons.mail_outline,
+                    keyboardType: widget.adminOnly ? TextInputType.text : TextInputType.emailAddress,
                     textInputAction: TextInputAction.next,
-                    validator: (v) => (v == null || !v.contains('@')) ? 'Enter a valid email' : null,
+                    validator: widget.adminOnly
+                        ? (v) => (v == null || v.trim().isEmpty) ? 'Enter your email or username' : null
+                        : (v) => (v == null || !v.contains('@')) ? 'Enter a valid email' : null,
                   ),
                   const SizedBox(height: 14),
                   AuthField(

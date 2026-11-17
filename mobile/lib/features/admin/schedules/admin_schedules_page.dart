@@ -1,0 +1,307 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:ecosnap/core/network/api_client.dart';
+import 'package:ecosnap/core/theme/app_theme.dart';
+import 'package:ecosnap/features/admin/widgets/admin_widgets.dart';
+import 'package:ecosnap/features/admin/widgets/grid_rows.dart';
+import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
+import 'package:ecosnap/shared/utils/format.dart';
+import 'package:ecosnap/shared/utils/format_schedule.dart';
+import 'package:ecosnap/shared/widgets/ui.dart';
+
+// Admin: drop-off bookings. A super administrator sees every branch (and can filter by branch);
+// a branch manager sees only its own branch, and the server enforces that on every request.
+class AdminSchedulesPage extends StatefulWidget {
+  const AdminSchedulesPage({super.key});
+
+  @override
+  State<AdminSchedulesPage> createState() => _AdminSchedulesPageState();
+}
+
+class _AdminSchedulesPageState extends State<AdminSchedulesPage> {
+  late Future<Map<String, dynamic>> _future;
+  List<Map<String, dynamic>> _branches = [];
+  String _status = 'upcoming';
+  int? _branch; // super administrators only
+  String _query = '';
+  bool _busy = false;
+
+  bool get _manager => context.read<AuthProvider>().user?.isBranchManager == true;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _load();
+    _loadBranches();
+  }
+
+  ApiClient get _api => context.read<AuthProvider>().api;
+
+  Future<Map<String, dynamic>> _load() => _api.get('/admin/schedules?status=$_status${_branch == null ? '' : '&locationId=$_branch'}');
+  void _reload() => setState(() => _future = _load());
+
+  // The branch filter lists every location (a branch manager has no filter and may not read this)
+  Future<void> _loadBranches() async {
+    if (_manager || context.read<AuthProvider>().user?.can('locations') != true) return;
+    try {
+      final data = await _api.get('/admin/locations');
+      if (mounted) setState(() => _branches = (data['locations'] as List).cast<Map<String, dynamic>>());
+    } on ApiException {
+      // the filter just stays empty
+    }
+  }
+
+  Future<void> _open(Map<String, dynamic> b) async {
+    final action = await showDialog<String>(context: context, builder: (_) => _BookingDialog(booking: b));
+    if (action == null || !mounted) return;
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      if (action == 'complete') {
+        final res = await _api.post('/admin/schedules/${b['id']}/complete', {});
+        messenger.showSnackBar(SnackBar(content: Text('Drop-off confirmed. ${res['points']} points given to ${b['resident']['name']}.')));
+      } else {
+        await _api.post('/admin/schedules/${b['id']}/miss', {});
+        messenger.showSnackBar(const SnackBar(content: Text('Marked as missed.')));
+      }
+      if (mounted) _reload();
+    } on ApiException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+      if (mounted) _reload();
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Widget _stat(IconData icon, String label, int value, Tone tone) {
+    final c = context.colors;
+    final (bg, fg) = toneColors(context, tone);
+    return AdminCard(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+      child: Row(
+        children: [
+          Container(width: 46, height: 46, decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(14)), child: Icon(icon, color: fg, size: 24)),
+          const SizedBox(width: 14),
+          Expanded(child: Text(label, style: TextStyle(color: c.muted, fontSize: 13.5))),
+          Text('$value', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
+        ],
+      ),
+    );
+  }
+
+  Widget _branchFilter() {
+    final c = context.colors;
+    return SizedBox(
+      width: 260,
+      child: DropdownButtonFormField<int?>(
+        initialValue: _branch,
+        icon: const Icon(Icons.keyboard_arrow_down),
+        decoration: InputDecoration(prefixIcon: Icon(Icons.place_outlined, color: c.muted)),
+        items: [
+          const DropdownMenuItem<int?>(value: null, child: Text('All branches')),
+          for (final b in _branches) DropdownMenuItem<int?>(value: (b['id'] as num).toInt(), child: Text('${b['name']}', overflow: TextOverflow.ellipsis)),
+        ],
+        onChanged: (v) {
+          _branch = v;
+          _reload();
+        },
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final user = context.watch<AuthProvider>().user!;
+    final manager = user.isBranchManager;
+    return AdminPage(
+      onSearch: (v) => setState(() => _query = v.trim().toLowerCase()),
+      searchHint: 'Search resident',
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(24, 6, 24, 32),
+        children: [
+          if (manager)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              margin: const EdgeInsets.only(bottom: 16),
+              decoration: BoxDecoration(color: context.scheme.primaryContainer, borderRadius: BorderRadius.circular(18)),
+              child: Row(
+                children: [
+                  Icon(Icons.place_outlined, color: context.scheme.primary),
+                  const SizedBox(width: 12),
+                  Flexible(child: Text(user.branchName ?? 'No branch assigned', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5, color: context.scheme.primary))),
+                  const SizedBox(width: 14),
+                  Flexible(child: Text(user.branchName == null ? 'Ask a super administrator to assign your branch' : 'You only see the bookings for your own branch', style: TextStyle(color: c.muted, fontSize: 13.5))),
+                ],
+              ),
+            ),
+          FutureBuilder<Map<String, dynamic>>(
+            future: _future,
+            builder: (context, snap) {
+              final counts = (snap.data?['counts'] as Map?)?.cast<String, dynamic>() ?? const {};
+              int n(String k) => (counts[k] as num?)?.toInt() ?? 0;
+              final all = (snap.data?['items'] as List?)?.cast<Map<String, dynamic>>() ?? const [];
+              final items = [
+                for (final b in all)
+                  if (_query.isEmpty || '${b['resident']['name']} ${b['resident']['email']} ${b['item']['description'] ?? ''}'.toLowerCase().contains(_query)) b,
+              ];
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  LayoutBuilder(builder: (context, box) {
+                    return EqualGrid(
+                      columns: box.maxWidth >= 900 ? 4 : 2,
+                      children: [
+                        _stat(Icons.calendar_today_outlined, 'Today', n('today'), Tone.info),
+                        _stat(Icons.schedule, 'Upcoming', n('upcoming'), Tone.warn),
+                        _stat(Icons.check_rounded, 'Completed', n('completed'), Tone.success),
+                        _stat(Icons.close_rounded, 'Missed', n('missed'), Tone.danger),
+                      ],
+                    );
+                  }),
+                  const SizedBox(height: 18),
+                  Wrap(
+                    spacing: 16,
+                    runSpacing: 10,
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      PillTabs<String>(
+                        items: const [('upcoming', 'Upcoming'), ('today', 'Today'), ('completed', 'Completed'), ('missed', 'Missed'), ('cancelled', 'Cancelled')],
+                        value: _status,
+                        onChanged: (v) {
+                          _status = v;
+                          _reload();
+                        },
+                      ),
+                      if (!manager && _branches.isNotEmpty) _branchFilter(),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  if (snap.connectionState != ConnectionState.done)
+                    const Padding(padding: EdgeInsets.all(56), child: Center(child: CircularProgressIndicator()))
+                  else if (snap.hasError)
+                    ErrorState('${snap.error}', onRetry: _reload)
+                  else if (all.isEmpty)
+                    const Padding(padding: EdgeInsets.all(40), child: EmptyState(icon: Icons.calendar_month_outlined, title: 'No bookings here', hint: 'Bookings appear when residents schedule a drop-off.'))
+                  else if (items.isEmpty)
+                    const Padding(padding: EdgeInsets.all(40), child: EmptyState(icon: Icons.search_off, title: 'Nothing matches'))
+                  else
+                    AdminTable(
+                      headers: [if (!manager) ...['RESIDENT', 'BRANCH'] else 'RESIDENT', 'DATE AND TIME', 'ITEM', 'STATUS'],
+                      flex: [if (!manager) ...[4, 3] else 4, 3, 3, 2],
+                      minWidth: manager ? 860 : 1040,
+                      onTap: [for (final b in items) _busy ? null : () => _open(b)],
+                      rows: [
+                        for (final b in items)
+                          [
+                            NameCell(name: '${b['resident']['name']}', email: '${b['resident']['email']}'),
+                            if (!manager) Text('${b['location']['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: c.muted, fontSize: 15)),
+                            Text(slotLabel(b['date'] as String?, b['time'] as String?), style: TextStyle(color: c.muted, fontSize: 15)),
+                            Text(_itemText(b), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: c.muted, fontSize: 15)),
+                            _statusChip(b['status'] as String),
+                          ],
+                      ],
+                    ),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+String _itemText(Map<String, dynamic> b) {
+  final item = (b['item'] as Map).cast<String, dynamic>();
+  final qty = item['quantity'] ?? 1;
+  return '${prettyCategory(item['category'] as String?)} x$qty  -  ${b['points']} pts';
+}
+
+Widget _statusChip(String status) => switch (status) {
+      'completed' => const StatusChip('Completed', tone: Tone.success),
+      'missed' => const StatusChip('Missed', tone: Tone.danger),
+      'cancelled' => const StatusChip('Cancelled', tone: Tone.neutral),
+      _ => const StatusChip('Scheduled', tone: Tone.info),
+    };
+
+// Details of one booking. Pops 'complete' or 'miss' for a booking that is still scheduled.
+class _BookingDialog extends StatelessWidget {
+  final Map<String, dynamic> booking;
+  const _BookingDialog({required this.booking});
+
+  Widget _row(BuildContext context, IconData icon, String label, String value) {
+    final c = context.colors;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Row(
+        children: [
+          Icon(icon, size: 20, color: context.scheme.primary),
+          const SizedBox(width: 14),
+          SizedBox(width: 120, child: Text(label, style: TextStyle(color: c.muted, fontSize: 13.5))),
+          Expanded(child: Text(value, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5))),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final b = booking;
+    final scheduled = b['status'] == 'scheduled';
+    final resident = (b['resident'] as Map).cast<String, dynamic>();
+    final points = b['points'];
+    final item = (b['item'] as Map).cast<String, dynamic>();
+    return AdminDialog(
+      title: 'Drop-off booking',
+      subtitle: '${resident['name']}  -  ${resident['email']}',
+      cancelLabel: 'Close',
+      confirmLabel: 'Complete and release',
+      onConfirm: scheduled ? () => Navigator.pop(context, 'complete') : null,
+      width: 540,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Align(alignment: Alignment.centerLeft, child: _statusChip(b['status'] as String)),
+          const SizedBox(height: 6),
+          _row(context, Icons.inventory_2_outlined, 'Item', '${prettyCategory(item['category'] as String?)} x${item['quantity'] ?? 1}${(item['description'] ?? '').toString().isEmpty ? '' : '  -  ${item['description']}'}'),
+          Divider(height: 1, color: c.line),
+          _row(context, Icons.calendar_month_outlined, 'When', '${longDay(b['date'] as String?)}, ${b['time']} - ${b['endTime']}'),
+          Divider(height: 1, color: c.line),
+          _row(context, Icons.place_outlined, 'Branch', '${b['location']['name']}'),
+          Divider(height: 1, color: c.line),
+          _row(context, Icons.schedule, 'Drop off by', longDay(b['dropOffBy'] as String?)),
+          Divider(height: 1, color: c.line),
+          _row(context, Icons.star_outline, b['status'] == 'completed' ? 'Points given' : 'Points on hold', '$points points'),
+          if (scheduled) ...[
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(color: c.warnSoft, borderRadius: BorderRadius.circular(18)),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.info_outline, color: c.warn, size: 22),
+                  const SizedBox(width: 12),
+                  Expanded(child: Text('Complete the booking only after you have checked the items. ${resident['name']} receives the $points points straight away.', style: const TextStyle(height: 1.4, fontSize: 13.5))),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                style: TextButton.styleFrom(foregroundColor: c.danger),
+                onPressed: () => Navigator.pop(context, 'miss'),
+                icon: const Icon(Icons.event_busy_outlined, size: 20),
+                label: const Text('Mark as missed'),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

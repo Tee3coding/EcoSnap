@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart' show MediaType;
 import 'package:ecosnap/core/config/api_config.dart';
@@ -19,6 +20,8 @@ class ApiClient {
 
   Map<String, String> get _headers => {
         'Content-Type': 'application/json',
+        // the server refuses administrator logins that come from the phone app
+        'X-Client': kIsWeb ? 'web' : 'mobile',
         if (token != null) 'Authorization': 'Bearer $token',
       };
 
@@ -48,6 +51,7 @@ class ApiClient {
   }) {
     return _send(() async {
       final request = http.MultipartRequest(method, _uri(path));
+      request.headers['X-Client'] = kIsWeb ? 'web' : 'mobile';
       if (token != null) request.headers['Authorization'] = 'Bearer $token';
       request.fields.addAll(fields);
       request.files.add(http.MultipartFile.fromBytes(field, bytes,
