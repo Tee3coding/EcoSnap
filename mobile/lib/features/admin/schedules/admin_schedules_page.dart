@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/core/theme/app_theme.dart';
@@ -38,7 +39,7 @@ class _AdminSchedulesPageState extends State<AdminSchedulesPage> {
   ApiClient get _api => context.read<AuthProvider>().api;
 
   Future<Map<String, dynamic>> _load() => _api.get('/admin/schedules?status=$_status${_branch == null ? '' : '&locationId=$_branch'}');
-  void _reload() => setState(() => _future = _load());
+  void _reload() => setState(() { _future = _load(); });
 
   // The branch filter lists every location (a branch manager has no filter and may not read this)
   Future<void> _loadBranches() async {
@@ -52,17 +53,22 @@ class _AdminSchedulesPageState extends State<AdminSchedulesPage> {
   }
 
   Future<void> _open(Map<String, dynamic> b) async {
-    final action = await showDialog<String>(context: context, builder: (_) => _BookingDialog(booking: b));
-    if (action == null || !mounted) return;
+    final result = await showDialog<Map<String, dynamic>>(context: context, builder: (_) => _BookingDialog(booking: b));
+    if (result == null || !mounted) return;
     setState(() => _busy = true);
     final messenger = ScaffoldMessenger.of(context);
     try {
-      if (action == 'complete') {
-        final res = await _api.post('/admin/schedules/${b['id']}/complete', {});
-        messenger.showSnackBar(SnackBar(content: Text('Drop-off confirmed. ${res['points']} points given to ${b['resident']['name']}.')));
+      if (result['action'] == 'complete') {
+        final res = await _api.post('/admin/schedules/${b['id']}/complete', {
+          if (result['points'] != null) 'points': result['points'],
+          if (result['reason'] != null) 'reason': result['reason'],
+        });
+        messenger.showSnackBar(SnackBar(content: Text('Drop-off completed. ${res['points']} points given to ${b['resident']['name']}.')));
+        _status = 'completed'; // show it where it went
       } else {
         await _api.post('/admin/schedules/${b['id']}/miss', {});
         messenger.showSnackBar(const SnackBar(content: Text('Marked as missed.')));
+        _status = 'missed';
       }
       if (mounted) _reload();
     } on ApiException catch (e) {
@@ -226,10 +232,31 @@ Widget _statusChip(String status) => switch (status) {
       _ => const StatusChip('Scheduled', tone: Tone.info),
     };
 
-// Details of one booking. Pops 'complete' or 'miss' for a booking that is still scheduled.
-class _BookingDialog extends StatelessWidget {
+// Details of one booking. For a booking that is still scheduled it pops
+// { action: 'complete', points, reason } (the branch may change the AI's points) or { action: 'miss' }.
+class _BookingDialog extends StatefulWidget {
   final Map<String, dynamic> booking;
   const _BookingDialog({required this.booking});
+
+  @override
+  State<_BookingDialog> createState() => _BookingDialogState();
+}
+
+class _BookingDialogState extends State<_BookingDialog> {
+  final _formKey = GlobalKey<FormState>();
+  late final int _held = (widget.booking['points'] as num?)?.toInt() ?? 0;
+  late final TextEditingController _points = TextEditingController(text: '$_held');
+  final _reason = TextEditingController();
+
+  @override
+  void dispose() {
+    _points.dispose();
+    _reason.dispose();
+    super.dispose();
+  }
+
+  int? get _typed => int.tryParse(_points.text.trim());
+  bool get _changed => _typed != null && _typed != _held;
 
   Widget _row(BuildContext context, IconData icon, String label, String value) {
     final c = context.colors;
@@ -246,61 +273,104 @@ class _BookingDialog extends StatelessWidget {
     );
   }
 
+  void _complete() {
+    if (!_formKey.currentState!.validate()) return;
+    Navigator.pop(context, {
+      'action': 'complete',
+      if (_changed) ...{'points': _typed, 'reason': _reason.text.trim()},
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final b = booking;
+    final b = widget.booking;
     final scheduled = b['status'] == 'scheduled';
     final resident = (b['resident'] as Map).cast<String, dynamic>();
-    final points = b['points'];
     final item = (b['item'] as Map).cast<String, dynamic>();
     return AdminDialog(
       title: 'Drop-off booking',
       subtitle: '${resident['name']}  -  ${resident['email']}',
       cancelLabel: 'Close',
-      confirmLabel: 'Complete and release',
-      onConfirm: scheduled ? () => Navigator.pop(context, 'complete') : null,
+      confirmLabel: 'Complete',
+      onConfirm: scheduled ? _complete : null,
       width: 540,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Align(alignment: Alignment.centerLeft, child: _statusChip(b['status'] as String)),
-          const SizedBox(height: 6),
-          _row(context, Icons.inventory_2_outlined, 'Item', '${prettyCategory(item['category'] as String?)} x${item['quantity'] ?? 1}${(item['description'] ?? '').toString().isEmpty ? '' : '  -  ${item['description']}'}'),
-          Divider(height: 1, color: c.line),
-          _row(context, Icons.calendar_month_outlined, 'When', '${longDay(b['date'] as String?)}, ${b['time']} - ${b['endTime']}'),
-          Divider(height: 1, color: c.line),
-          _row(context, Icons.place_outlined, 'Branch', '${b['location']['name']}'),
-          Divider(height: 1, color: c.line),
-          _row(context, Icons.schedule, 'Drop off by', longDay(b['dropOffBy'] as String?)),
-          Divider(height: 1, color: c.line),
-          _row(context, Icons.star_outline, b['status'] == 'completed' ? 'Points given' : 'Points on hold', '$points points'),
-          if (scheduled) ...[
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(color: c.warnSoft, borderRadius: BorderRadius.circular(18)),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(Icons.info_outline, color: c.warn, size: 22),
-                  const SizedBox(width: 12),
-                  Expanded(child: Text('Complete the booking only after you have checked the items. ${resident['name']} receives the $points points straight away.', style: const TextStyle(height: 1.4, fontSize: 13.5))),
-                ],
+      child: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Align(alignment: Alignment.centerLeft, child: _statusChip(b['status'] as String)),
+            const SizedBox(height: 6),
+            _row(context, Icons.inventory_2_outlined, 'Item', '${prettyCategory(item['category'] as String?)} x${item['quantity'] ?? 1}${(item['description'] ?? '').toString().isEmpty ? '' : '  -  ${item['description']}'}'),
+            Divider(height: 1, color: c.line),
+            _row(context, Icons.calendar_month_outlined, 'When', '${longDay(b['date'] as String?)}, ${b['time']} - ${b['endTime']}'),
+            Divider(height: 1, color: c.line),
+            _row(context, Icons.place_outlined, 'Branch', '${b['location']['name']}'),
+            Divider(height: 1, color: c.line),
+            _row(context, Icons.schedule, 'Drop off by', longDay(b['dropOffBy'] as String?)),
+            if (!scheduled) ...[
+              Divider(height: 1, color: c.line),
+              _row(context, Icons.star_outline, b['status'] == 'completed' ? 'Points given' : 'Points on hold', '${b['points']} points'),
+            ],
+            if (scheduled) ...[
+              const SizedBox(height: 16),
+              LabeledField(
+                'Points to give',
+                child: TextFormField(
+                  controller: _points,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  onChanged: (_) => setState(() {}),
+                  decoration: const InputDecoration(prefixIcon: Icon(Icons.star_outline)),
+                  validator: (v) {
+                    final n = int.tryParse((v ?? '').trim());
+                    return n == null || n < 1 || n > 10000 ? 'Enter 1 to 10000' : null;
+                  },
+                ),
               ),
-            ),
-            const SizedBox(height: 14),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                style: TextButton.styleFrom(foregroundColor: c.danger),
-                onPressed: () => Navigator.pop(context, 'miss'),
-                icon: const Icon(Icons.event_busy_outlined, size: 20),
-                label: const Text('Mark as missed'),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(6, 6, 0, 0),
+                child: Text('The AI estimated $_held points. Change the number if the items you checked were different.', style: TextStyle(fontSize: 12.5, color: c.muted, height: 1.35)),
               ),
-            ),
+              if (_changed) ...[
+                const SizedBox(height: 14),
+                LabeledField(
+                  'Reason for changing the points',
+                  child: TextFormField(
+                    controller: _reason,
+                    maxLength: 200,
+                    decoration: const InputDecoration(counterText: ''),
+                    validator: (v) => _changed && (v ?? '').trim().length < 3 ? 'Please give a short reason' : null,
+                  ),
+                ),
+              ],
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(color: c.warnSoft, borderRadius: BorderRadius.circular(18)),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.info_outline, color: c.warn, size: 22),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text('Complete the booking only after you have checked the items. ${resident['name']} receives the points straight away.', style: const TextStyle(height: 1.4, fontSize: 13.5))),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  style: TextButton.styleFrom(foregroundColor: c.danger),
+                  onPressed: () => Navigator.pop(context, {'action': 'miss'}),
+                  icon: const Icon(Icons.event_busy_outlined, size: 20),
+                  label: const Text('Mark as missed'),
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

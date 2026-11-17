@@ -1,4 +1,3 @@
-import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
@@ -36,7 +35,7 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
 
   ApiClient get _api => context.read<AuthProvider>().api;
   Future<Map<String, dynamic>> _load() => _api.get('/admin/admins');
-  void _reload() => setState(() => _future = _load());
+  void _reload() => setState(() { _future = _load(); });
 
   Future<void> _run(Future<void> Function() action) async {
     setState(() => _busy = true);
@@ -191,7 +190,6 @@ class _NewAdminDialogState extends State<_NewAdminDialog> {
   int? _branch;
   List<Map<String, dynamic>> _branches = [];
   bool _show = false;
-  bool _autoUser = true; // the username was suggested, not typed
 
   bool get _isBranch => _level == 'branch_manager';
 
@@ -220,23 +218,12 @@ class _NewAdminDialogState extends State<_NewAdminDialog> {
     }
   }
 
-  // A short, easy username from the branch name: the first word and three digits, for example "suria482"
-  String _suggestUsername(String branchName) {
-    final word = RegExp(r'[a-zA-Z]+').firstMatch(branchName)?.group(0)?.toLowerCase() ?? 'branch';
-    return '${word.length > 10 ? word.substring(0, 10) : word}${100 + Random().nextInt(900)}';
-  }
-
-  // Choosing a branch fills in the username and name if they are still empty (the password is always typed by the super administrator)
+  // Choosing a branch fills in the name if it is still empty (the username and password are always typed)
   void _pickBranch(int? id) {
     final name = _branches.where((b) => (b['id'] as num).toInt() == id).map((b) => '${b['name']}').firstOrNull;
     setState(() {
       _branch = id;
-      if (name == null) return;
-      if (_autoUser || _username.text.trim().isEmpty) {
-        _username.text = _suggestUsername(name);
-        _autoUser = true;
-      }
-      if (_name.text.trim().isEmpty) _name.text = '$name branch';
+      if (name != null && _name.text.trim().isEmpty) _name.text = '$name branch';
     });
   }
 
@@ -245,7 +232,7 @@ class _NewAdminDialogState extends State<_NewAdminDialog> {
     return AdminDialog(
       title: 'Add administrator',
       subtitle: 'They can sign in to this site with these details',
-      confirmLabel: _isBranch ? 'Create branch manager' : 'Create',
+      confirmLabel: 'Create',
       onConfirm: () {
         if (!_formKey.currentState!.validate()) return;
         Navigator.pop(context, {
@@ -291,20 +278,6 @@ class _NewAdminDialogState extends State<_NewAdminDialog> {
                 child: TextFormField(
                   controller: _username,
                   autocorrect: false,
-                  onChanged: (_) => _autoUser = false,
-                  decoration: InputDecoration(
-                    suffixIcon: IconButton(
-                      icon: const Icon(Icons.refresh),
-                      tooltip: 'Suggest a new username',
-                      onPressed: () {
-                        final name = _branches.where((b) => (b['id'] as num).toInt() == _branch).map((b) => '${b['name']}').firstOrNull;
-                        setState(() {
-                          _username.text = _suggestUsername(name ?? 'branch');
-                          _autoUser = true;
-                        });
-                      },
-                    ),
-                  ),
                   validator: (v) => RegExp(r'^[a-zA-Z0-9._-]{3,30}$').hasMatch((v ?? '').trim()) ? null : '3 to 30 letters, numbers, dots, dashes or underscores',
                 ),
               ),
