@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
+import 'package:ecosnap/features/chat/chat_bubble_host.dart';
 import 'package:ecosnap/features/community/community_tab.dart';
 import 'package:ecosnap/features/community/create_post_screen.dart';
 import 'package:ecosnap/features/community/leaderboard_screen.dart';
@@ -252,18 +253,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
               toolbarHeight: 64,
               actions: [..._tabActions(), const SizedBox(width: 12)],
             ),
-      body: IndexedStack(
-        index: _index,
-        children: [
-          DashboardTab(
-            reloadToken: _reload,
-            onSeeAll: _openHistory,
-            headerActions: _headerActions(),
-          ),
-          CommunityTab(reloadToken: _reload),
-          RewardsTab(reloadToken: _reload, onRedeemed: _bump),
-          ProfileTab(reloadToken: _reload),
-        ],
+      // The small draggable chat button floats over the tabs (residents only: this screen is not used by admins)
+      body: ChatBubbleHost(
+        child: IndexedStack(
+          index: _index,
+          children: [
+            DashboardTab(
+              reloadToken: _reload,
+              onSeeAll: _openHistory,
+              headerActions: _headerActions(),
+            ),
+            CommunityTab(reloadToken: _reload),
+            RewardsTab(reloadToken: _reload, onRedeemed: _bump),
+            ProfileTab(reloadToken: _reload),
+          ],
+        ),
       ),
       floatingActionButton: _fab(),
       bottomNavigationBar: AppBottomBar(
