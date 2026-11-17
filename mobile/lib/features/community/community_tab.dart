@@ -3,6 +3,7 @@ import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
+import 'package:ecosnap/features/community/community_refresh.dart';
 import 'package:ecosnap/features/community/post_card.dart';
 import 'package:ecosnap/features/community/post_detail_screen.dart';
 import 'package:ecosnap/features/community/user_profile_screen.dart';
@@ -26,6 +27,7 @@ class _CommunityTabState extends State<CommunityTab> {
   bool _loading = true;
   bool _loadingMore = false;
   String? _error;
+  int _seq = 0; // the newest load wins: an older, slower answer is dropped
 
   ApiClient get _api => context.read<AuthProvider>().api;
 
@@ -33,6 +35,18 @@ class _CommunityTabState extends State<CommunityTab> {
   void initState() {
     super.initState();
     _loadFirst();
+    communityRefresh.addListener(_onRefresh);
+  }
+
+  @override
+  void dispose() {
+    communityRefresh.removeListener(_onRefresh);
+    super.dispose();
+  }
+
+  // someone was blocked or unblocked: their posts must disappear or come back
+  void _onRefresh() {
+    if (mounted) _loadFirst(spinner: false);
   }
 
   @override
@@ -42,6 +56,7 @@ class _CommunityTabState extends State<CommunityTab> {
   }
 
   Future<void> _loadFirst({bool spinner = true}) async {
+    final seq = ++_seq;
     if (spinner) {
       setState(() {
         _loading = true;
@@ -50,7 +65,7 @@ class _CommunityTabState extends State<CommunityTab> {
     }
     try {
       final data = await _api.get('/community/posts?filter=$_filter&limit=10');
-      if (!mounted) return;
+      if (!mounted || seq != _seq) return;
       setState(() {
         _items
           ..clear()
@@ -61,7 +76,7 @@ class _CommunityTabState extends State<CommunityTab> {
         _error = null;
       });
     } on ApiException catch (e) {
-      if (mounted) {
+      if (mounted && seq == _seq) {
         setState(() {
           _error = e.message;
           _loading = false;
@@ -71,12 +86,13 @@ class _CommunityTabState extends State<CommunityTab> {
   }
 
   Future<void> _loadMore() async {
+    final seq = _seq; // dropped if the list was reloaded meanwhile
     setState(() {
       _loadingMore = true;
     });
     try {
       final data = await _api.get('/community/posts?filter=$_filter&limit=10&before=$_next');
-      if (!mounted) return;
+      if (!mounted || seq != _seq) return;
       setState(() {
         _items.addAll((data['items'] as List).cast<Map<String, dynamic>>());
         _hasMore = data['hasMore'] == true;

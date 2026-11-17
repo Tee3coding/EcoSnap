@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/core/theme/app_theme.dart';
+import 'package:ecosnap/features/community/community_refresh.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 
 // Reporting and blocking, shared by posts, comments and profiles
@@ -118,6 +119,7 @@ Future<bool> blockUser(BuildContext context, ApiClient api, {required int userId
   try {
     await api.post('/community/users/$userId/block', {});
     messenger.showSnackBar(SnackBar(content: Text('$name is blocked.')));
+    communityRefresh.value++; // their posts leave the feed
     return true;
   } on ApiException catch (e) {
     messenger.showSnackBar(SnackBar(content: Text(e.message)));

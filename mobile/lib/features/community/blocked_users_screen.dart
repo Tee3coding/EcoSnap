@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
+import 'package:ecosnap/features/community/community_refresh.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 import 'package:ecosnap/shared/widgets/user_avatar.dart';
 
@@ -56,6 +57,7 @@ class _BlockedUsersScreenState extends State<BlockedUsersScreen> {
     messenger.showSnackBar(SnackBar(content: Text('${u['name']} is unblocked.')));
     try {
       await _api.post('/community/users/${u['id']}/unblock', {});
+      communityRefresh.value++; // their posts come back in the feed
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _items.insert(index.clamp(0, _items.length), u));
