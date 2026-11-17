@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
+import 'package:ecosnap/features/auth/presentation/verify_email_screen.dart';
 import 'package:ecosnap/shared/widgets/auth_field.dart';
 
 class RegisterScreen extends StatefulWidget {
@@ -39,8 +40,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final navigator = Navigator.of(context);
     try {
       await context.read<AuthProvider>().register(_name.text.trim(), _email.text.trim(), _password.text);
-      // Go back to the login page and hand it the email
-      navigator.pop(_email.text.trim());
+      // The next page asks for the code that was emailed; a right code logs the person in
+      await navigator.push(MaterialPageRoute(builder: (_) => VerifyEmailScreen(email: _email.text.trim())));
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } finally {

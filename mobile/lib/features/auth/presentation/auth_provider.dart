@@ -62,9 +62,22 @@ Future<void> login(String email, String password, {bool adminOnly = false}) asyn
   await _startSession(data);
 }
 
+  // The account is created but locked: a 6-digit code is emailed and must be confirmed with verifyEmail
   Future<void> register(String name, String email, String password) async {
-      await api.post('/auth/register', {'name': name, 'email': email, 'password': password});
+    await api.post('/auth/register', {'name': name, 'email': email, 'password': password});
   }
+
+  Future<void> verifyEmail(String email, String code) async {
+    final data = await api.post('/auth/verify-email', {'email': email, 'code': code});
+    await _startSession(data);
+  }
+
+  Future<void> resendVerification(String email) async {
+    await api.post('/auth/resend-verification', {'email': email});
+  }
+
+  // True when the server refused a login because the email was never confirmed
+  static bool isNotVerified(ApiException e) => e.status == 403 && e.message.startsWith('Please confirm your email');
 
   Future<void> logout() async {
     await PushService.instance.stop(api);

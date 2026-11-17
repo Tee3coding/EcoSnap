@@ -5,6 +5,7 @@ import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/features/auth/presentation/forgot_password_screen.dart';
 import 'package:ecosnap/features/auth/presentation/register_screen.dart';
+import 'package:ecosnap/features/auth/presentation/verify_email_screen.dart';
 import 'package:ecosnap/shared/widgets/auth_field.dart';
 import 'package:ecosnap/shared/widgets/brand.dart';
 
@@ -40,7 +41,13 @@ class _LoginScreenState extends State<LoginScreen> {
     try {
       await context.read<AuthProvider>().login(_email.text.trim(), _password.text, adminOnly: widget.adminOnly);
     } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (!mounted) return;
+      if (AuthProvider.isNotVerified(e)) {
+        // a new code was just emailed; ask for it
+        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => VerifyEmailScreen(email: _email.text.trim())));
+      } else {
+        setState(() => _error = e.message);
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -55,12 +62,8 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _register() async {
-    final email = await Navigator.of(context).push<String>(MaterialPageRoute(builder: (_) => const RegisterScreen()));
-    if (email != null && mounted) {
-      _email.text = email;
-      _password.clear();
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Account created. Please log in.')));
-    }
+    // the register page ends with the email confirmation page, which logs the person in
+    await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const RegisterScreen()));
   }
 
   @override

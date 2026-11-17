@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/shared/widgets/auth_field.dart';
+import 'package:ecosnap/shared/widgets/code_boxes.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 
 enum _Step { email, code, password }
@@ -129,57 +129,6 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     }
   }
 
-  // Six boxes that show the typed digits; one invisible field underneath does the typing
-  Widget _codeBoxes() {
-    final c = context.colors;
-    final digits = _code.text;
-    return GestureDetector(
-      onTap: () => _codeFocus.requestFocus(),
-      child: Stack(
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              for (var i = 0; i < 6; i++)
-                Container(
-                  width: 48,
-                  height: 58,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: context.scheme.surface,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: i == digits.length.clamp(0, 5) && _codeFocus.hasFocus ? context.scheme.primary : c.line,
-                      width: i == digits.length.clamp(0, 5) && _codeFocus.hasFocus ? 2 : 1.5,
-                    ),
-                  ),
-                  child: Text(i < digits.length ? digits[i] : '', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-                ),
-            ],
-          ),
-          Positioned.fill(
-            child: Opacity(
-              opacity: 0,
-              child: TextField(
-                controller: _code,
-                focusNode: _codeFocus,
-                keyboardType: TextInputType.number,
-                autofillHints: const [AutofillHints.oneTimeCode],
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
-                onChanged: (v) {
-                  setState(() => _error = null);
-                  if (v.length == 6) _checkCode(); // the last digit goes straight to the check
-                },
-                showCursor: false,
-                enableInteractiveSelection: false,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -213,7 +162,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                   onSubmitted: (_) => _sendCode(),
                 )
               else if (_step == _Step.code)
-                _codeBoxes()
+                CodeBoxes(controller: _code, focusNode: _codeFocus, onChanged: () => setState(() => _error = null), onComplete: _checkCode)
               else ...[
                 AuthField(label: 'New password', controller: _password, icon: Icons.lock_outline, password: true, helper: 'At least 8 characters'),
                 const SizedBox(height: 14),
