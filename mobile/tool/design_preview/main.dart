@@ -4,6 +4,8 @@
 //   as=admin|resident   theme=dark|light   tab=0..3 (home tab or admin tab)
 import 'package:flutter/material.dart';
 import 'package:ecosnap/features/locations/dropoff_screen.dart';
+import 'package:ecosnap/features/schedule/booking_screen.dart';
+import 'package:ecosnap/features/schedule/schedule_screen.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/core/theme/theme_provider.dart';
@@ -38,8 +40,20 @@ import 'package:ecosnap/shared/models/submission_result.dart';
 import 'fake_api.dart';
 
 class _PreviewAuth extends AuthProvider {
-  _PreviewAuth(bool admin) : super(api: FakeApi(admin: admin)) {
-    user = admin
+  _PreviewAuth(bool admin, {bool branch = false}) : super(api: FakeApi(admin: admin, branch: branch)) {
+    user = branch
+        ? AppUser.fromJson({
+            'id': 9,
+            'name': 'Suria KLCC branch',
+            'email': 'suria.klcc@branch.ecosnap.local',
+            'username': 'suria.klcc',
+            'role': 'admin',
+            'pointsBalance': 0,
+            'adminRole': 'branch_manager',
+            'permissions': FakeApi.branchPermissions,
+            'branch': {'id': 1, 'name': 'Suria KLCC'}
+          })
+        : admin
         ? AppUser.fromJson({
             'id': 1,
             'name': 'Admin',
@@ -62,6 +76,22 @@ class _PreviewAuth extends AuthProvider {
   @override
   Future<void> logout() async {}
 }
+
+// A photo approved without an administrator: points on hold, Schedule drop-off available
+SubmissionResult _autoResult() => SubmissionResult.fromJson({
+      'id': 12,
+      'status': 'auto_approved',
+      'category': 'plastic',
+      'confidence': 0.94,
+      'itemDescription': 'Water bottle',
+      'reason': null,
+      'quantity': 2,
+      'pointsAwarded': 0,
+      'pointsHeld': 120,
+      'dropOffBy': '2026-12-01',
+      'canSchedule': true,
+      'message': 'Your photo is clear. Drop the item off at a branch to receive your points.'
+    });
 
 SubmissionResult _result(bool ok) => SubmissionResult.fromJson(ok
     ? {
@@ -96,6 +126,9 @@ final _screens = <String, Widget Function(int tab)>{
   'scan': (t) => const SubmitScreen(),
   'result-ok': (t) => SubmissionResultScreen(result: _result(true)),
   'result-bad': (t) => SubmissionResultScreen(result: _result(false)),
+  'result-auto': (t) => SubmissionResultScreen(result: _autoResult()),
+  'schedule': (t) => const ScheduleScreen(submissionId: 12),
+  'booking': (t) => const BookingScreen(bookingId: 1),
   'history': (t) => const HistoryScreen(),
   'vouchers': (t) => const VouchersScreen(),
   'create-post': (t) => const CreatePostScreen(),
@@ -120,7 +153,8 @@ final _screens = <String, Widget Function(int tab)>{
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   final q = Uri.base.queryParameters;
-  final admin = q['as'] == 'admin';
+  final branch = q['as'] == 'branch'; // a branch manager (the website only)
+  final admin = q['as'] == 'admin' || branch;
   final screen = q['screen'] ?? (admin ? 'admin' : 'home');
   final tab = int.tryParse(q['tab'] ?? '') ?? 0;
   final theme = ThemeProvider();
@@ -129,7 +163,7 @@ void main() {
   runApp(
     MultiProvider(
       providers: [
-        ChangeNotifierProvider<AuthProvider>(create: (_) => _PreviewAuth(admin)),
+        ChangeNotifierProvider<AuthProvider>(create: (_) => _PreviewAuth(admin, branch: branch)),
         ChangeNotifierProvider<ThemeProvider>.value(value: theme),
       ],
       child: Builder(builder: (context) {

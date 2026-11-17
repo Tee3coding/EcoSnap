@@ -25,15 +25,44 @@ Map<String, dynamic> _post(int id, int authorId, String author, String text,
       'author': _author(authorId, author),
     };
 
+String _ymd(int daysFromToday) {
+  final d = DateTime.now().add(Duration(days: daysFromToday));
+  return '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+}
+
+String _plus30(String time) {
+  final m = int.parse(time.substring(0, 2)) * 60 + int.parse(time.substring(3)) + 30;
+  return '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
+}
+
+Map<String, dynamic> _booking(int id, String status, String name, String email, String category, int qty, int points, String date, String time, String place) => {
+      'id': id,
+      'submissionId': 20 + id,
+      'status': status,
+      'date': date,
+      'time': time,
+      'endTime': _plus30(time),
+      'canChange': status == 'scheduled',
+      'location': {'id': 1, 'name': place, 'address': 'Kuala Lumpur City Centre, Kuala Lumpur', 'area': 'Kuala Lumpur', 'latitude': 3.1579, 'longitude': 101.7116, 'hours': '10:00 - 22:00'},
+      'resident': {'id': 4, 'name': name, 'email': email},
+      'item': {'description': 'Water bottle', 'category': category.toLowerCase(), 'quantity': qty},
+      'points': points,
+      'dropOffBy': _ymd(11),
+    };
+
 String _ago(int hours) => DateTime.now().subtract(Duration(hours: hours)).toUtc().toIso8601String();
 
 class FakeApi extends ApiClient {
   final bool admin;
-  FakeApi({this.admin = false});
+  final bool branch; // a branch manager (Suria KLCC) instead of the super administrator
+  FakeApi({this.admin = false, this.branch = false});
 
-  static const permissions = ['review', 'rewards', 'analytics', 'users', 'community', 'messages', 'audit', 'admins', 'export', 'locations'];
+  static const permissions = ['review', 'rewards', 'analytics', 'users', 'community', 'messages', 'audit', 'admins', 'export', 'locations', 'schedules', 'dashboard'];
+  static const branchPermissions = ['schedules', 'branch'];
 
-  Map<String, dynamic> get _me => admin
+  Map<String, dynamic> get _me => branch
+      ? {'id': 9, 'name': 'Suria KLCC branch', 'email': 'suria.klcc@branch.ecosnap.local', 'username': 'suria.klcc', 'role': 'admin', 'pointsBalance': 0, 'adminRole': 'branch_manager', 'permissions': branchPermissions, 'branch': {'id': 1, 'name': 'Suria KLCC'}}
+      : admin
       ? {'id': 1, 'name': 'Admin', 'email': 'admin@ecosnap.com', 'role': 'admin', 'pointsBalance': 0, 'adminRole': 'super', 'permissions': permissions}
       : {'id': 4, 'name': 'Ben Tan', 'email': 'ben@example.com', 'role': 'user', 'pointsBalance': 1240};
 
@@ -126,6 +155,8 @@ class FakeApi extends ApiClient {
     if (p == '/me/submissions') {
       return {
         'items': [
+          {..._submission(12, 'auto_approved', ai: 'plastic', qty: 2), 'pointsHeld': 120, 'dropOffBy': _ymd(14), 'bookingId': null, 'bookingAt': null},
+          {..._submission(13, 'auto_approved', ai: 'glass', qty: 1), 'pointsHeld': 40, 'dropOffBy': _ymd(10), 'bookingId': 1, 'bookingAt': '${_ymd(3)} 14:30'},
           _submission(11, 'approved'),
           _submission(10, 'pending_review', ai: 'paper', qty: 1),
           _submission(9, 'rejected', ai: null),
@@ -199,6 +230,45 @@ class FakeApi extends ApiClient {
           {'name': 'Mid Valley Megamall', 'address': 'Mid Valley Megamall, Lingkaran Syed Putra, Mid Valley City', 'area': 'Kuala Lumpur', 'latitude': 3.117655, 'longitude': 101.677374},
           {'name': 'The Gardens Mall', 'address': 'The Gardens Mall, Lingkaran Syed Putra, Mid Valley City', 'area': 'Kuala Lumpur', 'latitude': 3.118, 'longitude': 101.6762}
         ]
+      };
+    }
+    // ---------------- drop-off bookings
+    if (p == '/schedules/slots') {
+      final day = q['date'] ?? _ymd(0);
+      final slots = <Map<String, dynamic>>[];
+      for (var m = 600; m + 30 <= 1320; m += 30) {
+        final t = '${(m ~/ 60).toString().padLeft(2, '0')}:${(m % 60).toString().padLeft(2, '0')}';
+        final full = m == 840 || m == 960;
+        final past = day == _ymd(0) && m <= 12 * 60;
+        slots.add({'time': t, 'left': full ? 0 : 5 - (m % 3), 'full': full, 'past': past, 'available': !full && !past});
+      }
+      return {'location': {'id': 1, 'name': 'Suria KLCC', 'hours': '10:00 - 22:00'}, 'date': day, 'slots': slots};
+    }
+    if (p == '/schedules/mine') {
+      return {'bookings': [_booking(1, 'scheduled', 'Ben Tan', 'ben@example.com', 'Plastic', 2, 120, _ymd(3), '14:30', 'Suria KLCC')]};
+    }
+    if (p == '/schedules') return {'booking': _booking(1, 'scheduled', 'Ben Tan', 'ben@example.com', 'Plastic', 2, 120, _ymd(3), '14:30', 'Suria KLCC')};
+    if (p == '/admin/schedules') {
+      final status = q['status'] ?? 'upcoming';
+      final all = [
+        _booking(1, 'scheduled', 'Ben Tan', 'ben@example.com', 'Plastic', 2, 120, _ymd(3), '14:30', 'Suria KLCC'),
+        _booking(2, 'scheduled', 'Aisha Rahman', 'aisha@example.com', 'Ewaste', 1, 200, _ymd(3), '15:00', 'Mid Valley Megamall'),
+        _booking(3, 'completed', 'Wei Jie Lim', 'weijie@example.com', 'Paper', 3, 90, _ymd(-1), '10:30', '1 Utama Shopping Centre'),
+        _booking(4, 'missed', 'Priya Nair', 'priya@example.com', 'Glass', 2, 80, _ymd(-2), '16:00', 'Gurney Plaza'),
+        _booking(5, 'cancelled', 'Daniel Wong', 'daniel@example.com', 'Metal', 1, 60, _ymd(-1), '11:00', 'Suria KLCC'),
+        _booking(6, 'scheduled', 'Mei Ling Tan', 'meiling@example.com', 'Paper', 2, 60, _ymd(3), '16:00', 'Suria KLCC'),
+        _booking(7, 'completed', 'Hakim Yusof', 'hakim@example.com', 'Glass', 1, 40, _ymd(-1), '12:30', 'Suria KLCC'),
+      ];
+      final mine = branch ? all.where((b) => b['location']['name'] == 'Suria KLCC') : all;
+      final want = status == 'today' ? 'none' : status == 'upcoming' ? 'scheduled' : status;
+      return {
+        'items': [for (final b in mine) if (b['status'] == want) b],
+        'counts': branch ? {'today': 3, 'upcoming': 5, 'completed': 12, 'missed': 1} : {'today': 4, 'upcoming': 9, 'completed': 31, 'missed': 3},
+      };
+    }
+    if (p == '/admin/my-branch') {
+      return {
+        'location': {'id': 1, 'name': 'Suria KLCC', 'address': 'Kuala Lumpur City Centre, Kuala Lumpur', 'area': 'Kuala Lumpur', 'hours': '10:00 - 22:00, every day', 'accepts': ['plastic', 'paper', 'glass'], 'note': 'Next to the Customer Service counter'}
       };
     }
     if (p == '/locations' || p == '/admin/locations') {
@@ -499,7 +569,7 @@ class FakeApi extends ApiClient {
             'lastLoginAt': _ago(4),
             'createdAt': _ago(2000)
           };
-      return {'admins': [a(1, 'Admin', 'super', true), a(2, 'Sam Reviewer', 'reviewer', true), a(3, 'Mia Moderator', 'moderator', true), a(9, 'Old Admin', 'reviewer', false)]};
+      return {'admins': [a(1, 'Admin', 'super', true), a(2, 'Sam Reviewer', 'reviewer', true), a(3, 'Mia Moderator', 'moderator', true), a(9, 'Old Admin', 'reviewer', false), {...a(10, 'Suria KLCC branch', 'branch_manager', true), 'username': 'suria.klcc', 'branch': {'id': 1, 'name': 'Suria KLCC'}}]};
     }
     return {};
   }
