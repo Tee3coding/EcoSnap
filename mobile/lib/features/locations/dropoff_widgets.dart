@@ -101,7 +101,8 @@ class PlacesMap extends StatelessWidget {
   final ValueChanged<Map<String, dynamic>>? onPin;
   final double? zoom;
   final bool interactive;
-  const PlacesMap({super.key, required this.places, this.selectedId, this.onPin, this.zoom, this.interactive = true});
+  final EdgeInsets? fitPadding; // room around the pins when several are shown (the default leaves space for a card)
+  const PlacesMap({super.key, required this.places, this.selectedId, this.onPin, this.zoom, this.interactive = true, this.fitPadding});
 
   @override
   Widget build(BuildContext context) {
@@ -113,7 +114,7 @@ class PlacesMap extends StatelessWidget {
       options: MapOptions(
         initialCenter: points.first,
         initialZoom: zoom ?? 15,
-        initialCameraFit: single ? null : CameraFit.bounds(bounds: LatLngBounds.fromPoints(points), padding: const EdgeInsets.fromLTRB(48, 80, 48, 200)),
+        initialCameraFit: single ? null : CameraFit.bounds(bounds: LatLngBounds.fromPoints(points), padding: fitPadding ?? const EdgeInsets.fromLTRB(48, 80, 48, 200)),
         interactionOptions: InteractionOptions(flags: interactive ? InteractiveFlag.all & ~InteractiveFlag.rotate : InteractiveFlag.none),
       ),
       children: [

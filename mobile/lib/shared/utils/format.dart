@@ -28,6 +28,10 @@ String statusLabel(String s) {
   switch (s) {
     case 'pending_review':
       return 'Waiting for confirmation';
+    case 'auto_approved':
+      return 'Approved, waiting for drop-off';
+    case 'expired':
+      return 'Expired';
     case 'approved':
       return 'Approved';
     case 'rejected':

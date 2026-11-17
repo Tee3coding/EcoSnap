@@ -169,7 +169,7 @@ class _SubmissionsListState extends State<_SubmissionsList> {
                     child: _loadingMore ? const Center(child: CircularProgressIndicator()) : OutlinedButton(onPressed: _loadMore, child: const Text('Load more')),
                   );
                 }
-                return SubmissionTile(s: _items[i]);
+                return SubmissionTile(s: _items[i], onChanged: _loadFirst);
               },
             ),
     );

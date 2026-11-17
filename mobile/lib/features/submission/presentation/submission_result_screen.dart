@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:ecosnap/core/theme/app_theme.dart';
+import 'package:ecosnap/features/schedule/schedule_screen.dart';
 import 'package:ecosnap/features/submission/presentation/submit_screen.dart';
+import 'package:ecosnap/shared/utils/format_schedule.dart';
 import 'package:ecosnap/shared/models/submission_result.dart';
 import 'package:ecosnap/shared/utils/format.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
@@ -27,7 +29,9 @@ class SubmissionResultScreen extends StatelessWidget {
     final rejected = result.status == 'rejected';
     final c = context.colors;
     final confidence = result.confidence;
-    final tone = rejected ? Tone.danger : Tone.warn;
+    // approved automatically: the points are on hold until a branch confirms the drop-off
+    final auto = result.canSchedule;
+    final tone = rejected ? Tone.danger : (auto ? Tone.success : Tone.warn);
     final (bg, fg) = toneColors(context, tone);
 
     return Scaffold(
@@ -41,12 +45,12 @@ class SubmissionResultScreen extends StatelessWidget {
                 width: 104,
                 height: 104,
                 decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
-                child: Icon(rejected ? Icons.close_rounded : Icons.schedule, size: 52, color: fg),
+                child: Icon(rejected ? Icons.close_rounded : (auto ? Icons.check_rounded : Icons.schedule), size: 52, color: fg),
               ),
             ),
             const SizedBox(height: 22),
             Text(
-              rejected ? 'Photo not accepted' : 'Waiting for confirmation',
+              rejected ? 'Photo not accepted' : (auto ? 'Approved automatically' : 'Waiting for confirmation'),
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.headlineSmall,
             ),
@@ -89,7 +93,7 @@ class SubmissionResultScreen extends StatelessWidget {
                   padding: const EdgeInsets.all(18),
                   child: Column(
                     children: [
-                      _fact(context, 'AI suggestion', prettyCategory(result.category)),
+                      _fact(context, auto ? 'Category' : 'AI suggestion', prettyCategory(result.category)),
                       if (confidence != null) ...[
                         _fact(context, 'Confidence', '${(confidence * 100).round()}%'),
                         LinearProgressIndicator(
@@ -105,11 +109,54 @@ class SubmissionResultScreen extends StatelessWidget {
                           padding: const EdgeInsets.only(top: 8),
                           child: Align(alignment: Alignment.centerLeft, child: Text(result.reason!, style: TextStyle(color: c.muted, fontSize: 13))),
                         ),
+                      if (auto) ...[
+                        const Divider(height: 24),
+                        Row(
+                          children: [
+                            Text('Points on hold', style: TextStyle(color: c.muted)),
+                            const Spacer(),
+                            StatusChip('${result.pointsHeld} points', tone: Tone.warn, icon: Icons.schedule),
+                          ],
+                        ),
+                      ],
                     ],
                   ),
                 ),
               ),
+            if (auto) ...[
+              const SizedBox(height: 16),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(color: c.infoSoft, borderRadius: BorderRadius.circular(18)),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Icons.info_outline, color: c.info, size: 22),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'The points are released when the branch confirms your drop-off.${result.dropOffBy == null ? '' : ' Drop off by ${dayMonth(result.dropOffBy)}.'}',
+                        style: const TextStyle(height: 1.4, fontSize: 13.5),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
             const SizedBox(height: 24),
+            if (auto) ...[
+              FilledButton.icon(
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => ScheduleScreen(submissionId: result.id))),
+                icon: const Icon(Icons.calendar_month_outlined, size: 20),
+                label: const Text('Schedule drop-off'),
+              ),
+              const SizedBox(height: 6),
+              TextButton(
+                onPressed: () => Navigator.of(context).popUntil((r) => r.isFirst),
+                child: const Text('Maybe later'),
+              ),
+            ] else ...[
             FilledButton.icon(
               style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
               onPressed: () => Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const SubmitScreen())),
@@ -121,6 +168,7 @@ class SubmissionResultScreen extends StatelessWidget {
               onPressed: () => Navigator.of(context).popUntil((r) => r.isFirst),
               child: const Text('Back to home'),
             ),
+            ],
           ],
         ),
       ),

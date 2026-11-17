@@ -7,6 +7,9 @@ class SubmissionResult {
   final String? reason;
   final int quantity;
   final int pointsAwarded;
+  final int pointsHeld; // automatic approval: given when a branch confirms the drop-off
+  final String? dropOffBy; // last day to drop off (yyyy-mm-dd)
+  final bool canSchedule;
   final String message;
 
   const SubmissionResult({
@@ -18,6 +21,9 @@ class SubmissionResult {
     this.reason,
     required this.quantity,
     required this.pointsAwarded,
+    this.pointsHeld = 0,
+    this.dropOffBy,
+    this.canSchedule = false,
     required this.message,
   });
 
@@ -30,6 +36,9 @@ class SubmissionResult {
         reason: j['reason'] as String?,
         quantity: (j['quantity'] as num?)?.toInt() ?? 1,
         pointsAwarded: (j['pointsAwarded'] as num?)?.toInt() ?? 0,
+        pointsHeld: (j['pointsHeld'] as num?)?.toInt() ?? 0,
+        dropOffBy: j['dropOffBy'] as String?,
+        canSchedule: j['canSchedule'] == true,
         message: (j['message'] ?? '') as String,
       );
 
