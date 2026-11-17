@@ -200,15 +200,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ];
       case 3:
         return [
-          IconButton(
-            tooltip: 'Appearance',
-            style: style,
-            icon: const Icon(Icons.tune),
-            onPressed: () => showModalBottomSheet<void>(
-              context: context,
-              builder: (_) => const SafeArea(child: Padding(padding: EdgeInsets.fromLTRB(16, 0, 16, 16), child: AppearanceCard())),
-            ),
-          ),
+          const ThemeToggleButton(),
           const SizedBox(width: 8),
           IconButton(
             tooltip: 'Log out',

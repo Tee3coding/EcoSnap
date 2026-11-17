@@ -216,7 +216,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             if (h?.onSearch != null && wide) HeaderSearch(key: ValueKey(h!.owner), onChanged: h.onSearch!, hint: h.searchHint),
             Container(
               decoration: BoxDecoration(color: context.scheme.surface, shape: BoxShape.circle),
-              child: const ThemeMenuButton(),
+              child: const ThemeToggleButton(filled: false),
             ),
             ...?h?.actions,
           ],
@@ -233,7 +233,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   children: [
                     IconButton(icon: const Icon(Icons.menu), tooltip: 'Menu', onPressed: () => _scaffoldKey.currentState?.openDrawer()),
                     Expanded(child: Align(alignment: Alignment.centerLeft, child: title)),
-                    Container(decoration: BoxDecoration(color: context.scheme.surface, shape: BoxShape.circle), child: const ThemeMenuButton()),
+                    Container(decoration: BoxDecoration(color: context.scheme.surface, shape: BoxShape.circle), child: const ThemeToggleButton(filled: false)),
                   ],
                 ),
                 if (extra.isNotEmpty) Padding(padding: const EdgeInsets.only(left: 12, top: 6), child: Wrap(spacing: 12, runSpacing: 8, children: extra)),
