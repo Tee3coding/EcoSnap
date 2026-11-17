@@ -220,16 +220,7 @@ class _ProfileViewState extends State<ProfileView> {
       children: [
         Row(
           children: [
-            // picture inside a green-to-amber ring, like a story ring
-            Container(
-              padding: const EdgeInsets.all(3),
-              decoration: BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: [context.scheme.primary, c.accent], begin: Alignment.topLeft, end: Alignment.bottomRight)),
-              child: Container(
-                padding: const EdgeInsets.all(3),
-                decoration: BoxDecoration(color: Theme.of(context).scaffoldBackgroundColor, shape: BoxShape.circle),
-                child: UserAvatar(url: p['avatarUrl'] as String?, name: name, radius: 40),
-              ),
-            ),
+            UserAvatar(url: p['avatarUrl'] as String?, name: name, radius: 44),
             const SizedBox(width: 10),
             Expanded(
               child: Row(

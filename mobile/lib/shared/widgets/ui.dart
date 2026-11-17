@@ -78,7 +78,7 @@ class StatusChip extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[Icon(icon, size: 13, color: fg), const SizedBox(width: 4)],
-          Text(label, style: TextStyle(color: fg, fontSize: 12, fontWeight: FontWeight.w700)),
+          Flexible(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: fg, fontSize: 12, fontWeight: FontWeight.w700))),
         ],
       ),
     );
@@ -231,6 +231,52 @@ class ErrorState extends StatelessWidget {
   }
 }
 
+// A light band that sweeps from left to right over its child (used on the loading skeletons)
+class Shimmer extends StatefulWidget {
+  final Widget child;
+  const Shimmer({super.key, required this.child});
+
+  @override
+  State<Shimmer> createState() => _ShimmerState();
+}
+
+class _ShimmerState extends State<Shimmer> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500))..repeat();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final glow = context.isDark ? Colors.white.withValues(alpha: 0.10) : Colors.white.withValues(alpha: 0.95);
+    return AnimatedBuilder(
+      animation: _c,
+      child: widget.child,
+      builder: (context, child) => ShaderMask(
+        blendMode: BlendMode.srcATop,
+        shaderCallback: (rect) => LinearGradient(
+          colors: [Colors.transparent, glow, Colors.transparent],
+          stops: const [0.35, 0.5, 0.65],
+          transform: _SlideGradient(_c.value),
+        ).createShader(rect),
+        child: child,
+      ),
+    );
+  }
+}
+
+// Moves a gradient from fully left of the box to fully right of it
+class _SlideGradient extends GradientTransform {
+  final double t; // 0 to 1
+  const _SlideGradient(this.t);
+
+  @override
+  Matrix4? transform(Rect bounds, {TextDirection? textDirection}) => Matrix4.translationValues(bounds.width * (t * 2 - 1) * 1.4, 0, 0);
+}
+
 // Grey placeholder rows shown while a list loads (instead of a bare spinner)
 class SkeletonList extends StatelessWidget {
   final int rows;
@@ -240,7 +286,7 @@ class SkeletonList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return ListView(
+    return Shimmer(child: ListView(
       physics: const NeverScrollableScrollPhysics(),
       padding: const EdgeInsets.all(16),
       children: [
@@ -269,7 +315,7 @@ class SkeletonList extends StatelessWidget {
             ),
           ),
       ],
-    );
+    ));
   }
 }
 

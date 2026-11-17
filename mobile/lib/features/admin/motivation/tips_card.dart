@@ -144,7 +144,6 @@ class _TipsCardState extends State<TipsCard> {
                   ),
                 ),
               ],
-              if (tips.isEmpty) Padding(padding: const EdgeInsets.symmetric(vertical: 16), child: Text('No tips yet', style: TextStyle(color: c.muted))),
             ],
           );
         },

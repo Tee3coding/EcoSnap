@@ -84,7 +84,6 @@ class _RecyclingGuideScreenState extends State<RecyclingGuideScreen> {
                       expandedCrossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         if ((cat['description'] as String?)?.isNotEmpty == true) Padding(padding: const EdgeInsets.only(bottom: 6), child: Text('${cat['description']}')),
-                        if ((cat['tips'] as List).isEmpty) Text('No tips yet.', style: TextStyle(color: c.faint)),
                         for (final t in (cat['tips'] as List).cast<String>())
                           Padding(
                             padding: const EdgeInsets.only(top: 6),

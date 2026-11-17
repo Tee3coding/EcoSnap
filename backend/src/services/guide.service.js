@@ -1,6 +1,16 @@
 import { pool } from '../config/db.js';
 import { AppError } from '../utils/error.js';
 
+// Shown for a category that has no tip of its own yet, so no category ever looks empty
+const DEFAULT_TIPS = {
+  plastic: ['Rinse bottles and remove the caps', 'Flatten bottles to save space', 'Check the number inside the recycling triangle'],
+  paper: ['Keep paper dry and clean', 'Remove plastic windows and staples if you can', 'Flatten cardboard boxes'],
+  glass: ['Rinse bottles and jars', 'Remove lids and caps', 'Do not put broken glass, mirrors or light bulbs in'],
+  metal: ['Rinse food cans', 'Crush drink cans to save space', 'Keep aluminium foil clean and scrunch it into a ball'],
+  organic: ['Keep food scraps free of plastic', 'Drain liquids before binning', 'Use peels and coffee grounds for compost if you can'],
+  ewaste: ['Take old phones, chargers and batteries to a collection point', 'Never put batteries in the normal bin', 'Wipe your personal data before handing in a device'],
+};
+
 // ---------- Recycling guide for residents: what each category is worth, plus tips ----------
 export async function getGuide() {
   const [cats] = await pool.query(
@@ -15,7 +25,10 @@ export async function getGuide() {
       name: c.category_name,
       pointsPerUnit: c.points_per_unit,
       description: c.description,
-      tips: tips.filter((t) => t.category_id === c.category_id).map((t) => t.tip_text),
+      tips: (() => {
+        const own = tips.filter((t) => t.category_id === c.category_id).map((t) => t.tip_text);
+        return own.length ? own : DEFAULT_TIPS[c.category_name] ?? [];
+      })(),
     })),
     generalTips: tips.filter((t) => t.category_id === null).map((t) => t.tip_text),
   };
