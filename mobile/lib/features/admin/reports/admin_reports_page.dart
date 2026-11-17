@@ -35,7 +35,7 @@ class _AdminReportsPageState extends State<AdminReportsPage> {
     return res;
   }
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() => setState(() { _future = _load(); });
 
   Future<void> _resolve(Map<String, dynamic> r, String action) async {
     String? note;

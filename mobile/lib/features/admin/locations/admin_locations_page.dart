@@ -29,7 +29,7 @@ class _AdminLocationsPageState extends State<AdminLocationsPage> {
 
   ApiClient get _api => context.read<AuthProvider>().api;
   Future<Map<String, dynamic>> _load() => _api.get('/admin/locations');
-  void _reload() => setState(() => _future = _load());
+  void _reload() => setState(() { _future = _load(); });
 
   Future<void> _run(Future<void> Function() action, String ok) async {
     setState(() => _busy = true);

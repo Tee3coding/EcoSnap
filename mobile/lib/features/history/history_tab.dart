@@ -196,14 +196,14 @@ class _PointsListState extends State<_PointsList> {
   @override
   void didUpdateWidget(_PointsList old) {
     super.didUpdateWidget(old);
-    if (old.reloadToken != widget.reloadToken) setState(() => _future = _load());
+    if (old.reloadToken != widget.reloadToken) setState(() { _future = _load(); });
   }
 
   Future<Map<String, dynamic>> _load() => context.read<AuthProvider>().api.get('/me/points');
 
   Future<void> _refresh() async {
     final f = _load();
-    setState(() => _future = f);
+    setState(() { _future = f; });
     try {
       await f;
     } catch (_) {}

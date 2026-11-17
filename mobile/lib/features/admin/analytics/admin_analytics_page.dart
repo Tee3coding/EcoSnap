@@ -29,7 +29,7 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage> {
   Future<Map<String, dynamic>> _load() =>
       context.read<AuthProvider>().api.get('/admin/analytics?period=$_period&offset=$_offset');
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() => setState(() { _future = _load(); });
 
   void _move(int delta) {
     final next = _offset + delta;

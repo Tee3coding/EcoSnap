@@ -89,7 +89,7 @@ class _AdminMyBranchPageState extends State<AdminMyBranchPage> {
             future: _future,
             builder: (context, snap) {
               if (snap.connectionState != ConnectionState.done) return const Padding(padding: EdgeInsets.all(56), child: Center(child: CircularProgressIndicator()));
-              if (snap.hasError) return ErrorState('${snap.error}', onRetry: () => setState(() => _future = _load()));
+              if (snap.hasError) return ErrorState('${snap.error}', onRetry: () => setState(() { _future = _load(); }));
               final l = (snap.data!['location'] as Map).cast<String, dynamic>();
               _fill(l);
               return Align(

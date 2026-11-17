@@ -33,7 +33,7 @@ class _AdminCommunityPageState extends State<AdminCommunityPage> {
 
   Future<Map<String, dynamic>> _load() => _api.get('/admin/community/posts?status=$_status&limit=50');
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() => setState(() { _future = _load(); });
 
   Future<void> _run(Future<Map<String, dynamic>> Function() action, String okMessage) async {
     setState(() => _busy = true);

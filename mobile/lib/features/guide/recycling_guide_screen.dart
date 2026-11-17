@@ -51,7 +51,7 @@ class _RecyclingGuideScreenState extends State<RecyclingGuideScreen> {
         future: _future,
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) return const SkeletonList();
-          if (snap.hasError) return ErrorState('${snap.error}', onRetry: () => setState(() => _future = _load()));
+          if (snap.hasError) return ErrorState('${snap.error}', onRetry: () => setState(() { _future = _load(); }));
           final cats = (snap.data!['categories'] as List).cast<Map<String, dynamic>>();
           final general = (snap.data!['generalTips'] as List).cast<String>();
           return ListView(

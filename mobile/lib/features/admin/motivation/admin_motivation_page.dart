@@ -36,7 +36,7 @@ class _AdminMotivationPageState extends State<AdminMotivationPage> {
 
   Future<Map<String, dynamic>> _load() => _api.get('/admin/motivation');
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() => setState(() { _future = _load(); });
 
   Future<void> _manage(String kind) async {
     await showDialog<void>(context: context, builder: (_) => _KindDialog(kind: kind, api: _api));
@@ -144,7 +144,7 @@ class _KindDialogState extends State<_KindDialog> {
     _future = widget.api.get('/admin/motivation');
   }
 
-  void _reload() => setState(() => _future = widget.api.get('/admin/motivation'));
+  void _reload() => setState(() { _future = widget.api.get('/admin/motivation'); });
 
   Future<void> _run(Future<void> Function() action) async {
     setState(() => _busy = true);

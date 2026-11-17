@@ -99,7 +99,7 @@ class _LeaderboardScreenState extends State<LeaderboardScreen> {
               future: _future,
               builder: (context, snap) {
                 if (snap.connectionState != ConnectionState.done) return const SkeletonList();
-                if (snap.hasError) return ErrorState('${snap.error}', onRetry: () => setState(() => _future = _load()));
+                if (snap.hasError) return ErrorState('${snap.error}', onRetry: () => setState(() { _future = _load(); }));
                 final items = (snap.data!['items'] as List).cast<Map<String, dynamic>>();
                 final me = snap.data!['me'] as Map<String, dynamic>;
                 final myRank = (me['rank'] as num?)?.toInt();

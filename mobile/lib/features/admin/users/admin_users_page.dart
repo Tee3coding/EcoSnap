@@ -30,7 +30,7 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
     return context.read<AuthProvider>().api.get('/admin/users?role=$_role&search=$q&limit=100');
   }
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() => setState(() { _future = _load(); });
 
   Future<void> _open(int id) async {
     await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ColoredBox(color: Theme.of(context).scaffoldBackgroundColor, child: UserDetailScreen(userId: id))));

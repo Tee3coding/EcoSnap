@@ -31,7 +31,7 @@ class _TipsCardState extends State<TipsCard> {
 
   Future<Map<String, dynamic>> _load() => _api.get('/admin/tips');
 
-  void _reload() => setState(() => _future = _load());
+  void _reload() => setState(() { _future = _load(); });
 
   Future<void> _run(Future<void> Function() action) async {
     setState(() => _busy = true);
