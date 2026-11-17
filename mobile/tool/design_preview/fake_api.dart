@@ -232,6 +232,27 @@ class FakeApi extends ApiClient {
         ]
       };
     }
+    // ---------------- chat assistant
+    if (p == '/chat/options') {
+      return {
+        'options': [
+          {'id': 'points', 'label': 'How do points work?'},
+          {'id': 'recycle', 'label': 'What can I recycle?'},
+          {'id': 'dropoff', 'label': 'Nearest drop-off'},
+          {'id': 'photo', 'label': 'Why was my photo rejected?'},
+          {'id': 'schedule', 'label': 'How do I book a drop-off?'},
+          {'id': 'voucher', 'label': 'How do I redeem a reward?'},
+        ]
+      };
+    }
+    if (p == '/chat/option') {
+      return {
+        'reply': 'You earn points for every recyclable item:\n- Plastic: 10 points for each item\n- Paper: 5 points for each item\n- Glass: 15 points for each item\n\nA clear photo is approved automatically and its points are held until a branch confirms your drop-off (within 14 days).'
+      };
+    }
+    if (p == '/chat/message') {
+      return {'reply': 'Yes, plastic bottles can be recycled. Rinse them first and take the cap off if you can.', 'remaining': 28};
+    }
     // ---------------- drop-off bookings
     if (p == '/schedules/slots') {
       final day = q['date'] ?? _ymd(0);
