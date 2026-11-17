@@ -67,7 +67,10 @@ class _ProfileViewState extends State<ProfileView> {
     if (old.reloadToken != widget.reloadToken || old.userId != widget.userId) _load(spinner: false);
   }
 
+  int _seq = 0; // the newest load wins (also when the person shown changes)
+
   Future<void> _load({bool spinner = true}) async {
+    final seq = ++_seq;
     if (spinner) {
       setState(() {
         _loading = true;
@@ -79,7 +82,7 @@ class _ProfileViewState extends State<ProfileView> {
         _api.get('/community/users/${widget.userId}'),
         _api.get('/community/users/${widget.userId}/posts?limit=18'),
       ]);
-      if (!mounted) return;
+      if (!mounted || seq != _seq) return;
       final posts = res[1];
       setState(() {
         _profile = res[0]['profile'] as Map<String, dynamic>;
@@ -93,7 +96,7 @@ class _ProfileViewState extends State<ProfileView> {
       });
       widget.onName?.call(_profile!['name'] as String);
     } on ApiException catch (e) {
-      if (mounted) {
+      if (mounted && seq == _seq) {
         setState(() {
           _error = e.message;
           _loading = false;
@@ -103,10 +106,11 @@ class _ProfileViewState extends State<ProfileView> {
   }
 
   Future<void> _loadMore() async {
+    final seq = _seq;
     setState(() => _loadingMore = true);
     try {
       final data = await _api.get('/community/users/${widget.userId}/posts?limit=18&before=$_next');
-      if (!mounted) return;
+      if (!mounted || seq != _seq) return;
       setState(() {
         _posts.addAll((data['items'] as List).cast<Map<String, dynamic>>());
         _hasMore = data['hasMore'] == true;

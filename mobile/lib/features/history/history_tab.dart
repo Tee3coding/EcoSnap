@@ -82,6 +82,7 @@ class _SubmissionsListState extends State<_SubmissionsList> {
   bool _hasMore = false;
   bool _loading = true;
   bool _loadingMore = false;
+  int _seq = 0; // the newest load wins
   String? _error;
 
   @override
@@ -102,13 +103,14 @@ class _SubmissionsListState extends State<_SubmissionsList> {
   }
 
   Future<void> _loadFirst() async {
+    final seq = ++_seq;
     setState(() {
       _loading = true;
       _error = null;
     });
     try {
       final items = await _fetch(1);
-      if (!mounted) return;
+      if (!mounted || seq != _seq) return;
       setState(() {
         _items
           ..clear()
@@ -118,7 +120,7 @@ class _SubmissionsListState extends State<_SubmissionsList> {
         _loading = false;
       });
     } on ApiException catch (e) {
-      if (mounted) {
+      if (mounted && seq == _seq) {
         setState(() {
           _error = e.message;
           _loading = false;
@@ -128,10 +130,11 @@ class _SubmissionsListState extends State<_SubmissionsList> {
   }
 
   Future<void> _loadMore() async {
+    final seq = _seq;
     setState(() => _loadingMore = true);
     try {
       final items = await _fetch(_page + 1);
-      if (!mounted) return;
+      if (!mounted || seq != _seq) return;
       setState(() {
         _items.addAll(items);
         _page++;

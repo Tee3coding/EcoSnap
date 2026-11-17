@@ -28,6 +28,7 @@ class _PostSearchScreenState extends State<PostSearchScreen> {
   List<String> _trending = [];
   bool _loading = false;
   bool _searched = false;
+  int _seq = 0; // each new search replaces the older one
   bool _hasMore = false;
   int? _next;
   String? _error;
@@ -58,6 +59,7 @@ class _PostSearchScreenState extends State<PostSearchScreen> {
   Future<void> _search({bool more = false}) async {
     final term = more ? _term : _query.text.trim();
     if (term.isEmpty) return;
+    final seq = more ? _seq : ++_seq;
     setState(() {
       _loading = true;
       _error = null;
@@ -73,16 +75,16 @@ class _PostSearchScreenState extends State<PostSearchScreen> {
     try {
       final q = 'search=${Uri.encodeQueryComponent(term)}&limit=15${more && _next != null ? '&before=$_next' : ''}';
       final data = await _api.get('/community/posts?$q');
-      if (!mounted) return;
+      if (!mounted || seq != _seq) return; // a newer search started: these results are old
       setState(() {
         _items.addAll((data['items'] as List).cast<Map<String, dynamic>>());
         _hasMore = data['hasMore'] == true;
         _next = (data['nextBefore'] as num?)?.toInt();
       });
     } on ApiException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (mounted && seq == _seq) setState(() => _error = e.message);
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && seq == _seq) setState(() => _loading = false);
     }
   }
 
