@@ -240,56 +240,47 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     );
   }
 
-  Widget _slotGrid() {
+  // The times that are still free, as a dropdown so a long day stays tidy
+  Widget _timePicker() {
     final c = context.colors;
-    final s = context.scheme;
     if (_slotsLoading && _slots.isEmpty) return const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator()));
     if (_slotsError != null) return Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(_slotsError!, style: TextStyle(color: c.danger)));
-    final open = _slots.where((x) => x['available'] == true).length;
-    if (_slots.isEmpty || open == 0) {
+    final free = _slots.where((x) => x['available'] == true).toList();
+    if (_slots.isEmpty || free.isEmpty) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 12),
         child: Text(_slots.isEmpty ? 'No times on this day.' : 'No times left on this day. Try another day.', style: TextStyle(color: c.muted)),
       );
     }
-    return LayoutBuilder(builder: (context, box) {
-      final w = (box.maxWidth - 2 * 8) / 3;
-      return Opacity(
-        opacity: _slotsLoading ? 0.5 : 1,
-        child: Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final slot in _slots)
-              Builder(builder: (_) {
-                final on = slot['time'] == _time;
-                final available = slot['available'] == true;
-                final full = slot['full'] == true;
-                return GestureDetector(
-                  onTap: available ? () => setState(() => _time = slot['time'] as String) : null,
-                  child: Container(
-                    width: w,
-                    height: 46,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: on ? s.primary : s.surface,
-                      borderRadius: BorderRadius.circular(14),
-                      border: on ? null : Border.all(color: c.line, width: 1.5),
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text('${slot['time']}', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: on ? s.onPrimary : (available ? s.onSurface : c.faint))),
-                        if (full) Text('Full', style: TextStyle(fontSize: 9.5, color: c.faint)),
-                      ],
-                    ),
-                  ),
-                );
-              }),
-          ],
+    return Opacity(
+      opacity: _slotsLoading ? 0.5 : 1,
+      // DropdownMenu opens its list directly under the field, as wide as the field
+      child: DropdownMenu<String>(
+        // a new field for each day and branch, so a time that is gone is cleared
+        key: ValueKey('time-${ymd(_day)}-${_place?['id']}-${free.length}'),
+        expandedInsets: EdgeInsets.zero, // the same width as the column
+        initialSelection: free.any((x) => x['time'] == _time) ? _time : null,
+        hintText: 'Choose a time',
+        leadingIcon: Icon(Icons.schedule, color: c.muted),
+        requestFocusOnTap: false, // a tap opens the list; no keyboard
+        enableFilter: false,
+        menuHeight: 220, // short enough to open below the field on a phone
+        inputDecorationTheme: Theme.of(context).inputDecorationTheme,
+        menuStyle: MenuStyle(
+          backgroundColor: WidgetStatePropertyAll(context.scheme.surface),
+          surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
+          shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
         ),
-      );
-    });
+        dropdownMenuEntries: [
+          for (final slot in free)
+            DropdownMenuEntry<String>(
+              value: slot['time'] as String,
+              label: '${slot['time']}  -  ${slot['left']} ${slot['left'] == 1 ? 'place' : 'places'} left',
+            ),
+        ],
+        onSelected: (v) => setState(() => _time = v),
+      ),
+    );
   }
 
   @override
@@ -326,7 +317,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                             const SizedBox(height: 20),
                             const Text('Time', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
                             const SizedBox(height: 10),
-                            _slotGrid(),
+                            _timePicker(),
                             if (_error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(_error!, style: TextStyle(color: c.danger))),
                           ],
                         ),
