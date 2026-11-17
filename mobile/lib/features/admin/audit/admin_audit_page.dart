@@ -5,6 +5,7 @@ import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/features/admin/widgets/admin_widgets.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/shared/utils/format.dart';
+import 'package:ecosnap/shared/widgets/app_dropdown.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 
 // Every action administrators took (approvals, point changes, moderation...), newest first
@@ -113,13 +114,9 @@ class _AdminAuditPageState extends State<AdminAuditPage> {
                   width: 360,
                   child: LabeledField(
                     'Action',
-                    child: DropdownButtonFormField<String?>(
-                      initialValue: actions.contains(_action) ? _action : null,
-                      icon: const Icon(Icons.keyboard_arrow_down),
-                      items: [
-                        const DropdownMenuItem<String?>(value: null, child: Text('All actions')),
-                        for (final a in actions) DropdownMenuItem<String?>(value: a, child: Text(_label(a))),
-                      ],
+                    child: AppDropdown<String>(
+                      value: actions.contains(_action) ? _action : null,
+                      items: [(null, 'All actions'), for (final a in actions) (a, _label(a))],
                       onChanged: (v) {
                         _action = v;
                         _reload(resetPage: true);

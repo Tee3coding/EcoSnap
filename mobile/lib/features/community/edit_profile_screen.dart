@@ -7,6 +7,7 @@ import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/shared/widgets/avatar_cropper.dart';
 import 'package:ecosnap/shared/widgets/user_avatar.dart';
+import 'package:ecosnap/shared/widgets/app_dropdown.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
@@ -283,24 +284,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         ),
                       ),
                       const SizedBox(height: 8),
-                      InputDecorator(
-                        decoration: const InputDecoration(
-                          labelText: 'Gender (only you can see this)',
-                        ),
-                        child: DropdownButtonHideUnderline(
-                          child: DropdownButton<String?>(
-                            isExpanded: true,
-                            value: _gender,
-                            items: [
-                              const DropdownMenuItem<String?>(value: null, child: Text('Not set')),
-                              for (final e in _genders.entries)
-                                DropdownMenuItem<String?>(value: e.key, child: Text(e.value)),
-                            ],
-                            onChanged: (v) => setState(() {
-                              _gender = v;
-                            }),
-                          ),
-                        ),
+                      AppDropdown<String>(
+                        label: 'Gender (only you can see this)',
+                        value: _gender,
+                        items: [(null, 'Not set'), for (final e in _genders.entries) (e.key, e.value)],
+                        onChanged: (v) => setState(() => _gender = v),
                       ),
                       const SizedBox(height: 16),
                       TextFormField(

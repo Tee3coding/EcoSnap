@@ -7,6 +7,7 @@ import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/features/admin/widgets/admin_widgets.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/shared/utils/file_download.dart';
+import 'package:ecosnap/shared/widgets/app_dropdown.dart';
 
 // Download a report as a CSV file (opens in Excel or Google Sheets)
 class ExportCard extends StatefulWidget {
@@ -79,11 +80,9 @@ class _ExportCardState extends State<ExportCard> {
           const SizedBox(height: 22),
           LabeledField(
             'Report',
-            child: DropdownButtonFormField<String>(
-              initialValue: _kind,
-              isExpanded: true,
-              icon: const Icon(Icons.keyboard_arrow_down),
-              items: [for (final e in _kinds.entries) DropdownMenuItem(value: e.key, child: Text(e.value))],
+            child: AppDropdown<String>(
+              value: _kind,
+              items: [for (final e in _kinds.entries) (e.key, e.value)],
               onChanged: _busy ? null : (v) => setState(() => _kind = v!),
             ),
           ),

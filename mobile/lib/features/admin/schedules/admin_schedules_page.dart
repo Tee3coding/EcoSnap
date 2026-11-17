@@ -8,6 +8,7 @@ import 'package:ecosnap/features/admin/widgets/grid_rows.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/shared/utils/format.dart';
 import 'package:ecosnap/shared/utils/format_schedule.dart';
+import 'package:ecosnap/shared/widgets/app_dropdown.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 
 // Admin: drop-off bookings. A super administrator sees every branch (and can filter by branch);
@@ -96,17 +97,12 @@ class _AdminSchedulesPageState extends State<AdminSchedulesPage> {
   }
 
   Widget _branchFilter() {
-    final c = context.colors;
     return SizedBox(
       width: 260,
-      child: DropdownButtonFormField<int?>(
-        initialValue: _branch,
-        icon: const Icon(Icons.keyboard_arrow_down),
-        decoration: InputDecoration(prefixIcon: Icon(Icons.place_outlined, color: c.muted)),
-        items: [
-          const DropdownMenuItem<int?>(value: null, child: Text('All branches')),
-          for (final b in _branches) DropdownMenuItem<int?>(value: (b['id'] as num).toInt(), child: Text('${b['name']}', overflow: TextOverflow.ellipsis)),
-        ],
+      child: AppDropdown<int>(
+        value: _branch,
+        icon: Icons.place_outlined,
+        items: [(null, 'All branches'), for (final b in _branches) ((b['id'] as num).toInt(), '${b['name']}')],
         onChanged: (v) {
           _branch = v;
           _reload();

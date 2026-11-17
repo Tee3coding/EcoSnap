@@ -7,6 +7,7 @@ import 'package:ecosnap/features/admin/widgets/admin_widgets.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/shared/utils/format.dart';
 import 'package:ecosnap/shared/widgets/auth_image.dart';
+import 'package:ecosnap/shared/widgets/app_dropdown.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 
 // One submission: photo, what the AI saw, and the administrator's decision
@@ -322,17 +323,12 @@ class _ReviewDetailScreenState extends State<ReviewDetailScreen> {
           const SizedBox(height: 16),
           LabeledField(
             'Final category',
-            child: DropdownButtonFormField<String>(
-              isExpanded: true,
-              initialValue: _category,
-              hint: const Text('Choose a category'),
-              icon: const Icon(Icons.keyboard_arrow_down),
+            child: AppDropdown<String>(
+              value: _category,
+              hint: 'Choose a category',
               items: [
                 for (final cat in awardable)
-                  DropdownMenuItem(
-                    value: cat['name'] as String,
-                    child: Text('${prettyCategory(cat['name'] as String)} (${cat['pointsPerUnit']} pts each)'),
-                  ),
+                  (cat['name'] as String, '${prettyCategory(cat['name'] as String)} (${cat['pointsPerUnit']} pts each)'),
               ],
               onChanged: _busy
                   ? null

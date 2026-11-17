@@ -5,6 +5,7 @@ import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/features/admin/widgets/admin_widgets.dart';
 import 'package:ecosnap/features/admin/widgets/grid_rows.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
+import 'package:ecosnap/shared/widgets/app_dropdown.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 
 // Super administrators manage other administrators here: add, change level, switch off
@@ -106,11 +107,14 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
             else ...[
               SizedBox(
                 width: 270,
-                child: DropdownButtonFormField<String>(
-                  initialValue: level,
-                  icon: const Icon(Icons.keyboard_arrow_down),
-                  items: [for (final e in _levels.entries) if (e.key != 'branch_manager') DropdownMenuItem(value: e.key, child: Text(e.value.$2))],
-                  onChanged: _busy ? null : (v) => v == level ? null : _changeLevel(a, v!),
+                child: AppDropdown<String>(
+                  value: level,
+                  items: [for (final e in _levels.entries) if (e.key != 'branch_manager') (e.key, e.value.$2)],
+                  onChanged: _busy
+                      ? null
+                      : (v) {
+                          if (v != null && v != level) _changeLevel(a, v);
+                        },
                 ),
               ),
               const SizedBox(width: 20),
@@ -190,6 +194,7 @@ class _NewAdminDialogState extends State<_NewAdminDialog> {
   int? _branch;
   List<Map<String, dynamic>> _branches = [];
   bool _show = false;
+  String? _branchError;
 
   bool get _isBranch => _level == 'branch_manager';
 
@@ -223,6 +228,7 @@ class _NewAdminDialogState extends State<_NewAdminDialog> {
     final name = _branches.where((b) => (b['id'] as num).toInt() == id).map((b) => '${b['name']}').firstOrNull;
     setState(() {
       _branch = id;
+      _branchError = null;
       if (name != null && _name.text.trim().isEmpty) _name.text = '$name branch';
     });
   }
@@ -234,7 +240,12 @@ class _NewAdminDialogState extends State<_NewAdminDialog> {
       subtitle: 'They can sign in to this site with these details',
       confirmLabel: 'Create',
       onConfirm: () {
-        if (!_formKey.currentState!.validate()) return;
+        final fieldsOk = _formKey.currentState!.validate();
+        if (_isBranch && _branch == null) {
+          setState(() => _branchError = 'Choose a branch');
+          return;
+        }
+        if (!fieldsOk) return;
         Navigator.pop(context, {
           'name': _name.text.trim(),
           'password': _password.text,
@@ -249,10 +260,9 @@ class _NewAdminDialogState extends State<_NewAdminDialog> {
           children: [
             LabeledField(
               'Level',
-              child: DropdownButtonFormField<String>(
-                initialValue: _level,
-                icon: const Icon(Icons.keyboard_arrow_down),
-                items: [for (final e in _AdminAccountsPageState._levels.entries) DropdownMenuItem(value: e.key, child: Text(e.value.$1))],
+              child: AppDropdown<String>(
+                value: _level,
+                items: [for (final e in _AdminAccountsPageState._levels.entries) (e.key, e.value.$1)],
                 onChanged: (v) => setState(() => _level = v!),
               ),
             ),
@@ -262,13 +272,12 @@ class _NewAdminDialogState extends State<_NewAdminDialog> {
             if (_isBranch) ...[
               LabeledField(
                 'Branch',
-                child: DropdownButtonFormField<int>(
-                  initialValue: _branch,
-                  icon: const Icon(Icons.keyboard_arrow_down),
-                  hint: Text(_branches.isEmpty ? 'Add a drop-off location first' : 'Choose a branch'),
-                  items: [for (final b in _branches) DropdownMenuItem(value: (b['id'] as num).toInt(), child: Text('${b['name']}', overflow: TextOverflow.ellipsis))],
+                child: AppDropdown<int>(
+                  value: _branch,
+                  hint: _branches.isEmpty ? 'Add a drop-off location first' : 'Choose a branch',
+                  errorText: _branchError,
+                  items: [for (final b in _branches) ((b['id'] as num).toInt(), '${b['name']}')],
                   onChanged: _pickBranch,
-                  validator: (v) => v == null ? 'Choose a branch' : null,
                 ),
               ),
               Padding(padding: const EdgeInsets.fromLTRB(6, 6, 0, 0), child: Text('This manager sees only the bookings and details of this branch.', style: TextStyle(fontSize: 12.5, color: context.colors.muted))),

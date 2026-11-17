@@ -6,6 +6,7 @@ import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/features/locations/dropoff_widgets.dart';
 import 'package:ecosnap/features/schedule/booking_screen.dart';
 import 'package:ecosnap/shared/utils/format_schedule.dart';
+import 'package:ecosnap/shared/widgets/app_dropdown.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 
 // Book a drop-off: choose the branch (on the map or from the list), a day and a time.
@@ -254,31 +255,18 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     }
     return Opacity(
       opacity: _slotsLoading ? 0.5 : 1,
-      // DropdownMenu opens its list directly under the field, as wide as the field
-      child: DropdownMenu<String>(
+      child: AppDropdown<String>(
         // a new field for each day and branch, so a time that is gone is cleared
         key: ValueKey('time-${ymd(_day)}-${_place?['id']}-${free.length}'),
-        expandedInsets: EdgeInsets.zero, // the same width as the column
-        initialSelection: free.any((x) => x['time'] == _time) ? _time : null,
-        hintText: 'Choose a time',
-        leadingIcon: Icon(Icons.schedule, color: c.muted),
-        requestFocusOnTap: false, // a tap opens the list; no keyboard
-        enableFilter: false,
+        value: free.any((x) => x['time'] == _time) ? _time : null,
+        hint: 'Choose a time',
+        icon: Icons.schedule,
         menuHeight: 220, // short enough to open below the field on a phone
-        inputDecorationTheme: Theme.of(context).inputDecorationTheme,
-        menuStyle: MenuStyle(
-          backgroundColor: WidgetStatePropertyAll(context.scheme.surface),
-          surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-          shape: WidgetStatePropertyAll(RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))),
-        ),
-        dropdownMenuEntries: [
+        items: [
           for (final slot in free)
-            DropdownMenuEntry<String>(
-              value: slot['time'] as String,
-              label: '${slot['time']}  -  ${slot['left']} ${slot['left'] == 1 ? 'place' : 'places'} left',
-            ),
+            (slot['time'] as String, '${slot['time']}  -  ${slot['left']} ${slot['left'] == 1 ? 'place' : 'places'} left'),
         ],
-        onSelected: (v) => setState(() => _time = v),
+        onChanged: (v) => setState(() => _time = v),
       ),
     );
   }

@@ -5,6 +5,7 @@ import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/features/admin/widgets/admin_widgets.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
 import 'package:ecosnap/shared/utils/format.dart';
+import 'package:ecosnap/shared/widgets/app_dropdown.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
 
 // Recycling tips: shown in the residents' recycling guide and sometimes in the daily reminder
@@ -67,13 +68,9 @@ class _TipsCardState extends State<TipsCard> {
               const SizedBox(height: 14),
               LabeledField(
                 'Category',
-                child: DropdownButtonFormField<String?>(
-                  initialValue: category,
-                  icon: const Icon(Icons.keyboard_arrow_down),
-                  items: [
-                    const DropdownMenuItem<String?>(value: null, child: Text('General tip')),
-                    for (final c in _categories) DropdownMenuItem<String?>(value: c, child: Text(prettyCategory(c))),
-                  ],
+                child: AppDropdown<String>(
+                  value: category,
+                  items: [(null, 'General tip'), for (final c in _categories) (c, prettyCategory(c))],
                   onChanged: (v) => setLocal(() => category = v),
                 ),
               ),
