@@ -23,6 +23,14 @@ const messageSchema = z.object({
   history: z.array(z.object({ role: z.enum(['user', 'bot']), text: z.string().max(2000) })).max(30).optional(),
 });
 
+const feedbackSchema = z.object({
+  rating: z.enum(['up', 'down']),
+  comment: z.string().trim().max(300).optional(),
+});
+
+router.post('/feedback', validate(feedbackSchema), asyncHandler(async (req, res) =>
+  res.json(await chat.saveFeedback(req.user.id, req.body))));
+
 router.get('/options', (req, res) => res.json({ options: OPTIONS }));
 
 router.post('/option', validate(optionSchema), asyncHandler(async (req, res) =>

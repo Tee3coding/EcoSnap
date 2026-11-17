@@ -36,6 +36,9 @@ beforeEach(async () => {
           ? [{ user_id: 1, name: 'Boss', email: 'boss@example.com', role: 'admin', admin_role: 'super', is_active: 1, password_hash: passwordHash }]
           : []],
     [/COALESCE\(SUM\(status = 'scheduled'/, [{ today: 0, upcoming: 0, completed: 0, missed: 0 }]], // booking counts
+    [/SUM\(messages\)/, [{ n: 0 }]], // assistant numbers
+    [/SUM\(rating = 'up'\)/, [{ up: 0, down: 0 }]],
+    [/FROM chat_faq WHERE faq_id/, [{ faq_id: 1, question: 'How do I use my voucher?', answer: 'Show the code.', keywords: 'voucher', is_active: 1, updated_at: '2026-11-17' }]],
     [/SELECT 1/, [{ 1: 1 }]],
     [/COUNT\(\*\) AS n/, [{ n: 0 }]], // list endpoints count their rows; there are none
   ]);
@@ -203,6 +206,26 @@ describe('chat assistant', () => {
     expect((await request(app).post('/api/chat/message').set(auth(4)).send({ message: '   ' })).status).toBe(400);
     expect((await request(app).post('/api/chat/message').set(auth(4)).send({ message: 'x'.repeat(501) })).status).toBe(400);
     expect((await request(app).post('/api/chat/message').set(auth(4)).send({ message: 'hi', history: [{ role: 'system', text: 'x' }] })).status).toBe(400);
+  });
+});
+
+describe('assistant feedback and the admin FAQ', () => {
+  test('thumbs: residents only, and a rating is required', async () => {
+    expect((await request(app).post('/api/chat/feedback').set(auth(4)).send({ rating: 'up' })).status).toBe(200);
+    expect((await request(app).post('/api/chat/feedback').set(auth(4)).send({ rating: 'maybe' })).status).toBe(400);
+    expect((await request(app).post('/api/chat/feedback').set(auth(1)).send({ rating: 'up' })).status).toBe(403);
+    expect((await request(app).post('/api/chat/feedback').send({ rating: 'up' })).status).toBe(401);
+  });
+
+  test('only a super administrator (Messages permission) can open or edit the FAQ', async () => {
+    expect((await request(app).get('/api/admin/assistant').set(auth(1))).status).toBe(200);
+    for (const id of [2, 3, 4, 6]) {
+      expect([id, (await request(app).get('/api/admin/assistant').set(auth(id))).status]).toEqual([id, 403]);
+    }
+    const faq = { question: 'How do I use my voucher?', answer: 'Show the code.', keywords: ['voucher'] };
+    expect((await request(app).post('/api/admin/assistant/faq').set(auth(2)).send(faq)).status).toBe(403);
+    expect((await request(app).post('/api/admin/assistant/faq').set(auth(1)).send({ question: 'x', answer: 'y' })).status).toBe(400);
+    expect((await request(app).post('/api/admin/assistant/faq').set(auth(1)).send(faq)).status).toBe(201);
   });
 });
 

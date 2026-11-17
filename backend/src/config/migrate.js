@@ -83,6 +83,28 @@ const TABLES = [
     KEY idx_reset_user (user_id, reset_id),
     CONSTRAINT fk_reset_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
   ) ENGINE=InnoDB`,
+  // Answers the EcoSnap team wrote for the recycling assistant (edited on the admin site)
+  `CREATE TABLE IF NOT EXISTS chat_faq (
+    faq_id     INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    question   VARCHAR(200) NOT NULL,
+    answer     VARCHAR(1000) NOT NULL,
+    keywords   VARCHAR(400) NOT NULL DEFAULT '',
+    is_active  TINYINT(1) NOT NULL DEFAULT 1,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (faq_id)
+  ) ENGINE=InnoDB`,
+  // Thumbs on the assistant's typed answers: the rating and an optional comment. Deleted after one day.
+  `CREATE TABLE IF NOT EXISTS chat_feedback (
+    feedback_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    user_id     INT UNSIGNED NOT NULL,
+    rating      ENUM('up','down') NOT NULL,
+    comment     VARCHAR(300) NULL,
+    created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (feedback_id),
+    KEY idx_chat_feedback_created (created_at),
+    CONSTRAINT fk_chat_feedback_user FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
+  ) ENGINE=InnoDB`,
   // How many questions each resident has typed to the chat assistant today (nothing they wrote is stored)
   `CREATE TABLE IF NOT EXISTS chat_usage (
     user_id  INT UNSIGNED NOT NULL,

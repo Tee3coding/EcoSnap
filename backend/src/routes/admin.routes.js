@@ -20,6 +20,7 @@ import * as moderation from '../services/moderation.service.js';
 import * as guide from '../services/guide.service.js';
 import * as dropoff from '../services/dropoff.service.js';
 import * as schedules from '../services/schedule.service.js';
+import * as assistant from '../services/assistant.service.js';
 import { ADMIN_ROLES } from '../utils/permissions.js';
 import { KINDS as MOTIVATION_KINDS } from '../utils/motivation.js';
 
@@ -36,6 +37,7 @@ router.use(['/motivation', '/announcements', '/tips'], requirePermission('messag
 router.use('/audit', requirePermission('audit'));
 router.use('/locations', requirePermission('locations'));
 router.use('/schedules', requirePermission('schedules'));
+router.use('/assistant', requirePermission('messages'));
 router.use('/my-branch', requirePermission('branch'));
 router.use('/admins', requirePermission('admins'));
 router.use('/export', requirePermission('export'));
@@ -173,6 +175,21 @@ router.get('/my-branch', asyncHandler(async (req, res) =>
   res.json({ location: await dropoff.getBranch(req.user.branchLocationId) })));
 router.patch('/my-branch', validate(branchSchema), asyncHandler(async (req, res) =>
   res.json({ location: await dropoff.updateBranch(req.user.id, req.user.branchLocationId, req.body) })));
+
+// ---------- Recycling assistant: FAQ answers and feedback ----------
+const faqSchema = z.object({
+  question: z.string().trim().min(3).max(200),
+  answer: z.string().trim().min(3).max(1000),
+  keywords: z.array(z.string()).max(12).optional(),
+  isActive: z.boolean().optional(),
+});
+router.get('/assistant', asyncHandler(async (req, res) => res.json(await assistant.overview())));
+router.post('/assistant/faq', validate(faqSchema), asyncHandler(async (req, res) =>
+  res.status(201).json({ faq: await assistant.createFaq(req.user.id, req.body) })));
+router.patch('/assistant/faq/:id', validate(faqSchema.partial().refine((o) => Object.keys(o).length > 0, { message: 'Nothing to update' })), asyncHandler(async (req, res) =>
+  res.json({ faq: await assistant.updateFaq(req.user.id, idParam(req), req.body) })));
+router.delete('/assistant/faq/:id', asyncHandler(async (req, res) =>
+  res.json(await assistant.deleteFaq(req.user.id, idParam(req)))));
 
 // ---------- Vouchers ----------
 router.get('/vouchers/:code', asyncHandler(async (req, res) =>
