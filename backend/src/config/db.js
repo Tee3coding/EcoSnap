@@ -9,6 +9,7 @@ export const pool = mysql.createPool({
   database: env.db.name,
   waitForConnections: true,
   connectionLimit: 10,
+  ...(env.db.timezone && { timezone: env.db.timezone }),
   ...(env.db.ssl && { ssl: { minVersion: 'TLSv1.2', rejectUnauthorized: true } }),
 });
 
