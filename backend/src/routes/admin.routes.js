@@ -156,6 +156,8 @@ router.post('/schedules/:id/complete', validate(completeSchema), asyncHandler(as
   res.json(await schedules.completeBooking(req.user.id, schedules.scopeOf(req.user), idParam(req), req.body))));
 router.post('/schedules/:id/miss', asyncHandler(async (req, res) =>
   res.json({ booking: await schedules.markMissed(req.user.id, schedules.scopeOf(req.user), idParam(req)) })));
+router.post('/schedules/:id/reject', validate(rejectSchema), asyncHandler(async (req, res) =>
+  res.json({ booking: await schedules.rejectBooking(req.user.id, schedules.scopeOf(req.user), idParam(req), req.body.reason) })));
 
 const branchSchema = z.object({
   hours: locationBase.hours,

@@ -325,6 +325,44 @@ export async function markMissed(adminId, scope, id) {
   return getForAdmin(scope, id);
 }
 
+export async function rejectBooking(adminId, scope, id, reason) {
+  const conn = await pool.getConnection();
+  let locked;
+  let held;
+  try {
+    await conn.beginTransaction();
+    const [lockedRows] = await conn.query(`SELECT schedule_id, location_id, submission_id, user_id, status FROM schedules WHERE schedule_id = ? FOR UPDATE`, [id]);
+    locked = lockedRows[0];
+    if (!locked || (scope.locationId !== null && locked.location_id !== scope.locationId)) throw new AppError('Booking not found', 404);
+    if (locked.status !== 'scheduled') throw new AppError('This booking is already closed', 409);
+
+    const [subs] = await conn.query('SELECT submission_id, status, points_held FROM submissions WHERE submission_id = ? FOR UPDATE', [locked.submission_id]);
+    const sub = subs[0];
+    if (!sub || sub.status !== STATUS.AUTO_APPROVED) throw new AppError('This photo is no longer waiting for a drop-off', 409);
+    held = Number(sub.points_held);
+
+    await conn.query(
+      `UPDATE submissions SET status = ?, rejection_reason = ?, points_held = 0, hold_expires_at = NULL, reviewed_by = ?, reviewed_at = NOW() WHERE submission_id = ?`,
+      [STATUS.REJECTED, reason, adminId, sub.submission_id]);
+    await conn.query(`UPDATE schedules SET status = 'cancelled', completed_by = ?, completed_at = NOW() WHERE schedule_id = ?`, [adminId, id]);
+    await conn.query(
+      `INSERT INTO audit_logs (actor_id, action, target_type, target_id, details) VALUES (?, 'reject_booking', 'schedule', ?, ?)`,
+      [adminId, id, JSON.stringify({ submissionId: sub.submission_id, reason, pointsLost: held, locationId: locked.location_id })]);
+    await conn.commit();
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
+  void notifyUser(locked.user_id, {
+    type: 'review_result', title: 'Drop-off not accepted',
+    body: `The branch did not accept your item from photo #${locked.submission_id}: ${reason}`,
+    data: { screen: 'history' },
+  });
+  return getForAdmin(scope, id);
+}
+
 export async function runScheduleMaintenance() {
   const done = { missed: 0, expired: 0, reminded: 0 };
 

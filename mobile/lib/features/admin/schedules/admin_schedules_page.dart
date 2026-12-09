@@ -62,6 +62,10 @@ class _AdminSchedulesPageState extends State<AdminSchedulesPage> {
         });
         messenger.showSnackBar(SnackBar(content: Text('Drop-off completed. ${res['points']} points given to ${b['resident']['name']}.')));
         _status = 'completed';
+      } else if (result['action'] == 'reject') {
+        await _api.post('/admin/schedules/${b['id']}/reject', {'reason': result['reason']});
+        messenger.showSnackBar(SnackBar(content: Text('Item rejected. No points were given to ${b['resident']['name']}.')));
+        _status = 'cancelled';
       } else {
         await _api.post('/admin/schedules/${b['id']}/miss', {});
         messenger.showSnackBar(const SnackBar(content: Text('Marked as missed.')));
@@ -271,6 +275,47 @@ class _BookingDialogState extends State<_BookingDialog> {
     });
   }
 
+  Future<void> _reject() async {
+    final reason = TextEditingController();
+    final key = GlobalKey<FormState>();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Reject this item?'),
+        content: Form(
+          key: key,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Use this when the item brought to the branch is not what the photo showed, or cannot be recycled. The held points are removed and the booking is closed.', style: TextStyle(height: 1.4)),
+              const SizedBox(height: 14),
+              TextFormField(
+                controller: reason,
+                autofocus: true,
+                maxLength: 255,
+                decoration: const InputDecoration(labelText: 'Reason shown to the resident'),
+                validator: (v) => (v ?? '').trim().length < 3 ? 'Please give a short reason' : null,
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () {
+              if (key.currentState!.validate()) Navigator.pop(ctx, true);
+            },
+            child: const Text('Reject item'),
+          ),
+        ],
+      ),
+    );
+    final text = reason.text.trim();
+    reason.dispose();
+    if (ok == true && mounted) Navigator.pop(context, {'action': 'reject', 'reason': text});
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -349,14 +394,22 @@ class _BookingDialogState extends State<_BookingDialog> {
                 ),
               ),
               const SizedBox(height: 14),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  style: TextButton.styleFrom(foregroundColor: c.danger),
-                  onPressed: () => Navigator.pop(context, {'action': 'miss'}),
-                  icon: const Icon(Icons.event_busy_outlined, size: 20),
-                  label: const Text('Mark as missed'),
-                ),
+              Wrap(
+                spacing: 8,
+                children: [
+                  TextButton.icon(
+                    style: TextButton.styleFrom(foregroundColor: c.danger),
+                    onPressed: () => Navigator.pop(context, {'action': 'miss'}),
+                    icon: const Icon(Icons.event_busy_outlined, size: 20),
+                    label: const Text('Mark as missed'),
+                  ),
+                  TextButton.icon(
+                    style: TextButton.styleFrom(foregroundColor: c.danger),
+                    onPressed: _reject,
+                    icon: const Icon(Icons.block, size: 20),
+                    label: const Text('Reject item'),
+                  ),
+                ],
               ),
             ],
           ],

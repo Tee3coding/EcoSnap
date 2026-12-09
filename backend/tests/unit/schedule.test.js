@@ -321,3 +321,32 @@ describe('branch manager accounts', () => {
     await expect(updateAdmin(1, 2, { password: 'Another12345' })).rejects.toMatchObject({ status: 400 });
   });
 });
+
+describe('the branch rejects the item at drop-off', () => {
+  const rules = (over = {}) => [
+    [/SELECT schedule_id, location_id, submission_id, user_id, status FROM schedules WHERE schedule_id = \? FOR UPDATE/, over.schedule ?? [{ schedule_id: 7, location_id: 3, submission_id: 5, user_id: 4, status: 'scheduled' }]],
+    [/SELECT submission_id, status, points_held FROM submissions WHERE submission_id = \? FOR UPDATE/, over.submission ?? [{ submission_id: 5, status: 'auto_approved', points_held: 120 }]],
+    [/FROM schedules sc/, [{ schedule_id: 7, location_id: 3, submission_id: 5, user_id: 4, status: 'cancelled', d: '2099-01-02', t: '14:30', t_end: '15:00', points_awarded: 0, points_held: 0, latitude: 3, longitude: 101 }]],
+  ];
+
+  test('rejecting removes the held points, closes the booking and tells the resident', async () => {
+    db.setRules(rules());
+    const booking = await schedules.rejectBooking(9, { locationId: 3 }, 7, 'The bottle was full of oil');
+    expect(db.paramsOf('UPDATE submissions SET status')).toEqual(['rejected', 'The bottle was full of oil', 9, 5]);
+    expect(db.ran("SET status = 'cancelled'")).toBe(true);
+    expect(db.ran('INSERT INTO point_transactions')).toBe(false);
+    expect(db.conn.commit).toHaveBeenCalled();
+    const audit = JSON.parse(db.paramsOf("INSERT INTO audit_logs (actor_id, action, target_type, target_id, details) VALUES (?, 'reject_booking'")[2]);
+    expect(audit).toMatchObject({ submissionId: 5, pointsLost: 120 });
+    expect(notifyUser).toHaveBeenCalledWith(4, expect.objectContaining({ title: 'Drop-off not accepted' }));
+    expect(booking.status).toBe('cancelled');
+  });
+
+  test('a closed booking or another branch cannot be rejected', async () => {
+    db.setRules(rules({ schedule: [{ schedule_id: 7, location_id: 3, submission_id: 5, user_id: 4, status: 'completed' }] }));
+    await expect(schedules.rejectBooking(9, { locationId: 3 }, 7, 'Wrong item')).rejects.toMatchObject({ status: 409 });
+    db.setRules(rules());
+    await expect(schedules.rejectBooking(9, { locationId: 8 }, 7, 'Wrong item')).rejects.toMatchObject({ status: 404 });
+    expect(db.ran('UPDATE submissions SET status')).toBe(false);
+  });
+});
