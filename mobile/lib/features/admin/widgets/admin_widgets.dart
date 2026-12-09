@@ -519,6 +519,7 @@ Widget adminChip(BuildContext context, String status) {
   final (label, tone) = switch (status) {
     'pending_review' || 'waiting' || 'open' => ('Waiting', Tone.warn),
     'approved' => ('Approved', Tone.success),
+    'auto_approved' => ('AI approved, no booking', Tone.info),
     'rejected' => ('Rejected', Tone.danger),
     'active' || 'issued' => ('Active', Tone.success),
     'suspended' => ('Suspended', Tone.danger),

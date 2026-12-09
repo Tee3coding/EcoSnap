@@ -7,10 +7,15 @@ import { renameSubmissionImage, fetchImage } from './storage.service.js';
 import { notifyUser, prettyCategory } from './notification.service.js';
 import { publicUrl } from './storage.service.js';
 
+const HAS_BOOKING = `EXISTS (SELECT 1 FROM schedules sc WHERE sc.submission_id = s.submission_id AND sc.status = 'scheduled')`;
+
+export const WAITING_WHERE = `(s.status = 'pending_review' OR (s.status = 'auto_approved' AND NOT ${HAS_BOOKING}))`;
+
 const BASE_SQL = `
   SELECT s.submission_id AS id, s.status, s.confidence_score, s.item_description, s.ai_reason,
          s.quantity, s.is_contaminated, s.image_quality, s.points_awarded, s.rejection_reason,
-         s.submitted_at, s.reviewed_at, s.reviewed_by,
+         s.submitted_at, s.reviewed_at, s.reviewed_by, s.points_held,
+         ${HAS_BOOKING} AS has_booking,
          u.user_id, u.name AS user_name, u.email AS user_email, u.avatar_path AS user_avatar,
          ac.category_name AS ai_category, fc.category_name AS final_category
   FROM submissions s
@@ -24,6 +29,10 @@ const toDto = (r, threshold) => {
     id: r.id,
     status: r.status,
     autoRejected: r.status === STATUS.REJECTED && r.reviewed_by === null,
+    aiApproved: r.status === STATUS.AUTO_APPROVED,
+    hasBooking: Boolean(Number(r.has_booking)),
+    pointsHeld: Number(r.points_held ?? 0),
+    canReview: r.status === STATUS.PENDING_REVIEW || (r.status === STATUS.AUTO_APPROVED && !Number(r.has_booking)),
     confidence,
     lowConfidence: confidence === null || confidence < threshold,
     itemDescription: r.item_description,
@@ -61,8 +70,8 @@ export async function listSubmissions({ status = 'pending_review', page = 1, lim
 
   const p = Math.max(1, Number.parseInt(page, 10) || 1);
   const l = Math.min(50, Math.max(1, Number.parseInt(limit, 10) || 20));
-  const where = status === 'all' ? '' : 'WHERE s.status = ?';
-  const params = status === 'all' ? [] : [status];
+  const where = status === 'all' ? '' : status === 'pending_review' ? `WHERE ${WAITING_WHERE}` : 'WHERE s.status = ?';
+  const params = status === 'all' || status === 'pending_review' ? [] : [status];
   const order = status === 'pending_review' ? 'ASC' : 'DESC';
 
   const settings = await getSettings();
@@ -114,7 +123,10 @@ export async function approveSubmission(adminId, submissionId, { category, quant
     if (!sub) throw new AppError('Submission not found', 404);
 
     const reopened = sub.status === STATUS.REJECTED && sub.reviewed_by === null;
-    if (sub.status !== STATUS.PENDING_REVIEW && !reopened) {
+    if (sub.status === STATUS.AUTO_APPROVED) {
+      const [booked] = await conn.query(`SELECT 1 FROM schedules WHERE submission_id = ? AND status = 'scheduled' LIMIT 1`, [submissionId]);
+      if (booked.length) throw new AppError('This photo already has a drop-off booking. Confirm it from the Schedules page.', 409);
+    } else if (sub.status !== STATUS.PENDING_REVIEW && !reopened) {
       throw new AppError('This submission has already been reviewed', 409);
     }
 
@@ -161,7 +173,8 @@ export async function approveSubmission(adminId, submissionId, { category, quant
     await conn.query(
       `UPDATE submissions
        SET status = ?, category_id = ?, quantity = ?, points_awarded = ?,
-           reviewed_by = ?, reviewed_at = NOW(), rejection_reason = NULL
+           reviewed_by = ?, reviewed_at = NOW(), rejection_reason = NULL,
+           points_held = 0, hold_expires_at = NULL
        WHERE submission_id = ?`,
       [STATUS.APPROVED, cat.category_id, qty, points, adminId, submissionId]
     );
@@ -210,10 +223,11 @@ export async function approveSubmission(adminId, submissionId, { category, quant
 
 export async function rejectSubmission(adminId, submissionId, reason) {
   const [r] = await pool.query(
-    `UPDATE submissions
-     SET status = ?, rejection_reason = ?, reviewed_by = ?, reviewed_at = NOW()
-     WHERE submission_id = ? AND status = ?`,
-    [STATUS.REJECTED, reason, adminId, submissionId, STATUS.PENDING_REVIEW]
+    `UPDATE submissions s
+     SET s.status = ?, s.rejection_reason = ?, s.reviewed_by = ?, s.reviewed_at = NOW(),
+         s.points_held = 0, s.hold_expires_at = NULL
+     WHERE s.submission_id = ? AND ${WAITING_WHERE}`,
+    [STATUS.REJECTED, reason, adminId, submissionId]
   );
   if (r.affectedRows === 0) {
     const [rows] = await pool.query('SELECT status FROM submissions WHERE submission_id = ?', [submissionId]);

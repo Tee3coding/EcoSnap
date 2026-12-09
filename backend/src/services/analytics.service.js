@@ -1,3 +1,4 @@
+import { WAITING_WHERE } from './review.service.js';
 import { pool } from '../config/db.js';
 import { AppError } from '../utils/error.js';
 import { publicUrl } from './storage.service.js';
@@ -6,7 +7,7 @@ const count = (result) => Number(result[0][0].n);
 
 export async function getDashboardStats() {
   const results = await Promise.all([
-    pool.query("SELECT COUNT(*) AS n FROM submissions WHERE status = 'pending_review'"),
+    pool.query(`SELECT COUNT(*) AS n FROM submissions s WHERE ${WAITING_WHERE}`),
     pool.query("SELECT COUNT(*) AS n FROM users WHERE role = 'user'"),
     pool.query('SELECT COUNT(*) AS n FROM submissions WHERE DATE(submitted_at) = CURDATE()'),
     pool.query('SELECT COUNT(*) AS n FROM submissions'),

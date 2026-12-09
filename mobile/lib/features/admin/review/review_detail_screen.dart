@@ -77,7 +77,7 @@ class _ReviewDetailScreenState extends State<ReviewDetailScreen> {
     }
   }
 
-  bool get _pending => _s?['status'] == 'pending_review';
+  bool get _pending => _s?['canReview'] == true;
   bool get _autoRejected => _s?['autoRejected'] == true;
   bool get _canApprove => _pending || _autoRejected;
 
