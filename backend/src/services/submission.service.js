@@ -153,3 +153,16 @@ export function isAutoApprovable(ai, category, threshold) {
     Number(ai.confidence) >= threshold
   );
 }
+export async function recoverStuckSubmissions(minutes = 15) {
+  const [noPhoto] = await pool.query(
+    `UPDATE submissions SET status = ?, ai_reason = 'The photo upload did not finish.'
+     WHERE status = ? AND image_path = 'pending' AND submitted_at < DATE_SUB(NOW(), INTERVAL ? MINUTE)`,
+    [STATUS.FAILED, STATUS.PROCESSING, minutes]
+  );
+  const [toReview] = await pool.query(
+    `UPDATE submissions SET status = ?, ai_reason = 'Automatic classification did not finish. The administrator will choose the category.'
+     WHERE status = ? AND submitted_at < DATE_SUB(NOW(), INTERVAL ? MINUTE)`,
+    [STATUS.PENDING_REVIEW, STATUS.PROCESSING, minutes]
+  );
+  return { failed: noPhoto.affectedRows, toReview: toReview.affectedRows };
+}
