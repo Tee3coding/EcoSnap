@@ -7,6 +7,8 @@ import { errorHandler } from './middleware/errorHandler.js';
 
 const app = express();
 
+if (env.trustProxy) app.set('trust proxy', 1);
+
 app.use(helmet());
 app.use(cors({ origin: env.corsOrigins }));
 app.use(express.json());
