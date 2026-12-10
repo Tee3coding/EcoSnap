@@ -124,7 +124,3 @@ cd mobile && flutter test
 
 The backend runs on Render at `https://ecosnap-lmmv.onrender.com/api`, with the database on TiDB Cloud. Both are on free plans, so the server sleeps after 15 minutes without traffic.
 
----
-
-Capstone Project 2, Bachelor of Software Engineering, Sunway University
-Tee Jun Hong · Supervisor: Dr Azizzeanna Hassan
