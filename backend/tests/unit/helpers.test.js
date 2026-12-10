@@ -50,3 +50,12 @@ describe('permissionsFor', () => {
     expect(permissionsFor('hacker')).toEqual([]);
   });
 });
+
+describe('email sender name', () => {
+  test('the name is taken from MAIL_FROM, with EcoSnap as the fallback', async () => {
+    const { senderName } = await import('../../src/utils/mailer.js');
+    expect(senderName('EcoSnap <eco@example.com>')).toBe('EcoSnap');
+    expect(senderName('"EcoSnap Team" <eco@example.com>')).toBe('EcoSnap Team');
+    expect(senderName('eco@example.com')).toBe('EcoSnap');
+  });
+});

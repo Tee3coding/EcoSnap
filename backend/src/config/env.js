@@ -36,6 +36,10 @@ export const env = {
    firebase: {
     serviceAccountPath: process.env.FIREBASE_SERVICE_ACCOUNT_PATH || '',
   },
+  mailScript: {
+    url: process.env.MAIL_SCRIPT_URL || '',
+    secret: process.env.MAIL_SCRIPT_SECRET || '',
+  },
   smtp: {
     host: process.env.SMTP_HOST || '',
     port: Number(process.env.SMTP_PORT) || 587,
