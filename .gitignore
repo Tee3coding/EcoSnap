@@ -16,8 +16,7 @@ backend/uploads/*
 !backend/uploads/.gitkeep
 
 # ---------- Evaluation images (may contain personal photos) ----------
-evaluation/images/*
-!evaluation/images/.gitkeep
+evaluation/*
 
 # ---------- Flutter / Dart ----------
 .dart_tool/
@@ -58,6 +57,7 @@ mobile/build/web/
 # ---------- OS ----------
 .DS_Store
 Thumbs.db
+desktop.ini
 
 folder_structure.md
 project_guide_*.md
