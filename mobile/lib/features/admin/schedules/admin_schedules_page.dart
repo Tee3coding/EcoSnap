@@ -284,44 +284,8 @@ class _BookingDialogState extends State<_BookingDialog> {
   }
 
   Future<void> _reject() async {
-    final reason = TextEditingController();
-    final key = GlobalKey<FormState>();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Reject this item?'),
-        content: Form(
-          key: key,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Use this when the item brought to the branch is not what the photo showed, or cannot be recycled. The held points are removed and the booking is closed.', style: TextStyle(height: 1.4)),
-              const SizedBox(height: 14),
-              TextFormField(
-                controller: reason,
-                autofocus: true,
-                maxLength: 255,
-                decoration: const InputDecoration(labelText: 'Reason shown to the resident'),
-                validator: (v) => (v ?? '').trim().length < 3 ? 'Please give a short reason' : null,
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(
-            onPressed: () {
-              if (key.currentState!.validate()) Navigator.pop(ctx, true);
-            },
-            child: const Text('Reject item'),
-          ),
-        ],
-      ),
-    );
-    final text = reason.text.trim();
-    reason.dispose();
-    if (ok == true && mounted) Navigator.pop(context, {'action': 'reject', 'reason': text});
+    final reason = await showDialog<String>(context: context, builder: (_) => const _RejectReasonDialog());
+    if (reason != null && mounted) Navigator.pop(context, {'action': 'reject', 'reason': reason});
   }
 
   @override
@@ -428,6 +392,58 @@ class _BookingDialogState extends State<_BookingDialog> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _RejectReasonDialog extends StatefulWidget {
+  const _RejectReasonDialog();
+
+  @override
+  State<_RejectReasonDialog> createState() => _RejectReasonDialogState();
+}
+
+class _RejectReasonDialogState extends State<_RejectReasonDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _reason = TextEditingController();
+
+  @override
+  void dispose() {
+    _reason.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Reject this item?'),
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Use this when the item brought to the branch is not what the photo showed, or cannot be recycled. The held points are removed and the booking is closed.', style: TextStyle(height: 1.4)),
+            const SizedBox(height: 14),
+            TextFormField(
+              controller: _reason,
+              autofocus: true,
+              maxLength: 255,
+              decoration: const InputDecoration(labelText: 'Reason shown to the resident'),
+              validator: (v) => (v ?? '').trim().length < 3 ? 'Please give a short reason' : null,
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+        FilledButton(
+          onPressed: () {
+            if (_formKey.currentState!.validate()) Navigator.pop(context, _reason.text.trim());
+          },
+          child: const Text('Reject item'),
+        ),
+      ],
     );
   }
 }
