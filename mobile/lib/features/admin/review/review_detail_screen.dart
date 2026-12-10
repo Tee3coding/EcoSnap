@@ -98,7 +98,7 @@ class _ReviewDetailScreenState extends State<ReviewDetailScreen> {
     if (mounted) setState(() => _error = e.message);
   }
 
-  Future<void> _approve() async {
+  Future<void> _approve({bool hold = false}) async {
     final value = _finalPoints;
     if (_category == null) return;
     if (value == null || value < 1 || value > 10000) {
@@ -115,9 +115,11 @@ class _ReviewDetailScreenState extends State<ReviewDetailScreen> {
     final name = _s!['userName'];
     final ok = await askConfirm(
       context,
-      title: 'Confirm item received',
-      subtitle: '$name will receive $value points',
-      message: 'Confirm that you received this item: $_quantity x ${prettyCategory(_category)}.'
+      title: hold ? 'Approve and wait for drop-off' : 'Confirm item received',
+      subtitle: hold ? '$value points will be held for $name' : '$name will receive $value points',
+      message: (hold
+              ? '$name can now book a drop-off for $_quantity x ${prettyCategory(_category)}. The points are given when the branch confirms the item.'
+              : 'Confirm that you received this item: $_quantity x ${prettyCategory(_category)}.') +
           '${adjusted ? '\n\nThe formula would give $_formula points. Reason for the change: $reason' : ''}'
           '${_autoRejected ? '\n\nThis photo was rejected automatically. Approving it overrides that decision.' : ''}',
       confirmLabel: 'Confirm',
@@ -136,8 +138,13 @@ class _ReviewDetailScreenState extends State<ReviewDetailScreen> {
         'quantity': _quantity,
         if (adjusted) 'points': value,
         if (adjusted) 'pointsReason': reason,
+        'mode': hold ? 'hold' : 'now',
       });
-      messenger.showSnackBar(SnackBar(content: Text('Approved. ${data['submission']['pointsAwarded']} points given to $name.')));
+      final sub = data['submission'];
+      messenger.showSnackBar(SnackBar(
+          content: Text(hold
+              ? 'Approved. ${sub['pointsHeld']} points held until $name drops the item off.'
+              : 'Approved. ${sub['pointsAwarded']} points given to $name.')));
       navigator.pop(true);
     } on ApiException catch (e) {
       await _fail(e);
@@ -422,9 +429,21 @@ class _ReviewDetailScreenState extends State<ReviewDetailScreen> {
           const SizedBox(height: 24),
           FilledButton.icon(
             style: FilledButton.styleFrom(minimumSize: const Size(64, 54)),
-            onPressed: (_busy || _category == null) ? null : _approve,
+            onPressed: (_busy || _category == null) ? null : () => _approve(hold: true),
+            icon: const Icon(Icons.event_available_outlined, size: 20),
+            label: Text(_busy ? 'Please wait...' : 'Approve, book drop-off'),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(minimumSize: const Size(64, 54)),
+            onPressed: (_busy || _category == null) ? null : () => _approve(),
             icon: const Icon(Icons.check, size: 20),
-            label: Text(_busy ? 'Please wait...' : 'Approve and give points'),
+            label: const Text('Give points now'),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 8, 6, 0),
+            child: Text('Approve, book drop-off: the resident books a drop-off and gets the points when the branch confirms. Give points now: no drop-off needed.',
+                style: TextStyle(fontSize: 12.5, color: c.muted, height: 1.35)),
           ),
           if (_pending) ...[
             const SizedBox(height: 10),

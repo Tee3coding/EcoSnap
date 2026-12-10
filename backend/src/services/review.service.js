@@ -1,6 +1,6 @@
 import { pool } from '../config/db.js';
 import { AppError } from '../utils/error.js';
-import { STATUS } from '../config/constants.js';
+import { STATUS, BOOKING } from '../config/constants.js';
 import { getSettings } from './settings.service.js';
 import { awardPoints, calculatePoints } from './points.service.js';
 import { renameSubmissionImage, fetchImage } from './storage.service.js';
@@ -9,7 +9,9 @@ import { publicUrl } from './storage.service.js';
 
 const HAS_BOOKING = `EXISTS (SELECT 1 FROM schedules sc WHERE sc.submission_id = s.submission_id AND sc.status = 'scheduled')`;
 
-export const WAITING_WHERE = `(s.status = 'pending_review' OR (s.status = 'auto_approved' AND NOT ${HAS_BOOKING}))`;
+export const WAITING_WHERE = `(s.status = 'pending_review' OR (s.status = 'auto_approved' AND s.reviewed_by IS NULL AND NOT ${HAS_BOOKING}))`;
+
+const APPROVED_WHERE = `(s.status = 'approved' OR (s.status = 'auto_approved' AND s.reviewed_by IS NOT NULL))`;
 
 const BASE_SQL = `
   SELECT s.submission_id AS id, s.status, s.confidence_score, s.item_description, s.ai_reason,
@@ -29,10 +31,11 @@ const toDto = (r, threshold) => {
     id: r.id,
     status: r.status,
     autoRejected: r.status === STATUS.REJECTED && r.reviewed_by === null,
-    aiApproved: r.status === STATUS.AUTO_APPROVED,
+    aiApproved: r.status === STATUS.AUTO_APPROVED && r.reviewed_by === null,
+    heldForDropOff: r.status === STATUS.AUTO_APPROVED && r.reviewed_by !== null,
     hasBooking: Boolean(Number(r.has_booking)),
     pointsHeld: Number(r.points_held ?? 0),
-    canReview: r.status === STATUS.PENDING_REVIEW || (r.status === STATUS.AUTO_APPROVED && !Number(r.has_booking)),
+    canReview: r.status === STATUS.PENDING_REVIEW || (r.status === STATUS.AUTO_APPROVED && r.reviewed_by === null && !Number(r.has_booking)),
     confidence,
     lowConfidence: confidence === null || confidence < threshold,
     itemDescription: r.item_description,
@@ -70,8 +73,8 @@ export async function listSubmissions({ status = 'pending_review', page = 1, lim
 
   const p = Math.max(1, Number.parseInt(page, 10) || 1);
   const l = Math.min(50, Math.max(1, Number.parseInt(limit, 10) || 20));
-  const where = status === 'all' ? '' : status === 'pending_review' ? `WHERE ${WAITING_WHERE}` : 'WHERE s.status = ?';
-  const params = status === 'all' || status === 'pending_review' ? [] : [status];
+  const where = status === 'all' ? '' : status === 'pending_review' ? `WHERE ${WAITING_WHERE}` : status === 'approved' ? `WHERE ${APPROVED_WHERE}` : 'WHERE s.status = ?';
+  const params = ['all', 'pending_review', 'approved'].includes(status) ? [] : [status];
   const order = status === 'pending_review' ? 'ASC' : 'DESC';
 
   const settings = await getSettings();
@@ -108,7 +111,8 @@ export async function getSubmissionImage(id) {
   }
 }
 
-export async function approveSubmission(adminId, submissionId, { category, quantity, points: manualPoints, pointsReason }) {
+export async function approveSubmission(adminId, submissionId, { category, quantity, points: manualPoints, pointsReason, mode = 'now' }) {
+  const hold = mode === 'hold';
   const settings = await getSettings();
   const conn = await pool.getConnection();
   let result;
@@ -124,6 +128,7 @@ export async function approveSubmission(adminId, submissionId, { category, quant
 
     const reopened = sub.status === STATUS.REJECTED && sub.reviewed_by === null;
     if (sub.status === STATUS.AUTO_APPROVED) {
+      if (sub.reviewed_by !== null) throw new AppError('This photo is already approved and waiting for a drop-off', 409);
       const [booked] = await conn.query(`SELECT 1 FROM schedules WHERE submission_id = ? AND status = 'scheduled' LIMIT 1`, [submissionId]);
       if (booked.length) throw new AppError('This photo already has a drop-off booking. Confirm it from the Schedules page.', 409);
     } else if (sub.status !== STATUS.PENDING_REVIEW && !reopened) {
@@ -162,36 +167,65 @@ export async function approveSubmission(adminId, submissionId, { category, quant
       : `${qty} x ${cat.category_name} confirmed by administrator`;
     if (reopened) note += ' (reopened after automatic rejection)';
 
-    const newBalance = await awardPoints(conn, {
-      userId: sub.user_id,
-      submissionId,
-      points,
-      adminId,
-      note: note.slice(0, 255),
-    });
+    if (hold) {
+      const keepDeadline = sub.status === STATUS.AUTO_APPROVED && sub.hold_expires_at;
+      await conn.query(
+        `UPDATE submissions
+         SET status = ?, category_id = ?, quantity = ?, points_held = ?, points_awarded = 0,
+             reviewed_by = ?, reviewed_at = NOW(), rejection_reason = NULL,
+             hold_expires_at = ${keepDeadline ? 'hold_expires_at' : 'TIMESTAMP(DATE_ADD(CURDATE(), INTERVAL ? DAY))'}
+         WHERE submission_id = ?`,
+        keepDeadline
+          ? [STATUS.AUTO_APPROVED, cat.category_id, qty, points, adminId, submissionId]
+          : [STATUS.AUTO_APPROVED, cat.category_id, qty, points, adminId, BOOKING.HOLD_DAYS + 1, submissionId]
+      );
+      const [[d]] = await conn.query(
+        `SELECT DATE_FORMAT(DATE_SUB(hold_expires_at, INTERVAL 1 DAY), '%Y-%m-%d') AS d FROM submissions WHERE submission_id = ?`, [submissionId]);
+      await conn.query(
+        `INSERT INTO audit_logs (actor_id, action, target_type, target_id, details)
+         VALUES (?, 'approve_submission_hold', 'submission', ?, ?)`,
+        [adminId, submissionId, JSON.stringify({
+          category: cat.category_name, quantity: qty, pointsHeld: points, formula, adjusted,
+          pointsReason: adjusted ? pointsReason.trim() : null, reopened, aiCategoryId: sub.ai_category_id,
+        })]
+      );
+      await conn.commit();
+      result = {
+        id: submissionId, status: STATUS.AUTO_APPROVED, category: cat.category_name, quantity: qty,
+        pointsAwarded: 0, pointsHeld: points, dropOffBy: d?.d ?? null, formulaPoints: formula, adjusted, reopened, hold: true,
+      };
+    } else {
+      const newBalance = await awardPoints(conn, {
+        userId: sub.user_id,
+        submissionId,
+        points,
+        adminId,
+        note: note.slice(0, 255),
+      });
 
-    await conn.query(
-      `UPDATE submissions
-       SET status = ?, category_id = ?, quantity = ?, points_awarded = ?,
-           reviewed_by = ?, reviewed_at = NOW(), rejection_reason = NULL,
-           points_held = 0, hold_expires_at = NULL
-       WHERE submission_id = ?`,
-      [STATUS.APPROVED, cat.category_id, qty, points, adminId, submissionId]
-    );
-    await conn.query(
-      `INSERT INTO audit_logs (actor_id, action, target_type, target_id, details)
-       VALUES (?, 'approve_submission', 'submission', ?, ?)`,
-      [adminId, submissionId, JSON.stringify({
-        category: cat.category_name, quantity: qty, points, formula, adjusted,
-        pointsReason: adjusted ? pointsReason.trim() : null, reopened, aiCategoryId: sub.ai_category_id,
-      })]
-    );
+      await conn.query(
+        `UPDATE submissions
+         SET status = ?, category_id = ?, quantity = ?, points_awarded = ?,
+             reviewed_by = ?, reviewed_at = NOW(), rejection_reason = NULL,
+             points_held = 0, hold_expires_at = NULL
+         WHERE submission_id = ?`,
+        [STATUS.APPROVED, cat.category_id, qty, points, adminId, submissionId]
+      );
+      await conn.query(
+        `INSERT INTO audit_logs (actor_id, action, target_type, target_id, details)
+         VALUES (?, 'approve_submission', 'submission', ?, ?)`,
+        [adminId, submissionId, JSON.stringify({
+          category: cat.category_name, quantity: qty, points, formula, adjusted,
+          pointsReason: adjusted ? pointsReason.trim() : null, reopened, aiCategoryId: sub.ai_category_id,
+        })]
+      );
 
-    await conn.commit();
-    result = {
-      id: submissionId, status: STATUS.APPROVED, category: cat.category_name, quantity: qty,
-      pointsAwarded: points, formulaPoints: formula, adjusted, reopened, newBalance,
-    };
+      await conn.commit();
+      result = {
+        id: submissionId, status: STATUS.APPROVED, category: cat.category_name, quantity: qty,
+        pointsAwarded: points, formulaPoints: formula, adjusted, reopened, newBalance,
+      };
+    }
   } catch (err) {
     await conn.rollback();
     throw err;
@@ -199,7 +233,12 @@ export async function approveSubmission(adminId, submissionId, { category, quant
     conn.release();
   }
 
-  void notifyUser(sub.user_id, {
+  void notifyUser(sub.user_id, result.hold ? {
+    type: 'review_result',
+    title: 'Photo approved',
+    body: `${result.quantity} x ${prettyCategory(result.category)} approved. Book a drop-off${result.dropOffBy ? ` by ${result.dropOffBy}` : ''} to receive ${result.pointsHeld} points.`,
+    data: { screen: 'history' },
+  } : {
     type: 'points_earned',
     title: 'Points earned',
     body: result.reopened
@@ -252,7 +291,7 @@ export async function rejectSubmission(adminId, submissionId, reason) {
   return { id: submissionId, status: STATUS.REJECTED, rejectionReason: reason };
 }
 
-export async function bulkReview(adminId, { ids, action, reason }) {
+export async function bulkReview(adminId, { ids, action, reason, mode = 'now' }) {
   const unique = [...new Set(ids)];
   if (!unique.length) throw new AppError('Choose at least one submission', 400);
   if (unique.length > 50) throw new AppError('You can review at most 50 submissions at once', 400);
@@ -264,7 +303,7 @@ export async function bulkReview(adminId, { ids, action, reason }) {
   const failed = [];
   for (const id of unique) {
     try {
-      if (action === 'approve') await approveSubmission(adminId, id, {});
+      if (action === 'approve') await approveSubmission(adminId, id, { mode });
       else await rejectSubmission(adminId, id, reason.trim());
       done.push(id);
     } catch (err) {

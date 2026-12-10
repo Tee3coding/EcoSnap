@@ -76,6 +76,7 @@ const approveSchema = z.object({
   quantity: z.coerce.number().int().min(1).max(100).optional(),
   points: z.coerce.number().int().min(1).max(10000).optional(),
   pointsReason: z.string().trim().max(200).optional(),
+  mode: z.enum(['now', 'hold']).optional(),
 });
 
 router.post('/submissions/:id/approve', validate(approveSchema), asyncHandler(async (req, res) =>
@@ -92,6 +93,7 @@ const bulkSchema = z.object({
   ids: z.array(z.coerce.number().int().positive()).min(1).max(50),
   action: z.enum(['approve', 'reject']),
   reason: z.string().trim().max(255).optional(),
+  mode: z.enum(['now', 'hold']).optional(),
 });
 
 router.post('/submissions/bulk', validate(bulkSchema), asyncHandler(async (req, res) =>

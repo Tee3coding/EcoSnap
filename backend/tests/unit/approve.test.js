@@ -166,3 +166,34 @@ describe('bulkReview', () => {
     await expect(bulkReview(1, { ids: [1], action: 'reject' })).rejects.toMatchObject({ status: 400 });
   });
 });
+
+describe('approving with a drop-off', () => {
+  const holdRules = (sub = submission()) => [...rules({ sub }), [/AS d FROM submissions/, [{ d: '2099-01-14' }]]];
+
+  test('holds the points instead of giving them, so the resident can book a drop-off', async () => {
+    db.setRules(holdRules());
+
+    const res = await approveSubmission(1, 5, { mode: 'hold' });
+
+    expect(res).toMatchObject({ status: 'auto_approved', pointsAwarded: 0, pointsHeld: 30, dropOffBy: '2099-01-14', hold: true });
+    expect(db.ran('INSERT INTO point_transactions')).toBe(false);
+    expect(db.ran('UPDATE users SET points_balance')).toBe(false);
+    expect(db.paramsOf('points_held = ?, points_awarded = 0')).toEqual(['auto_approved', 1, 3, 30, 1, 15, 5]);
+    expect(db.ran("'approve_submission_hold'")).toBe(true);
+    expect(notifyUser).toHaveBeenCalledWith(7, expect.objectContaining({ title: 'Photo approved' }));
+  });
+
+  test('an AI-approved photo keeps its existing drop-off deadline', async () => {
+    db.setRules([...holdRules(submission({ status: 'auto_approved', hold_expires_at: '2099-01-20' })), [/FROM schedules WHERE submission_id/, []]]);
+
+    await approveSubmission(1, 5, { mode: 'hold' });
+
+    expect(db.ran('hold_expires_at = hold_expires_at')).toBe(true);
+  });
+
+  test('a photo an admin already approved for drop-off cannot be approved again', async () => {
+    db.setRules([...holdRules(submission({ status: 'auto_approved', reviewed_by: 2 })), [/FROM schedules WHERE submission_id/, []]]);
+
+    await expect(approveSubmission(1, 5, { mode: 'now' })).rejects.toMatchObject({ status: 409 });
+  });
+});

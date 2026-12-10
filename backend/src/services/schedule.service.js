@@ -109,7 +109,7 @@ export async function createBooking(userId, { submissionId, locationId, date, ti
     const sub = subs[0];
     if (!sub) throw new AppError('Submission not found', 404);
     if (sub.status === STATUS.EXPIRED) throw new AppError('The drop-off deadline for this photo has passed', 409);
-    if (sub.status !== STATUS.AUTO_APPROVED) throw new AppError('Only photos that were approved automatically can be scheduled', 409);
+    if (sub.status !== STATUS.AUTO_APPROVED) throw new AppError('Only approved photos waiting for a drop-off can be booked', 409);
 
     const [places] = await conn.query('SELECT * FROM drop_off_locations WHERE location_id = ? AND is_active = 1 FOR UPDATE', [locationId]);
     place = places[0];

@@ -204,7 +204,9 @@ class _ReviewPageState extends State<ReviewPage> {
     final confidence = (s['confidence'] as num?)?.toDouble();
 
     Widget statusCell;
-    if (status == 'pending_review' && s['lowConfidence'] == true) {
+    if (s['heldForDropOff'] == true) {
+      statusCell = const StatusChip('Approved, waiting for drop-off', tone: Tone.info);
+    } else if (status == 'pending_review' && s['lowConfidence'] == true) {
       statusCell = const StatusChip('Low confidence', tone: Tone.danger);
     } else if (status == 'approved') {
       statusCell = Row(mainAxisSize: MainAxisSize.min, children: [
