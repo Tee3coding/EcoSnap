@@ -10,6 +10,7 @@ import 'package:ecosnap/shared/utils/format.dart';
 import 'package:ecosnap/shared/utils/format_schedule.dart';
 import 'package:ecosnap/shared/widgets/app_dropdown.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
+import 'package:ecosnap/shared/widgets/auth_image.dart';
 
 class AdminSchedulesPage extends StatefulWidget {
   const AdminSchedulesPage({super.key});
@@ -190,13 +191,20 @@ class _AdminSchedulesPageState extends State<AdminSchedulesPage> {
                     const Padding(padding: EdgeInsets.all(40), child: EmptyState(icon: Icons.search_off, title: 'Nothing matches'))
                   else
                     AdminTable(
-                      headers: [if (!manager) ...['RESIDENT', 'BRANCH'] else 'RESIDENT', 'DATE AND TIME', 'ITEM', 'STATUS'],
-                      flex: [if (!manager) ...[4, 3] else 4, 3, 3, 2],
-                      minWidth: manager ? 860 : 1040,
+                      headers: ['PHOTO', if (!manager) ...['RESIDENT', 'BRANCH'] else 'RESIDENT', 'DATE AND TIME', 'ITEM', 'STATUS'],
+                      flex: [2, if (!manager) ...[4, 3] else 4, 3, 3, 2],
+                      minWidth: manager ? 960 : 1140,
                       onTap: [for (final b in items) _busy ? null : () => _open(b)],
                       rows: [
                         for (final b in items)
                           [
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(12),
+                                child: Container(color: c.surfaceAlt, child: AuthImage(key: ValueKey('booking-thumb-${b['id']}'), path: '/admin/schedules/${b['id']}/image', width: 84, height: 60, fit: BoxFit.cover)),
+                              ),
+                            ),
                             NameCell(name: '${b['resident']['name']}', email: '${b['resident']['email']}'),
                             if (!manager) Text('${b['location']['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: c.muted, fontSize: 15)),
                             Text(slotLabel(b['date'] as String?, b['time'] as String?), style: TextStyle(color: c.muted, fontSize: 15)),
@@ -335,6 +343,11 @@ class _BookingDialogState extends State<_BookingDialog> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: Container(color: c.surfaceAlt, child: AuthImage(key: ValueKey('booking-photo-${b['id']}'), path: '/admin/schedules/${b['id']}/image', height: 240)),
+            ),
+            const SizedBox(height: 14),
             Align(alignment: Alignment.centerLeft, child: _statusChip(b['status'] as String)),
             const SizedBox(height: 6),
             _row(context, Icons.inventory_2_outlined, 'Item', '${prettyCategory(item['category'] as String?)} x${item['quantity'] ?? 1}${(item['description'] ?? '').toString().isEmpty ? '' : '  -  ${item['description']}'}'),

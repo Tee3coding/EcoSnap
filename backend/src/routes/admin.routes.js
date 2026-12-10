@@ -152,6 +152,12 @@ const completeSchema = z.object({
   points: z.coerce.number().int('Points must be a whole number').min(1, 'Points must be at least 1').max(10000, 'Points can be at most 10000').optional(),
   reason: z.string().trim().max(200).optional(),
 });
+router.get('/schedules/:id/image', asyncHandler(async (req, res) => {
+  const image = await schedules.getBookingImage(schedules.scopeOf(req.user), idParam(req));
+  res.set('Content-Type', 'image/jpeg');
+  res.set('Cache-Control', 'private, max-age=300');
+  res.send(image);
+}));
 router.post('/schedules/:id/complete', validate(completeSchema), asyncHandler(async (req, res) =>
   res.json(await schedules.completeBooking(req.user.id, schedules.scopeOf(req.user), idParam(req), req.body))));
 router.post('/schedules/:id/miss', asyncHandler(async (req, res) =>

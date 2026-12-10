@@ -4,6 +4,7 @@ import { BOOKING, STATUS } from '../config/constants.js';
 import { addMinutes, isValidDate, prettySlot, slotStarts, toDateTime, TIME_RE } from '../utils/schedule.js';
 import { awardPoints } from './points.service.js';
 import { notifyUser } from './notification.service.js';
+import { fetchImage } from './storage.service.js';
 
 const SELECT = `
   SELECT sc.schedule_id, sc.submission_id, sc.user_id, sc.location_id, sc.status,
@@ -245,6 +246,18 @@ async function ownedBy(db, scope, id, lock = false) {
   const row = rows[0];
   if (!row || (scope.locationId !== null && row.location_id !== scope.locationId)) throw new AppError('Booking not found', 404);
   return row;
+}
+
+export async function getBookingImage(scope, id) {
+  const row = await ownedBy(pool, scope, id);
+  const [subs] = await pool.query('SELECT image_path FROM submissions WHERE submission_id = ?', [row.submission_id]);
+  if (!subs.length || !subs[0].image_path || subs[0].image_path === 'pending') throw new AppError('This booking has no photo', 404);
+  try {
+    return await fetchImage(subs[0].image_path);
+  } catch (err) {
+    console.error('Could not load booking photo:', err.message);
+    throw new AppError('Could not load the photo', 502);
+  }
 }
 
 export async function getForAdmin(scope, id) {
