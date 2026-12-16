@@ -158,7 +158,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Widget _bell() {
     return IconButton(
-      tooltip: 'Notifications',
       onPressed: _openNotifications,
       style: IconButton.styleFrom(foregroundColor: context.scheme.primary, minimumSize: const Size(46, 46)),
       icon: Badge(
@@ -175,14 +174,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       case _community:
         return [
           IconButton(
-            tooltip: 'Search posts and #hashtags',
             style: style,
             icon: const Icon(Icons.search),
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PostSearchScreen())),
           ),
           const SizedBox(width: 8),
           IconButton(
-            tooltip: 'Find people',
             style: style,
             icon: const Icon(Icons.people_outline),
             onPressed: () async {
@@ -194,7 +191,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       case _rewards:
         return [
           IconButton(
-            tooltip: 'My vouchers',
             style: style,
             icon: const Icon(Icons.sell_outlined),
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const VouchersScreen())),
@@ -205,7 +201,6 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
           const ThemeToggleButton(),
           const SizedBox(width: 8),
           IconButton(
-            tooltip: 'Log out',
             style: style,
             icon: const Icon(Icons.logout),
             onPressed: () => context.read<AuthProvider>().logout(),

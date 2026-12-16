@@ -98,7 +98,7 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
               const SizedBox(width: 16),
               SoftButton('Set password', icon: Icons.key_outlined, onPressed: _busy ? null : () => _setPassword(a)),
               const SizedBox(width: 20),
-              Tooltip(message: active ? 'Active' : 'Switched off', child: Switch(value: active, onChanged: _busy ? null : (_) => _toggle(a))),
+              Switch(value: active, onChanged: _busy ? null : (_) => _toggle(a)),
             ]
             else if (isMe)
               Text(_levels[level]?.$1 ?? level, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))
@@ -116,10 +116,7 @@ class _AdminAccountsPageState extends State<AdminAccountsPage> {
                 ),
               ),
               const SizedBox(width: 20),
-              Tooltip(
-                message: active ? 'Active' : 'Switched off',
-                child: Switch(value: active, onChanged: _busy ? null : (_) => _toggle(a)),
-              ),
+              Switch(value: active, onChanged: _busy ? null : (_) => _toggle(a)),
             ],
           ],
         ),
@@ -305,7 +302,7 @@ class _NewAdminDialogState extends State<_NewAdminDialog> {
                   suffixIcon: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      IconButton(icon: Icon(_show ? Icons.visibility_off_outlined : Icons.visibility_outlined), tooltip: _show ? 'Hide' : 'Show', onPressed: () => setState(() => _show = !_show)),
+                      IconButton(icon: Icon(_show ? Icons.visibility_off_outlined : Icons.visibility_outlined),onPressed: () => setState(() => _show = !_show)),
                     ],
                   ),
                 ),

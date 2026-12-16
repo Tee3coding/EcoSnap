@@ -70,7 +70,7 @@ class _UserProfileScreenState extends State<UserProfileScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(_name.isEmpty ? 'Profile' : _name, style: const TextStyle(fontWeight: FontWeight.w800)),
-        actions: [if (!isMe) IconButton(icon: const Icon(Icons.more_vert), tooltip: 'More', onPressed: _menu)],
+        actions: [if (!isMe) IconButton(icon: const Icon(Icons.more_vert),onPressed: _menu)],
       ),
       body: ProfileView(userId: widget.userId, onName: (n) => WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted && n != _name) setState(() => _name = n);

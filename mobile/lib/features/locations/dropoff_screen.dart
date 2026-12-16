@@ -146,7 +146,6 @@ class _DropoffScreenState extends State<DropoffScreen> {
         title: const Text('Drop-off points'),
         actions: [
           IconButton(
-            tooltip: _mapView ? 'Show list' : 'Show map',
             style: IconButton.styleFrom(foregroundColor: context.scheme.primary, minimumSize: const Size(46, 46)),
             icon: Icon(_mapView ? Icons.format_list_bulleted : Icons.place_outlined),
             onPressed: () => setState(() => _mapView = !_mapView),

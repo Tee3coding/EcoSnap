@@ -139,7 +139,9 @@ class DailyChart extends StatelessWidget {
             children: [
               for (final d in days)
                 Expanded(
-                  child: Tooltip(
+                  child: TooltipVisibility(
+                    visible: true,
+                    child: Tooltip(
                     message: '${d['day']}\n${_n(d, 'total')} submitted\n'
                         '${_n(d, 'approved')} approved, ${_n(d, 'rejected')} rejected, ${_n(d, 'waiting')} waiting',
                     child: Padding(
@@ -158,6 +160,7 @@ class DailyChart extends StatelessWidget {
                         ],
                       ),
                     ),
+                  ),
                   ),
                 ),
             ],

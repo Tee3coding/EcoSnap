@@ -23,7 +23,7 @@ class EcoSnapApp extends StatelessWidget {
       darkTheme: AppTheme.dark(),
       themeMode: mode,
       navigatorKey: navigatorKey,
-      builder: (context, child) => ChatLayer(child: child ?? const SizedBox.shrink()),
+      builder: (context, child) => TooltipVisibility(visible: false, child: ChatLayer(child: child ?? const SizedBox.shrink())),
       home: const AuthGate(),
     );
   }

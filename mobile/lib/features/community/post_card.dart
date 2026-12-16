@@ -187,7 +187,6 @@ class _PostCardState extends State<PostCard> {
                   ),
                 ),
                 IconButton(
-                  tooltip: 'More',
                   icon: Icon(Icons.more_vert, color: context.colors.muted),
                   onPressed: () => _openMenu(author),
                 ),
@@ -243,7 +242,6 @@ class _PostCardState extends State<PostCard> {
                 const Spacer(),
                 if (widget.post['isOwn'] != true)
                   IconButton(
-                    tooltip: 'Report',
                     icon: Icon(Icons.flag_outlined, color: context.colors.faint),
                     onPressed: () => reportContent(context, _api, type: 'post', id: (widget.post['id'] as num).toInt()),
                   ),

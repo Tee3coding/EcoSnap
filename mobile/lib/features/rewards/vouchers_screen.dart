@@ -124,7 +124,6 @@ class _VouchersScreenState extends State<VouchersScreen> {
                   ),
                   IconButton(
                     icon: Icon(Icons.copy_outlined, size: 22, color: c.muted),
-                    tooltip: 'Copy code',
                     onPressed: () async {
                       final messenger = ScaffoldMessenger.of(context);
                       await Clipboard.setData(ClipboardData(text: code));

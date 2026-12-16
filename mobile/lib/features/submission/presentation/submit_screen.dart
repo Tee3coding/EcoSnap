@@ -145,7 +145,7 @@ class _SubmitScreenState extends State<SubmitScreen> {
                             color: context.scheme.surface,
                             shape: const CircleBorder(),
                             elevation: 2,
-                            child: IconButton(icon: const Icon(Icons.refresh), tooltip: 'Retake', onPressed: _uploading ? null : () => _pick(ImageSource.camera)),
+                            child: IconButton(icon: const Icon(Icons.refresh),onPressed: _uploading ? null : () => _pick(ImageSource.camera)),
                           ),
                         ),
                     ],

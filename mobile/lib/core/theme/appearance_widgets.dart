@@ -11,7 +11,6 @@ class ThemeToggleButton extends StatelessWidget {
     final theme = context.read<ThemeProvider>();
     final dark = Theme.of(context).brightness == Brightness.dark;
     return IconButton(
-      tooltip: dark ? 'Switch to light mode' : 'Switch to dark mode',
       style: filled ? IconButton.styleFrom(foregroundColor: Theme.of(context).colorScheme.primary, minimumSize: const Size(46, 46)) : null,
       onPressed: () => theme.set(dark ? ThemeMode.light : ThemeMode.dark),
       icon: AnimatedSwitcher(

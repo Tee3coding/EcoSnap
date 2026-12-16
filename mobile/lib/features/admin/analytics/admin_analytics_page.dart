@@ -63,7 +63,6 @@ class _AdminAnalyticsPageState extends State<AdminAnalyticsPage> {
         minimumSize: const Size(52, 52),
       ),
       icon: Icon(icon),
-      tooltip: tip,
       onPressed: onTap,
     );
   }

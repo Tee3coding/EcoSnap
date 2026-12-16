@@ -235,14 +235,11 @@ class _KindDialogState extends State<_KindDialog> {
                             child: Row(
                               children: [
                                 Expanded(child: Text('${m['message']}', style: TextStyle(fontSize: 15, color: m['isActive'] == true ? null : c.faint))),
-                                IconButton(icon: const Icon(Icons.edit_outlined, size: 21), tooltip: 'Edit', onPressed: _busy ? null : () => _edit(m)),
-                                IconButton(icon: const Icon(Icons.delete_outline, size: 21), tooltip: 'Delete', onPressed: _busy ? null : () => _delete(m)),
-                                Tooltip(
-                                  message: m['isActive'] == true ? 'In use' : 'Switched off',
-                                  child: Switch(
-                                    value: m['isActive'] == true,
-                                    onChanged: _busy ? null : (v) => _run(() => widget.api.patch('/admin/motivation/${m['id']}', {'isActive': v})),
-                                  ),
+                                IconButton(icon: const Icon(Icons.edit_outlined, size: 21),onPressed: _busy ? null : () => _edit(m)),
+                                IconButton(icon: const Icon(Icons.delete_outline, size: 21),onPressed: _busy ? null : () => _delete(m)),
+                                Switch(
+                                  value: m['isActive'] == true,
+                                  onChanged: _busy ? null : (v) => _run(() => widget.api.patch('/admin/motivation/${m['id']}', {'isActive': v})),
                                 ),
                               ],
                             ),

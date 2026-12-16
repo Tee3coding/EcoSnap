@@ -126,10 +126,9 @@ class _TipsCardState extends State<TipsCard> {
                           ],
                         ),
                       ),
-                      IconButton(icon: const Icon(Icons.edit_outlined, size: 21), tooltip: 'Edit', onPressed: _busy ? null : () => _edit(tip: t)),
+                      IconButton(icon: const Icon(Icons.edit_outlined, size: 21),onPressed: _busy ? null : () => _edit(tip: t)),
                       IconButton(
                         icon: const Icon(Icons.delete_outline, size: 21),
-                        tooltip: 'Delete',
                         onPressed: _busy ? null : () => _run(() => _api.delete('/admin/tips/${t['id']}')),
                       ),
                       Switch(

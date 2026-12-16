@@ -101,7 +101,7 @@ class _FaqFormDialogState extends State<FaqFormDialog> {
                 onSubmitted: (_) => _addKeyword(),
                 decoration: InputDecoration(
                   hintText: 'Type a word and press Enter',
-                  suffixIcon: IconButton(icon: const Icon(Icons.add), tooltip: 'Add keyword', onPressed: _addKeyword),
+                  suffixIcon: IconButton(icon: const Icon(Icons.add),onPressed: _addKeyword),
                 ),
               ),
             ),

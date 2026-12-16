@@ -176,7 +176,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       ],
                     ),
                   ),
-                  IconButton(icon: Icon(Icons.logout, size: 20, color: c.muted), tooltip: 'Log out', onPressed: auth.logout),
+                  IconButton(icon: Icon(Icons.logout, size: 20, color: c.muted),onPressed: auth.logout),
                 ],
               ),
             ),
@@ -199,7 +199,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             if (h?.onBack != null)
               Padding(
                 padding: const EdgeInsets.only(right: 6),
-                child: IconButton(icon: const Icon(Icons.arrow_back), tooltip: 'Back', onPressed: h!.onBack),
+                child: IconButton(icon: const Icon(Icons.arrow_back),onPressed: h!.onBack),
               ),
             Flexible(child: Text(h?.title ?? tab.heading, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: wide ? 32 : 26, fontWeight: FontWeight.w800, height: 1.2))),
             if (h?.subtitle != null) ...[
@@ -228,7 +228,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               children: [
                 Row(
                   children: [
-                    IconButton(icon: const Icon(Icons.menu), tooltip: 'Menu', onPressed: () => _scaffoldKey.currentState?.openDrawer()),
+                    IconButton(icon: const Icon(Icons.menu),onPressed: () => _scaffoldKey.currentState?.openDrawer()),
                     Expanded(child: Align(alignment: Alignment.centerLeft, child: title)),
                     const ThemeToggleButton(),
                   ],

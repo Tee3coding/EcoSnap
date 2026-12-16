@@ -112,7 +112,6 @@ class _UserSearchScreenState extends State<UserSearchScreen> {
                   Expanded(child: Text(r, style: const TextStyle(fontSize: 16))),
                   IconButton(
                     icon: Icon(Icons.close, color: c.faint),
-                    tooltip: 'Remove',
                     onPressed: () => _recent.remove(r).then((v) {
                       if (mounted) setState(() => _recents = v);
                     }),
