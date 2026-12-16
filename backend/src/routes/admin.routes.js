@@ -326,7 +326,7 @@ router.post('/reports/:id/resolve', validate(resolveSchema), asyncHandler(async 
   res.json({ report: await moderation.resolveReport(req.user.id, idParam(req), req.body) })));
 
 router.get('/export/:kind', asyncHandler(async (req, res) => {
-  const { filename, csv } = await exports_.exportCsv(req.params.kind, req.query);
+  const { filename, csv } = await exports_.exportCsv(req.params.kind, req.query, schedules.scopeOf(req.user));
   res.set('Content-Type', 'text/csv; charset=utf-8');
   res.set('Content-Disposition', `attachment; filename="${filename}"`);
   res.send(`﻿${csv}`);

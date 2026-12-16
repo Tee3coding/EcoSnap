@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/theme/app_theme.dart';
-import 'package:ecosnap/features/admin/export/export_card.dart';
 import 'package:ecosnap/features/admin/review/review_detail_screen.dart';
 import 'package:ecosnap/features/admin/widgets/admin_widgets.dart';
 import 'package:ecosnap/features/auth/presentation/auth_provider.dart';
@@ -96,8 +95,6 @@ class _DashboardPageState extends State<DashboardPage> {
               ],
             ),
           );
-          final export = context.read<AuthProvider>().user?.can('export') == true ? const ExportCard() : null;
-
           return ListView(
             padding: const EdgeInsets.fromLTRB(24, 6, 24, 32),
             children: [
@@ -111,14 +108,7 @@ class _DashboardPageState extends State<DashboardPage> {
                 ],
               ),
               const SizedBox(height: 20),
-              LayoutBuilder(builder: (context, box) {
-                if (box.maxWidth >= 900 && export != null) {
-                  return IntrinsicHeight(
-                    child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [Expanded(flex: 6, child: chart), const SizedBox(width: 20), Expanded(flex: 4, child: export)]),
-                  );
-                }
-                return Column(children: [chart, if (export != null) ...[const SizedBox(height: 20), export]]);
-              }),
+              chart,
               if (_waiting != null) ...[const SizedBox(height: 20), _waitingCard()],
             ],
           );

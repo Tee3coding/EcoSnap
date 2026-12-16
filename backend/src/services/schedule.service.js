@@ -214,7 +214,7 @@ const FILTERS = {
   cancelled: `sc.status = 'cancelled'`,
 };
 
-export async function listForAdmin(scope, { status = 'upcoming', locationId, date } = {}) {
+export async function listForAdmin(scope, { status = 'upcoming', locationId, date } = {}, { max = 200 } = {}) {
   const where = [];
   const params = [];
   const branch = scope.locationId ?? (Number.isInteger(Number(locationId)) && Number(locationId) > 0 ? Number(locationId) : null);
@@ -224,8 +224,8 @@ export async function listForAdmin(scope, { status = 'upcoming', locationId, dat
   if (dateOk) { where.push('DATE(sc.slot_start) = ?'); params.push(date); }
   const [rows] = await pool.query(
     `${SELECT} WHERE ${filter} ${where.length ? `AND ${where.join(' AND ')}` : ''}
-     ORDER BY ${status === 'completed' || status === 'missed' || status === 'cancelled' ? 'sc.slot_start DESC' : 'sc.slot_start ASC'} LIMIT 200`,
-    params);
+     ORDER BY ${status === 'completed' || status === 'missed' || status === 'cancelled' ? 'sc.slot_start DESC' : 'sc.slot_start ASC'} LIMIT ?`,
+    [...params, max]);
 
   const scopeSql = branch !== null ? 'AND location_id = ?' : '';
   const scopeParams = branch !== null ? [branch] : [];

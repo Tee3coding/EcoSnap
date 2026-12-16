@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ecosnap/features/admin/export/export_card.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
@@ -120,6 +121,9 @@ class _AdminSchedulesPageState extends State<AdminSchedulesPage> {
     return AdminPage(
       onSearch: (v) => setState(() => _query = v.trim().toLowerCase()),
       searchHint: 'Search resident',
+      actions: [
+        if (ExportButton.allowed(context)) ExportButton(kind: 'schedules', filters: {'status': _status, 'locationId': _branch?.toString() ?? '', 'search': _query}),
+      ],
       child: ListView(
         padding: const EdgeInsets.fromLTRB(24, 6, 24, 32),
         children: [

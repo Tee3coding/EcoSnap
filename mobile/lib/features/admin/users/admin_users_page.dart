@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ecosnap/features/admin/export/export_card.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/features/admin/users/user_detail_screen.dart';
@@ -42,6 +43,9 @@ class _AdminUsersPageState extends State<AdminUsersPage> {
     final c = context.colors;
     return AdminPage(
       searchHint: 'Search name or email',
+      actions: [
+        if (ExportButton.allowed(context)) ExportButton(kind: 'users', filters: {'role': _role, 'search': _query}),
+      ],
       onSearch: (v) {
         _query = v.trim();
         _reload();

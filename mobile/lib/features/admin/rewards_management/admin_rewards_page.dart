@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:ecosnap/features/admin/export/export_card.dart';
 import 'package:flutter/material.dart';
 import 'package:ecosnap/core/theme/app_theme.dart';
 import 'package:ecosnap/shared/widgets/ui.dart';
@@ -176,7 +177,6 @@ class _AdminRewardsPageState extends State<AdminRewardsPage> {
     return IconButton(
       style: IconButton.styleFrom(foregroundColor: context.scheme.primary, minimumSize: const Size(46, 46)),
       icon: Icon(icon, size: 21),
-      tooltip: tip,
       onPressed: onTap,
     );
   }
@@ -248,7 +248,7 @@ class _AdminRewardsPageState extends State<AdminRewardsPage> {
   Widget build(BuildContext context) {
     return AdminPage(
       onSearch: (v) => setState(() => _query = v.trim().toLowerCase()),
-      actions: [AdminActionButton('Add reward', icon: Icons.add, filled: true, onPressed: _busy ? null : _add)],
+      actions: [if (ExportButton.allowed(context)) const ExportButton(kind: 'redemptions'), AdminActionButton('Add reward', icon: Icons.add, filled: true, onPressed: _busy ? null : _add)],
       child: ListView(
         padding: const EdgeInsets.fromLTRB(24, 6, 24, 32),
         children: [

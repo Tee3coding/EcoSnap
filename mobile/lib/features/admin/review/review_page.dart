@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ecosnap/features/admin/export/export_card.dart';
 import 'package:provider/provider.dart';
 import 'package:ecosnap/core/network/api_client.dart';
 import 'package:ecosnap/core/theme/app_theme.dart';
@@ -117,6 +118,7 @@ class _ReviewPageState extends State<ReviewPage> {
     return AdminPage(
       onSearch: (v) => setState(() => _query = v.trim().toLowerCase()),
       actions: [
+        if (ExportButton.allowed(context)) ExportButton(kind: 'submissions', filters: {'status': _status, 'search': _query}),
         if (canSelect)
           AdminActionButton(
             _selecting ? 'Cancel' : 'Select',
