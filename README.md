@@ -34,8 +34,11 @@ EcoSnap gives recycling points only for items that are checked. A resident photo
 | Hosting | Render |
 | AI | Google Gemini |
 | Photos | ImageKit |
-| Notifications | Firebase Cloud Messaging, SMTP email |
+| Notifications | Firebase Cloud Messaging |
+| Email | Google Apps Script (live server), Nodemailer SMTP (local development) |
 | Maps | OpenStreetMap |
+| Security | JSON Web Tokens, bcrypt, Helmet, rate limiting, Zod validation |
+| Testing | Jest, Supertest, flutter_test |
 
 ## Project structure
 
